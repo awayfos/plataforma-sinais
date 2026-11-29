@@ -15,15 +15,14 @@ jobs:
       - name: Listagem e amostras
         shell: bash
         run: |
+          set +e +o pipefail
           B=https://data.binance.vision
           S3=https://s3-ap-northeast-1.amazonaws.com/data.binance.vision
           listar() {
             echo "=== $1"
             curl -s "$S3?delimiter=/&prefix=$1" | grep -oE "<(Prefix|Key)>[^<]*" | sed 's/<[A-Za-z]*>//' | head -${2:-60}
           }
-          listar data/futures/um/daily/ 100
-          listar data/futures/um/monthly/ 100
-          for t in klines markPriceKlines premiumIndexKlines indexPriceKlines fundingRate; do
+          for t in klines markPriceKlines premiumIndexKlines indexPriceKlines; do
             listar data/futures/um/monthly/$t/BTCUSDT/ 20
           done
           for t in metrics bookDepth liquidationSnapshot bookTicker; do
