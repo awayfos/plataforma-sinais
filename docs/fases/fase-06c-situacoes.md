@@ -56,6 +56,17 @@ pivô. **Simetria:** espelhar o preço espelha todos os eventos (mesmos instante
 - S7 teve 57–60% com 229–257 operações, mas estava fora pelo corte pré-registrado: é só hipótese.
 - A camada B não supera a camada A de forma útil: poucos sinais, calibração ruim onde o treino é pequeno.
 
+**Poder estatístico** (acrescentado depois da revisão; detalhes na §3b do resultado): com BH sobre 180
+chaves, uma vantagem isolada precisa de p ≤ 2,8 × 10⁻⁴, ou seja, cerca de 59% observados com n ≈ 1.000.
+Nesse n, o poder é de cerca de 21% para uma taxa real de 58% e de 2% para 56%.
+
+- **S2, S3, S3b, S8:** negativo confiável.
+- **S1:** inconclusivo. No ETH, o intervalo de 95% fica em cerca de 51%–58%, então uma vantagem de 56–57%
+  não está descartada.
+- **S4, S6a:** sem vantagem grande, mas com poder baixo.
+- **S5, S6 (4º toque ou mais), S7:** **não testadas** (n < 300); nenhuma conclusão.
+- **Camada B:** poder fraco.
+
 Detalhes e a tabela completa: `docs/laboratorio/2026-11-26-situacoes-resultado.md`.
 
 ## 5. Desvios declarados
@@ -65,6 +76,13 @@ Detalhes e a tabela completa: `docs/laboratorio/2026-11-26-situacoes-resultado.m
 - Holdout mais fraco que o da Fase 6 (≥ 50 operações e taxa > equilíbrio) e mês com ≥ 10 operações,
   ambos fixados no pré-registro, porque situações são raras; o holdout já tinha sido visto.
 - A confirmação de candidatas da camada B não foi implementada (não houve candidata B).
+- A estratégia aleatória é um sorteio com o n da própria chave: tem ruído (chega a 54–67%) e custa poder.
+- O limite de 60 níveis em `zonas.py` não foi declarado no pré-registro (inofensivo segundo a revisão).
+- S1: um candle que fecha abaixo do topo sem a fraqueza de pressão não cancela o setup (o texto do
+  pré-registro não diz isso).
+- A confirmação passou a baixar também o 1 s do mês de aquecimento (commit `f6df965`).
+- Rascunho do próximo pré-registro, só para meses novos e ainda não ativo:
+  `docs/laboratorio/2026-11-29-situacoes-pre-registro-2.md`.
 
 ## 6. Confirmação em meses novos
 

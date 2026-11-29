@@ -115,6 +115,35 @@ motivos) está no apêndice.
 6. **Apertados e janela:** com a regra "vencimento − decisão ≤ grade", cerca de 1/3 das decisões em 15 min
    cai fora da janela de compra (decisões nos minutos :10–:14, :25–:29, :40–:44 e :55–:59), o que já estava na contagem.
 
+## 3b. Poder estatístico: o que o teste consegue e não consegue ver
+
+Esta seção foi acrescentada depois da revisão independente do PR #18. Ela não muda nenhum critério nem
+nenhuma decisão.
+
+**Efeito mínimo detectável.** Com Benjamini-Hochberg sobre 180 chaves (120 da camada A e 60 da B), uma
+vantagem isolada precisa de p ≤ 0,05/180 ≈ 2,8 × 10⁻⁴ contra o equilíbrio de 53,76%. Taxa observada
+mínima e poder (chance de a chave passar só nesse critério), pela binomial exata:
+
+| n (operações decididas) | Taxa observada mínima | Poder se a taxa real for 56% | 58% | 60% |
+|---|---|---|---|---|
+| 300 | 64,0% | 0,3% | 2% | 9% |
+| 500 | 61,6% | 0,6% | 6% | 25% |
+| 1.000 | 59,3% | 2% | 21% | 69% |
+| 2.000 | 57,7% | 7% | 63% | 99% |
+
+(Se várias chaves tivessem vantagem real, o limiar do BH ficaria menos exigente; a tabela é o caso de uma
+vantagem só.)
+
+**Conclusão por família:**
+
+| Família | Leitura |
+|---|---|
+| S2, S3, S3b, S8 | **Negativo confiável.** n de 583 a 14.074, taxas de 45,8% a 53,3% e intervalos que excluem uma vantagem útil (no S2, com 12 a 14 mil operações, o intervalo fica em torno de 49% a 51%) |
+| S1 | **Inconclusivo.** No ETH em 15 min o intervalo de 95% fica em cerca de 51%–58% (topo: 51,4%–57,8%; fundo: 51,1%–57,6%); em 30 min, no fundo, 52,6%–59,1%. Uma vantagem real de 56–57% não está descartada: com n ≈ 1.000 o teste só a detectaria em 2% a 10% das vezes. No BTC, 50,6%–52,2% |
+| S4, S6a | **Sem vantagem grande** (taxas de 47% a 51%, n de 265 a 337), mas com poder baixo para vantagens pequenas |
+| S5, S6 (4º toque ou mais), S7 | **Não testadas** (n < 300 pela contagem pré-registrada). **Nenhuma conclusão**, nem positiva nem negativa. As taxas altas de S7 (57–60%) são só hipótese |
+| Camada B | **Poder fraco.** Libera poucos sinais (30 a 260 por chave); o teste "B supera A" e o BH quase não têm como passar com esse n |
+
 ## 4. Decisão técnica
 
 **Nenhuma situação × espelho × ativo × expiração está aprovada.** A família de confirmação em meses novos
@@ -135,6 +164,20 @@ o rótulo "Histórico — não validado" e esta estatística fora da amostra, se
 - A aleatória com a mesma frequência de sinais tem amostra pequena para as chaves B (poucos sinais) e
   por isso a "melhor simples" dessas linhas oscila (até 67%).
 - Cortes de 5 min (100 s) e 30 min (10 min) continuam hipóteses; preço de referência = Binance, não Exnova.
+- **Estratégia aleatória com ruído (custa poder):** a aleatória "com a mesma frequência de sinais" é um
+  sorteio com o n da própria chave, então chega a 54–67% só por acaso nas chaves pequenas e pode reprovar
+  uma chave boa no critério "supera as estratégias simples". Para o próximo pré-registro: aleatória com n
+  grande (todos os minutos da janela, ou várias sementes) ou teste de significância contra a estratégia.
+- **Parâmetro não declarado:** `zonas.py` limita a 60 o número de níveis guardados (sai o tocado há mais
+  tempo), como `analise/regioes.py`. Esse limite não aparece no pré-registro. A revisão o considerou
+  inofensivo: com toques contados só nas últimas 4 h, níveis velhos não entram na contagem.
+- **Ambiguidade de S1:** pelo código, um candle que fecha abaixo da mínima do topo sem a fraqueza de
+  pressão exigida (≥ 2 de 3 candles < 50%) **não cancela** o setup: ele continua valendo até 10 min. O texto
+  do pré-registro não diz isso explicitamente.
+- **Confirmação:** a revisão achou que o reprocessamento não baixava o 1 s do mês de aquecimento. Sem ele,
+  a decisão no 1º minuto do 1º mês novo ficava sem preço de decisão e a tolerância não era aplicada.
+  Corrigido no commit `f6df965`, antes de qualquer mês novo. Mês de 1 s ausente vira lacuna; se faltarem
+  todos, a rodada para com uma mensagem clara.
 
 ## 6. Próximos passos possíveis (decisão do cliente)
 
