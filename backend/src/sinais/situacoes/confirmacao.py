@@ -22,7 +22,7 @@ import argparse
 import asyncio
 import json
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -57,6 +57,33 @@ def meses_fechados(primeiro: str, hoje: str) -> list[str]:
         saida.append(f"{a:04d}-{m:02d}")
         a, m = (a + 1, 1) if m == 12 else (a, m + 1)
     return saida
+
+
+class ErroSemSegundos(RuntimeError):
+    """Nenhum mês de 1 s disponível: não dá para liquidar nada."""
+
+
+async def precos_1s_dos_meses(
+    baixar: Callable[[int, int], Awaitable[pd.DataFrame | None]], meses: Sequence[str]
+) -> tuple[SeriePrecos, list[str]]:
+    """Preços de 1 s (tempo e fechamento) de ``meses`` (AAAA-MM), **incluindo o mês de
+    aquecimento**: a decisão no 1º minuto do 1º mês novo precisa do segundo anterior para o preço
+    de decisão (tolerância). Mês ausente vira lacuna; nenhum mês → ``ErroSemSegundos``."""
+    import numpy as np
+
+    ts, cs, lacunas = [], [], []
+    for m in meses:
+        ano, mes = (int(x) for x in m.split("-"))
+        df = await baixar(ano, mes)
+        if df is None or df.empty:
+            lacunas.append(f"1s {m}")
+            continue
+        ts.append(df.index.to_numpy(dtype="int64"))
+        cs.append(df["c"].to_numpy(dtype="float64"))
+    if not ts:
+        raise ErroSemSegundos(f"nenhum mês de 1 s disponível em {', '.join(meses)}")
+    t, c = np.concatenate(ts), np.concatenate(cs)
+    return SeriePrecos(t, c, c, 1000), lacunas
 
 
 @dataclass
@@ -185,7 +212,6 @@ async def _principal(  # pragma: no cover - rede
     candidatas_arq: Path, payout: float, primeiro: str, ate: str | None, aquecimento: str
 ) -> None:
     import httpx
-    import numpy as np
 
     from sinais.backtest.historico import baixar_meses
     from sinais.modelos.dados_1s import baixar_mes_1s
@@ -207,18 +233,13 @@ async def _principal(  # pragma: no cover - rede
     async with httpx.AsyncClient() as http:
         for ativo in sorted({c["ativo"] for c in candidatas}):
             df_1m, lacunas = await baixar_meses(http, ativo, "1m", serie)  # type: ignore[arg-type]
-            ts, cs = [], []
-            for m in meses:
-                ano, mes = (int(x) for x in m.split("-"))
-                df_1s = await baixar_mes_1s(http, ativo, ano, mes)
-                if df_1s is None:
-                    lacunas.append(f"{ativo} 1s {m}")
-                    continue
-                ts.append(df_1s.index.to_numpy(dtype="int64"))
-                cs.append(df_1s["c"].to_numpy(dtype="float64"))
-            t, c = np.concatenate(ts), np.concatenate(cs)
-            print(f"{ativo}: {len(df_1m)} min, {len(t)} s; lacunas: {lacunas or 'nenhuma'}")
-            precos = SeriePrecos(t, c, c, 1000)
+
+            async def baixar(ano: int, mes: int, ativo: str = ativo) -> pd.DataFrame | None:
+                return await baixar_mes_1s(http, ativo, ano, mes)
+
+            precos, lac_1s = await precos_1s_dos_meses(baixar, [aquecimento, *meses])
+            lacunas += [f"{ativo} {x}" for x in lac_1s]
+            print(f"{ativo}: {len(df_1m)} min; lacunas: {lacunas or 'nenhuma'}")
             por_ativo.append(
                 avaliar_confirmacao(ativo, df_1m, precos, candidatas, REGRAS, inicio_mes(meses[0]))
             )

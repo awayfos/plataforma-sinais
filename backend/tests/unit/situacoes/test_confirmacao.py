@@ -74,3 +74,46 @@ def test_markdown_da_confirmacao_mostra_status_e_sinais() -> None:
     assert "| BTCUSDT | S2 | topo | 15m | A |" in texto
     assert "· BTCUSDT · 15 min |" in texto
     assert "em andamento" in texto
+
+
+def _mes_1s(inicio: int, segundos: int, preco: float) -> pd.DataFrame:
+    idx = pd.Index(inicio + np.arange(segundos) * 1000, name="abertura")
+    return pd.DataFrame({"c": np.full(segundos, preco)}, index=idx)
+
+
+def test_segundos_do_mes_de_aquecimento_entram_nos_precos() -> None:
+    """Achado da revisão: sem o 1 s do aquecimento, a decisão no 1º minuto do 1º mês novo fica sem
+    preço de decisão e a tolerância de preço não é aplicada."""
+    import asyncio
+
+    from sinais.situacoes.confirmacao import precos_1s_dos_meses
+
+    novo = T0 + 3600_000
+    meses = {(2026, 10): _mes_1s(T0, 3600, 100.0), (2026, 11): _mes_1s(novo, 3600, 101.0)}
+
+    async def baixar(ano: int, mes: int) -> pd.DataFrame | None:
+        return meses.get((ano, mes))
+
+    precos, lacunas = asyncio.run(precos_1s_dos_meses(baixar, ["2026-10", "2026-11"]))
+    assert lacunas == []
+    assert precos.preco_em(novo) == 100.0  # candle de 1 s que termina na virada do mês
+
+
+def test_mes_de_1s_ausente_vira_lacuna_e_todos_ausentes_dao_erro_claro() -> None:
+    import asyncio
+
+    import pytest
+
+    from sinais.situacoes.confirmacao import ErroSemSegundos, precos_1s_dos_meses
+
+    async def so_novembro(ano: int, mes: int) -> pd.DataFrame | None:
+        return _mes_1s(T0, 60, 100.0) if mes == 11 else None
+
+    precos, lacunas = asyncio.run(precos_1s_dos_meses(so_novembro, ["2026-10", "2026-11"]))
+    assert lacunas == ["1s 2026-10"] and precos.preco_em(T0 + 30_000) == 100.0
+
+    async def nenhum(ano: int, mes: int) -> pd.DataFrame | None:
+        return None
+
+    with pytest.raises(ErroSemSegundos, match="nenhum mês de 1 s"):
+        asyncio.run(precos_1s_dos_meses(nenhum, ["2026-10", "2026-11"]))
