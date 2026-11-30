@@ -1,0 +1,123 @@
+name: Demonstração temporária
+
+# Sobe a plataforma inteira (backend real + frontend) num runner do GitHub e publica um link
+# temporário https://*.trycloudflare.com. O link morre quando o job termina.
+# Credenciais aparecem no resumo do job (repositório privado; ambiente descartável).
+
+on:
+  workflow_dispatch:
+    inputs:
+      horas:
+        description: "Quanto tempo deixar no ar (horas, máx. 5)"
+        default: "3"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo
+  cancel-in-progress: true
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      ENV_FILE: .env.demo
+      HORAS: ${{ inputs.horas }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Túnel público (cloudflared)
+        run: |
+          curl -fsSL -o cloudflared.deb https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
+          sudo dpkg -i cloudflared.deb >/dev/null
+          nohup cloudflared tunnel --no-autoupdate --url http://localhost:3000 > tunel.log 2>&1 &
+          for _ in $(seq 1 90); do
+            URL=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' tunel.log | head -1 || true)
+            [ -n "$URL" ] && break
+            sleep 1
+          done
+          [ -n "$URL" ] || { cat tunel.log; echo "túnel não subiu"; exit 1; }
+          echo "URL=$URL" >> "$GITHUB_ENV"
+          echo "Link: $URL"
+
+      - name: Ambiente da demonstração
+        run: |
+          cp .env.example .env.demo
+          sed -i 's#^SINAIS_BINANCE_REST_URL=.*#SINAIS_BINANCE_REST_URL=https://data-api.binance.vision#' .env.demo
+          sed -i 's#^SINAIS_HISTORICO_DIAS=.*#SINAIS_HISTORICO_DIAS=7#' .env.demo
+          sed -i 's#^SINAIS_HISTORICO_DIAS_1S=.*#SINAIS_HISTORICO_DIAS_1S=1#' .env.demo
+          sed -i "s#^SINAIS_ORIGENS_PERMITIDAS=.*#SINAIS_ORIGENS_PERMITIDAS=$URL,http://localhost:3000#" .env.demo
+
+      - name: Backend real
+        run: infra/dev.sh subir
+
+      - name: Contas da demonstração (admin com 2FA + cliente com plano)
+        run: |
+          set -euo pipefail
+          C="docker compose -f infra/docker-compose.yml --env-file .env.demo"
+          API=http://127.0.0.1:8000
+          SENHA_ADMIN="Demo-$(openssl rand -hex 6)"
+          SENHA_CLIENTE="Cliente-$(openssl rand -hex 5)"
+          URI=$(SINAIS_ADMIN_SENHA="$SENHA_ADMIN" infra/dev.sh admin admin@demo.sinais "Administrador" | grep '^otpauth://')
+          SEGREDO=$(printf '%s' "$URI" | sed -E 's/.*secret=([A-Z2-7]+).*/\1/')
+          CODIGO=$($C exec -T api python -c "import pyotp, sys; print(pyotp.TOTP(sys.argv[1]).now())" "$SEGREDO")
+          curl -sS -D cab -o corpo -X POST -H 'Content-Type: application/json' \
+            -d '{"email":"admin@demo.sinais","senha":"'"$SENHA_ADMIN"'","totp":"'"$CODIGO"'"}' "$API/api/auth/login"
+          TOKEN=$(grep -i '^set-cookie: sinais_sessao=' cab | sed -E 's/^[^=]*=([^;]*).*/\1/' | tr -d '\r')
+          CSRF=$(grep -i '^set-cookie: sinais_csrf=' cab | sed -E 's/^[^=]*=([^;]*).*/\1/' | tr -d '\r')
+          H=(-H 'Content-Type: application/json' -H "Cookie: sinais_sessao=$TOKEN; sinais_csrf=$CSRF" -H "X-CSRF-Token: $CSRF")
+          PLANO=$(curl -sS "${H[@]}" -X POST "$API/api/admin/planos" \
+            -d '{"nome":"Demonstração","duracao_dias":30,"preco_centavos":0,"recursos":{"ativos":["BTCUSDT","ETHUSDT"],"expiracoes":["1m","5m","15m","30m","60m"],"modo_avancado":true,"cursos":false}}' | jq -r .id)
+          curl -sS "${H[@]}" -X POST "$API/api/admin/usuarios" \
+            -d '{"email":"cliente@demo.sinais","nome":"Cliente Demo","senha_temporaria":"'"$SENHA_CLIENTE"'","plano":'"$PLANO"'}' | jq -r .email
+          {
+            echo "## Demonstração no ar"
+            echo ""
+            echo "**Link:** $URL"
+            echo ""
+            echo "| Conta | E-mail | Senha |"
+            echo "|---|---|---|"
+            echo "| Cliente | cliente@demo.sinais | \`$SENHA_CLIENTE\` |"
+            echo "| Admin (2FA) | admin@demo.sinais | \`$SENHA_ADMIN\` |"
+            echo ""
+            echo "Chave do autenticador do admin: \`$SEGREDO\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "DEMO_LINK=$URL"
+          echo "DEMO_CLIENTE=cliente@demo.sinais / $SENHA_CLIENTE"
+          echo "DEMO_ADMIN=admin@demo.sinais / $SENHA_ADMIN / chave 2FA $SEGREDO"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Interface (next build + next start)
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          nohup npx next start -p 3000 > ../next.log 2>&1 &
+          for _ in $(seq 1 60); do curl -fsS http://localhost:3000/login >/dev/null 2>&1 && break; sleep 1; done
+          curl -fsS -o /dev/null -w "login local: %{http_code}\n" http://localhost:3000/login
+          curl -sS -o /dev/null -w "login pelo túnel: %{http_code}\n" "$URL/login" || true
+
+      - name: No ar (o link funciona até este passo terminar)
+        run: |
+          h=${HORAS:-3}
+          case "$h" in ''|*[!0-9]*) h=3;; esac
+          [ "$h" -gt 5 ] && h=5
+          echo "Demonstração no ar por $h h: $URL"
+          fim=$(( $(date +%s) + h*3600 ))
+          while [ "$(date +%s)" -lt "$fim" ]; do
+            sleep 600
+            curl -fsS -o /dev/null -w "$(date -u +%H:%M) túnel: %{http_code}\n" "$URL/login" || echo "$(date -u +%H:%M) túnel sem resposta"
+          done
+
+      - name: Logs
+        if: always()
+        run: |
+          tail -n 50 next.log || true
+          docker compose -f infra/docker-compose.yml --env-file .env.demo logs --tail=80 api ticks coletor motor_analise || true
