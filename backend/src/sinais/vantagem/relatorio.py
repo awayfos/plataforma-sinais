@@ -1,0 +1,277 @@
+"""Relatório da Fase 6d (markdown impresso no log do Actions)."""
+
+from __future__ import annotations
+
+import json
+import math
+from collections.abc import Sequence
+from typing import Any
+
+import pandas as pd
+
+from sinais.backtest.metricas import wilson
+from sinais.corretoras.regras import ponto_equilibrio
+from sinais.vantagem.cartao import montar_cartao
+from sinais.vantagem.curva import (
+    N_MIN_SIGNIFICATIVO,
+    Linha,
+    aplicar_bh,
+    curva,
+    dias_dos_meses,
+    melhor_celula,
+    pareado,
+)
+
+ATIVOS = ("BTCUSDT", "ETHUSDT")
+NIVEIS_FAMILIA = ("20%", "10%", "5%", "2%")
+ORDEM_NIVEIS = ("50%", "20%", "10%", "5%", "2%", "1%", "regra", "todos", "celula", "meta 50%")
+
+
+def _pct(x: float) -> str:
+    return "—" if x is None or (isinstance(x, float) and math.isnan(x)) else f"{100 * x:.2f}%"
+
+
+def _num(x: float, casas: int = 2) -> str:
+    return "—" if math.isnan(x) else f"{x:.{casas}f}"
+
+
+def _p(x: float) -> str:
+    return "—" if math.isnan(x) else (f"{x:.2g}" if x < 0.01 else f"{x:.3f}")
+
+
+CABECALHO = [
+    "| Config | Ativo | Nível | Ops/dia | n | Taxa | Wilson 95% | VE/op | Meses acima | p | BH "
+    "| Faixa incerta | Taxa pessimista |",
+    "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+]
+
+
+def linha_md(x: Linha) -> str:
+    aviso = "" if x.n >= N_MIN_SIGNIFICATIVO else " ⚠"
+    return (
+        f"| {x.config} | {x.ativo} | {x.nivel} | {_num(x.ops_dia)} | {x.n}{aviso} | {_pct(x.taxa)} "
+        f"| {_pct(x.wilson_inf)}–{_pct(x.wilson_sup)} | {_num(100 * x.ve, 1)}% "
+        f"| {_pct(x.meses_acima)} | {_p(x.pvalor)} | {'sim' if x.bh else 'não'} "
+        f"| {_pct(x.frac_incerta)} | {_pct(x.taxa_pessimista)} |"
+    )
+
+
+def tabela(linhas: Sequence[Linha]) -> list[str]:
+    return [*CABECALHO, *(linha_md(x) for x in linhas)]
+
+
+def _ordenar(linhas: list[Linha]) -> list[Linha]:
+    ordem = {n: i for i, n in enumerate(ORDEM_NIVEIS)}
+    return sorted(linhas, key=lambda x: (x.config, ordem.get(x.nivel, 99), x.ativo))
+
+
+def familia_principal(ops: pd.DataFrame, payout: float, dias: float) -> list[Linha]:
+    linhas = [
+        x
+        for x in curva(ops, payout, dias, ["B", "C", "C2", "R"], ATIVOS, somar_ativos=False)
+        if x.nivel in NIVEIS_FAMILIA
+    ]
+    linhas += curva(ops, payout, dias, ["I"], ATIVOS, somar_ativos=False)
+    return aplicar_bh(_ordenar(linhas), "15m principal")
+
+
+def familia_30m(ops: pd.DataFrame, payout: float, dias: float) -> list[Linha]:
+    linhas = [
+        x
+        for x in curva(ops, payout, dias, ["B", "C"], ATIVOS, somar_ativos=False)
+        if x.nivel in NIVEIS_FAMILIA
+    ]
+    return aplicar_bh(_ordenar(linhas), "30m")
+
+
+def familia_radar(ops: pd.DataFrame, payout: float, dias: float) -> list[Linha]:
+    cfgs = sorted(c for c in ops["config"].unique() if str(c).startswith("radar_"))
+    return aplicar_bh(_ordenar(curva(ops, payout, dias, cfgs, ATIVOS, False)), "radar")
+
+
+def candidatas(familia: list[Linha], p_eq: float) -> tuple[list[Linha], str]:
+    passaram = [x for x in familia if x.bh]
+    if passaram:
+        return passaram[:3], "sobreviveram ao BH"
+    elegiveis = [
+        x
+        for x in familia
+        if x.n >= N_MIN_SIGNIFICATIVO
+        and x.taxa >= p_eq
+        and not math.isnan(x.meses_acima)
+        and x.meses_acima >= 0.6
+    ]
+    elegiveis.sort(key=lambda x: -x.wilson_inf)
+    return elegiveis[:3], "melhor aposta, sem significância"
+
+
+def cartao_exemplo(ops: pd.DataFrame, x: Linha, exp_min: int, corte_min: int) -> str:
+    sel = ops[(ops["config"] == x.config) & (ops["nivel"] == x.nivel) & (ops["ativo"] == x.ativo)]
+    if sel.empty:
+        return "(sem operações)"
+    u = sel.sort_values("decisao").iloc[-1]
+    c = montar_cartao(
+        int(u["direcao"]),
+        exp_min,
+        corte_min,
+        float(u["preco_decisao"]),
+        float(u["atr"]),
+        int(u["slot"]),
+        x.taxa,
+        x.n,
+        wilson(x.wins, x.n),
+        float(u["prob"]) if "prob" in u and pd.notna(u["prob"]) else math.nan,
+    )
+    return c.texto()
+
+
+def gerar(
+    ops: pd.DataFrame,
+    escolhas: list[dict[str, Any]],
+    congelados: list[dict[str, Any]],
+    payout: float,
+    hipoteses: dict[str, str],
+) -> str:
+    p_eq = ponto_equilibrio(payout)
+    s: list[str] = ["# Fase 6d — vantagem no 15m: resultado da descoberta", ""]
+    s += ["## Hipóteses e fonte", ""] + [f"- **{k}:** {v}" for k, v in hipoteses.items()] + [""]
+    if ops.empty:
+        return "\n".join([*s, "Sem operações."])
+    desc = ops[ops["conjunto"] == "descoberta"]
+    vis = ops[ops["conjunto"] == "holdout_visto"]
+    secoes: dict[str, list[Linha]] = {}
+    for exp, exp_min, corte in (("15m", 15, 5), ("30m", 30, 10)):
+        d = desc[desc["exp"] == exp]
+        if d.empty:
+            continue
+        dias = dias_dos_meses(d["mes"].unique().tolist())
+        fam = familia_principal(d, payout, dias) if exp == "15m" else familia_30m(d, payout, dias)
+        secoes[exp] = fam
+        s += [f"## {exp}: família pré-registrada (descoberta, {dias:.0f} dias de teste)", ""]
+        s += tabela(fam)
+        cands, motivo = candidatas(fam, p_eq)
+        s += [
+            "",
+            f"**Candidatas ({motivo}):** "
+            + (", ".join(f"{x.config} {x.ativo} {x.nivel}" for x in cands) or "nenhuma"),
+            "",
+        ]
+        for x in cands:
+            s.append(
+                f"- Cartão ({'validado' if x.bh else 'exemplo, NÃO validado'}): "
+                f"`{cartao_exemplo(d, x, exp_min, corte)}`"
+            )
+        cfgs = sorted(c for c in d["config"].unique() if not str(c).startswith(("radar_", "sit_")))
+        completa = _ordenar(curva(d, payout, dias, cfgs, ATIVOS))
+        s += ["", f"### {exp}: curva completa acerto × cobertura (inclui diagnósticos)", ""]
+        s += tabela(completa)
+        s += ["", f"### {exp}: comparações pareadas (mesmo ativo e slot; McNemar exato)", ""]
+        s += [
+            "| Comparação | Nível | Slots comuns | Taxa 1 | Taxa 2 | Só 1 ganhou | Só 2 ganhou "
+            "| p |",
+            "|---|---|---|---|---|---|---|---|",
+        ]
+        for nome, c1, c2 in (
+            ("recuo (C2) vs imediata (C)", "C2", "C"),
+            ("C vs B", "C", "B"),
+            ("B vs A (fs-3)", "B", "A"),
+            ("B (janela toda) vs P0", "B", "P0"),
+        ):
+            for nivel in ("50%", "20%", "10%", "5%"):
+                a = d[(d["config"] == c1) & (d["nivel"] == nivel)]
+                b = d[(d["config"] == c2) & (d["nivel"] == nivel)]
+                pr = pareado(nome, a, b)
+                s.append(
+                    f"| {nome} | {nivel} | {pr.comuns} | {_pct(pr.taxa_1)} | {_pct(pr.taxa_2)} "
+                    f"| {pr.discordantes_1} | {pr.discordantes_2} | {_p(pr.pvalor)} |"
+                )
+        nao_entrou = (
+            d[d["config"] == "C2"].groupby("nivel")["nao_entrou"].sum()
+            if ("nao_entrou" in d)
+            else pd.Series(dtype=float)
+        )
+        if len(nao_entrou):
+            s += [
+                "",
+                "C2: slots em que o recuo não entrou (pulado/recusado), por nível: "
+                + ", ".join(f"{k}: {int(v)}" for k, v in nao_entrou.items()),
+            ]
+        if exp == "15m":
+            rad = familia_radar(d, payout, dias)
+            secoes["radar"] = rad
+            s += ["", "## Radar dos últimos 15 minutos — tabela condicional (BH sobre 16)", ""]
+            s += tabela(rad)
+            soma = curva(d, payout, dias, sorted({x.config for x in rad}), ATIVOS, True)
+            s += ["", "BTC + ETH somados (diagnóstico):", ""]
+            s += tabela([x for x in soma if x.ativo == "BTC+ETH"])
+            sit = d[d["config"].astype(str).str.startswith("sit_")]
+            if not sit.empty:
+                s += [
+                    "",
+                    "## Situações + meta-rotulagem (ativos e espelhos juntos; diagnóstico)",
+                    "",
+                ]
+                s += tabela(
+                    _ordenar(
+                        [
+                            x
+                            for x in curva(
+                                sit, payout, dias, sorted(sit["config"].unique()), ATIVOS, True
+                            )
+                            if x.ativo == "BTC+ETH"
+                        ]
+                    )
+                )
+        if not vis[vis["exp"] == exp].empty:
+            v = vis[vis["exp"] == exp]
+            dv = dias_dos_meses(v["mes"].unique().tolist())
+            s += [
+                "",
+                f"### {exp}: holdout JÁ VISTO 2026-08..10 (reportado uma vez; sem uso em escolhas)",
+                "",
+            ]
+            cf = [c for c in ("B", "C", "C2", "R", "I") if c in set(v["config"])]
+            s += tabela([x for x in _ordenar(curva(v, payout, dv, cf, ATIVOS)) if x.nivel != "50%"])
+    todas = [x for k in ("15m", "30m") for x in secoes.get(k, [])]
+    s += [
+        "",
+        "## Melhor célula fora da amostra (escolhida DEPOIS de ver o teste: viés de seleção)",
+        "",
+    ]
+    niveis_melhor: tuple[tuple[str, str | None], ...] = (
+        ("no nível de 1%", "1%"),
+        ("em toda a curva", None),
+    )
+    for rotulo, nivel_m in niveis_melhor:
+        d15 = desc[desc["exp"] == "15m"]
+        dias15 = dias_dos_meses(d15["mes"].unique().tolist()) if len(d15) else 0
+        cfgs = sorted(c for c in d15["config"].unique() if not str(c).startswith("sit_"))
+        m = melhor_celula(curva(d15, payout, dias15, cfgs, ATIVOS), nivel_m)
+        if m is not None:
+            aviso = (
+                "" if m.n >= N_MIN_SIGNIFICATIVO else " — **n pequeno demais para significar algo**"
+            )
+            s.append(
+                f"- 15m {rotulo}: {m.config} {m.ativo} {m.nivel}: {_pct(m.taxa)} "
+                f"(n = {m.n}, Wilson {_pct(m.wilson_inf)}–{_pct(m.wilson_sup)}){aviso}"
+            )
+    if todas:
+        s.append(f"- Linhas da família com taxa ≥ 70%: {sum(x.taxa >= 0.7 for x in todas if x.n)}")
+    s += ["", "## Escolhas por dobra (só treino/calibração)", ""]
+    s += [
+        "| Ativo | Exp. | Mês de teste | Recuo escolhido | Células de regime | Regra I "
+        "| Finalistas I |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for e in escolhas:
+        s.append(
+            f"| {e['ativo']} | {e['exp']} | {e['mes']} | {e['recuo']} | {len(e['celulas_regime'])} "
+            f"| {e['regra_I']} | {', '.join(e['finalistas_I'])} |"
+        )
+    s += ["", "## Modelos congelados para o primeiro mês novo (limiares numéricos)", ""]
+    for c in congelados:
+        s.append(
+            f"- {c.get('ativo')} {c.get('exp')} ({c.get('mes')}): recuo = {c.get('recuo')}; "
+            f"regra I = {c.get('regra_I')}; limiares = {json.dumps(c.get('limiares'))}"
+        )
+    return "\n".join(s) + "\n"
