@@ -56,6 +56,23 @@ EXNOVA = PerfilCorretora(
 )
 
 
+# Polarium (plataforma do mesmo tipo, "IQ-like"): **hipótese** declarada de que vale a mesma
+# grade e o mesmo corte da Exnova em todas as expirações, até o cliente confirmar na corretora.
+POLARIUM = PerfilCorretora(
+    nome="Polarium",
+    regras=EXNOVA.regras,
+    payout={e: 0.85 for e in Expiracao},  # hipotético: o payout real vem do cadastro do admin
+    hipoteses=frozenset(Expiracao),
+)
+
+PERFIS: dict[str, PerfilCorretora] = {"exnova": EXNOVA, "polarium": POLARIUM}
+
+
+def perfil_corretora(nome: str) -> PerfilCorretora:
+    """Perfil pelo identificador (``exnova``, ``polarium``). Desconhecido → ``KeyError``."""
+    return PERFIS[nome]
+
+
 class Resultado(StrEnum):
     WIN = "WIN"
     LOSS = "LOSS"
