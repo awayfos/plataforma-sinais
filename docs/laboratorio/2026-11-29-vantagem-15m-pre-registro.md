@@ -170,3 +170,16 @@ relatório produz o cartão exatamente nos campos pedidos:
   começa no preço-alvo do recuo);
 - **Z%** = taxa fora da amostra do nível de pontuação em que o sinal caiu (walk-forward), com n e Wilson,
   e a probabilidade isotônica ajustada no mês de calibração para aquele sinal.
+
+## Emenda 2 (2026-11-30, antes de qualquer rodada rotulada): faixa incerta do preço da corretora
+
+O cliente informa que o preço do BTC na Exnova difere do da Binance em até ~5 USD para cada lado.
+**Verificação de robustez em todo resultado reportado (15m e 30m), sem mudar nenhum critério de
+aprovação nem a família:**
+
+- **Faixa incerta:** operação liquidada com |preço no vencimento − preço na entrada| ≤ 5 USD no BTCUSDT;
+  no ETHUSDT, 5 USD × (preço do ETH / preço do BTC) no minuto da entrada (fechamento de 1m do BTC spot).
+- Toda tabela mostra a taxa **normal** e a taxa **pessimista** (operações na faixa incerta contadas
+  como LOSS; empates na faixa também), mais a **fração na faixa incerta**.
+- As decisões de BH, candidatas e cartões continuam usando a taxa normal (como pré-registrado); a
+  pessimista é leitura de robustez e aparece ao lado.
