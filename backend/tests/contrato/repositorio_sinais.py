@@ -2,8 +2,8 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable, Coroutine
-from typing import Any
 from decimal import Decimal
+from typing import Any
 
 from sinais.core.dominio import Direcao, Expiracao
 from sinais.operacoes.liquidacao import ResultadoOperacao
