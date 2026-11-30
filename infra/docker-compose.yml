@@ -94,6 +94,35 @@ services:
     command: ["python", "-m", "sinais.processos.motor_analise"]
     restart: unless-stopped
 
+  # Motor de sinais ao vivo: estratégias no fechamento de cada 1m; tudo em modo sombra até haver
+  # estratégia aprovada (registro de modelos). Grava em sinais_ao_vivo.
+  motor_sinais:
+    build:
+      context: ../backend
+      dockerfile: ../infra/docker/backend.Dockerfile
+    environment: *ambiente_backend
+    depends_on:
+      migracoes:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    volumes:
+      - registro_modelos:/app/registro:ro
+    command: ["python", "-m", "sinais.processos.motor_sinais"]
+    restart: unless-stopped
+
+  # Liquidador: sinais e diário no vencimento (regra Exnova, 1 s da Binance) + desligamento.
+  liquidador:
+    build:
+      context: ../backend
+      dockerfile: ../infra/docker/backend.Dockerfile
+    environment: *ambiente_backend
+    depends_on:
+      migracoes:
+        condition: service_completed_successfully
+    command: ["python", "-m", "sinais.processos.liquidador"]
+    restart: unless-stopped
+
   api:
     build:
       context: ../backend
