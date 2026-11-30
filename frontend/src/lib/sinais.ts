@@ -46,7 +46,7 @@ export function estatisticas(historico: SinalHistorico[]): Estatisticas {
     if (h.direcao === "AGUARDAR") continue;
     if (h.resultado === "WIN") win++;
     else if (h.resultado === "LOSS") loss++;
-    else if (h.resultado === "TIE") tie++;
+    else if (h.resultado === "EMPATE" || h.resultado === "TIE") tie++;
     else if (h.resultado === "SEM_DADO") semDado++;
     else pendentes++;
     if (h.apertado && h.resultado !== null && h.resultado !== "SEM_DADO") apertados++;

@@ -39,6 +39,8 @@ export const MENSAGEM_LIMITE = "Muitas requisições. Aguarde alguns segundos e 
 export interface OpcoesRequisicao {
   metodo?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   corpo?: unknown;
+  /** Corpo binário (ex.: imagem do print), enviado como está com o tipo informado. */
+  binario?: { dados: Blob; tipo: string };
   sinal?: AbortSignal;
   /** Não redireciona em 401/402 (login, logout, tela de assinatura). */
   semRedirecionar?: boolean;
@@ -48,6 +50,7 @@ export async function requisicao<T>(caminho: string, opcoes: OpcoesRequisicao = 
   const metodo = opcoes.metodo ?? "GET";
   const headers: Record<string, string> = { Accept: "application/json" };
   if (opcoes.corpo !== undefined) headers["Content-Type"] = "application/json";
+  if (opcoes.binario) headers["Content-Type"] = opcoes.binario.tipo;
   if (metodo !== "GET") {
     const csrf = lerCookie("sinais_csrf");
     if (csrf) headers["X-CSRF-Token"] = csrf;
@@ -58,7 +61,7 @@ export async function requisicao<T>(caminho: string, opcoes: OpcoesRequisicao = 
     resposta = await fetch(caminho, {
       method: metodo,
       headers,
-      body: opcoes.corpo === undefined ? undefined : JSON.stringify(opcoes.corpo),
+      body: opcoes.binario ? opcoes.binario.dados : opcoes.corpo === undefined ? undefined : JSON.stringify(opcoes.corpo),
       credentials: "same-origin",
       cache: "no-store",
       signal: opcoes.sinal,

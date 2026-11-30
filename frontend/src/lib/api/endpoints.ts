@@ -1,5 +1,22 @@
 import { requisicao } from "./cliente";
 import type {
+  AgregadoDiario,
+  AlertaAdmin,
+  Corretora,
+  DirecaoOperacao,
+  EdicaoOperacao,
+  EstadoRisco,
+  Expiracao,
+  LinhaResumoSombra,
+  MapeamentoColunas,
+  NovaOperacao,
+  Operacao,
+  PreferenciasDiario,
+  PreviaImportacao,
+  PrintDiario,
+  RelatorioSemanal,
+  ResumoDiario,
+  SinalAoVivo,
   Analise,
   Ativo,
   Candle,
@@ -52,7 +69,47 @@ export const api = {
   historico: (p: { simbolo?: string; inicio?: number; fim?: number }, sinal?: AbortSignal) =>
     requisicao<SinalHistorico[]>(`/api/sinais/historico${consulta(p)}`, { sinal }),
 
+  areaSinais: (p: { simbolo?: string; limite?: number }, sinal?: AbortSignal) =>
+    requisicao<SinalAoVivo[]>(`/api/sinais/area${consulta(p)}`, { sinal }),
+
+  diario: {
+    operacoes: (p: { inicio?: number; fim?: number } = {}, sinal?: AbortSignal) =>
+      requisicao<Operacao[]>(`/api/diario/operacoes${consulta(p)}`, { sinal }),
+    entrei: (dados: { simbolo: string; direcao: DirecaoOperacao; expiracao: Expiracao; sinal_id?: string | null }) =>
+      requisicao<Operacao>("/api/diario/entrei", { metodo: "POST", corpo: dados }),
+    criar: (dados: NovaOperacao) => requisicao<Operacao>("/api/diario/operacoes", { metodo: "POST", corpo: dados }),
+    editar: (id: number, dados: EdicaoOperacao) =>
+      requisicao<Operacao>(`/api/diario/operacoes/${id}`, { metodo: "PATCH", corpo: dados }),
+    apagar: (id: number) => requisicao<void>(`/api/diario/operacoes/${id}`, { metodo: "DELETE" }),
+    apagarTudo: () => requisicao<{ apagadas: number }>("/api/diario", { metodo: "DELETE" }),
+    estatisticas: (p: { inicio?: number; fim?: number } = {}, sinal?: AbortSignal) =>
+      requisicao<ResumoDiario>(`/api/diario/estatisticas${consulta(p)}`, { sinal }),
+    relatorioSemanal: (sinal?: AbortSignal) => requisicao<RelatorioSemanal>("/api/diario/relatorio-semanal", { sinal }),
+    risco: (sinal?: AbortSignal) => requisicao<EstadoRisco>("/api/diario/risco", { sinal }),
+    preferencias: (sinal?: AbortSignal) => requisicao<PreferenciasDiario>("/api/diario/preferencias", { sinal }),
+    salvarPreferencias: (p: Omit<PreferenciasDiario, "consentimento_em" | "mapeamentos">) =>
+      requisicao<PreferenciasDiario>("/api/diario/preferencias", { metodo: "PUT", corpo: p }),
+    previa: (dados: { corretora: Corretora; texto: string; mapeamento: MapeamentoColunas }) =>
+      requisicao<PreviaImportacao>("/api/diario/importar/previa", { metodo: "POST", corpo: dados }),
+    importar: (dados: { corretora: Corretora; texto: string; mapeamento: MapeamentoColunas; print_id?: number | null }) =>
+      requisicao<{ importadas: number; ignoradas: number }>("/api/diario/importar", { metodo: "POST", corpo: dados }),
+    enviarPrint: (arquivo: Blob, tipo: string) =>
+      requisicao<PrintDiario>("/api/diario/prints", { metodo: "POST", binario: { dados: arquivo, tipo } }),
+    prints: (sinal?: AbortSignal) => requisicao<PrintDiario[]>("/api/diario/prints", { sinal }),
+    urlPrint: (id: number) => `/api/diario/prints/${id}`,
+    urlCsv: "/api/diario/exportar.csv",
+  },
+
   admin: {
+    sombraSinais: (p: { simbolo?: string; modo?: "sombra" | "publico"; limite?: number }, sinal?: AbortSignal) =>
+      requisicao<SinalAoVivo[]>(`/api/admin/sombra/sinais${consulta(p)}`, { sinal }),
+    sombraResumo: (sinal?: AbortSignal) => requisicao<LinhaResumoSombra[]>("/api/admin/sombra/resumo", { sinal }),
+    alertas: (sinal?: AbortSignal) => requisicao<AlertaAdmin[]>("/api/admin/alertas", { sinal }),
+    agregadoDiario: (sinal?: AbortSignal) => requisicao<AgregadoDiario>("/api/admin/diario/agregado", { sinal }),
+    payoutCorretora: (corretora: Corretora, sinal?: AbortSignal) =>
+      requisicao<PayoutExnova[]>(`/api/admin/corretoras/${corretora}/payout`, { sinal }),
+    salvarPayoutCorretora: (corretora: Corretora, lista: PayoutExnova[]) =>
+      requisicao<PayoutExnova[]>(`/api/admin/corretoras/${corretora}/payout`, { metodo: "PUT", corpo: lista }),
     usuarios: (p: { busca?: string; status?: string }, sinal?: AbortSignal) =>
       requisicao<UsuarioAdmin[]>(`/api/admin/usuarios${consulta(p)}`, { sinal }),
     criarUsuario: (dados: NovoUsuario) =>
