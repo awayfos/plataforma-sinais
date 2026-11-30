@@ -8,16 +8,19 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from sinais.api import esquemas as e
+from sinais.api import esquemas_operacoes as eo
 from sinais.api.dependencias import Assinante, Svc
 from sinais.api.erros import RESPOSTAS_ERRO
 from sinais.api.servicos import NOMES_ATIVOS, Servicos
 from sinais.api.sinais_ao_vivo import EXPIRACOES, sinais_para
 from sinais.api.visoes import candle_saida
+from sinais.api.visoes_operacoes import sinal_ao_vivo, sinal_historico
 from sinais.contas.autorizacao import ativos_permitidos, expiracoes_permitidas, pode_ver_ativo
 from sinais.contas.contexto import Contexto
 from sinais.contas.servico import ErroConta
 from sinais.core.calendario import calendario_para
-from sinais.core.dominio import TempoGrafico
+from sinais.core.dominio import ROTULOS_EXPIRACAO, TempoGrafico
+from sinais.operacoes.modelos import PUBLICO
 
 rotas = APIRouter(prefix="/api", tags=["mercado"], responses=RESPOSTAS_ERRO)
 LIMITE_CANDLES = 1500
@@ -74,10 +77,45 @@ async def analise(ctx: Assinante, s: Svc, simbolo: Simbolo) -> e.Analise:
     return e.Analise.model_validate(json.loads(texto))
 
 
+JANELA_ATIVOS_MS = 2 * 3_600_000  # sinal público mais longo: 1 h + janela de compra
+LIMITE_HISTORICO = 5000
+
+
 @rotas.get("/sinais", response_model=list[e.Sinal])
 async def sinais(ctx: Assinante, s: Svc, simbolo: Simbolo) -> list[e.Sinal]:
+    """AGUARDAR em toda expiração até existir sinal **público** (estratégia aprovada) ativo.
+    Sinais em modo sombra nunca aparecem aqui."""
     exigir_ativo(ctx, s, simbolo)
-    return sinais_para(simbolo, expiracoes_permitidas(ctx, EXPIRACOES), s.campeao)  # type: ignore[arg-type]
+    publicos = await s.sinais.listar(PUBLICO, [simbolo], ctx.agora - JANELA_ATIVOS_MS, None, 50)
+    return sinais_para(
+        simbolo,
+        expiracoes_permitidas(ctx, EXPIRACOES),  # type: ignore[arg-type]
+        s.campeao,
+        publicos,
+        ctx.agora,
+    )
+
+
+@rotas.get("/sinais/area", response_model=list[eo.SinalAoVivo])
+async def area_sinais(
+    ctx: Assinante,
+    s: Svc,
+    simbolo: Annotated[str | None, Query(min_length=1, max_length=32)] = None,
+    limite: Annotated[int, Query(ge=1, le=500)] = 100,
+) -> list[eo.SinalAoVivo]:
+    """Área de sinais: sinais **públicos** (ativos e liquidados), do mais novo para o mais
+    antigo, com entrada, vencimento, preço final e resultado. Vazio até haver estratégia
+    aprovada."""
+    simbolos = _simbolos(ctx, s, simbolo)
+    expiracoes = set(expiracoes_permitidas(ctx, EXPIRACOES))
+    lista = await s.sinais.listar(PUBLICO, simbolos, None, None, limite)
+    return [sinal_ao_vivo(x) for x in lista if ROTULOS_EXPIRACAO[x.expiracao] in expiracoes]
+
+
+def _simbolos(ctx: Contexto, s: Servicos, simbolo: str | None) -> tuple[str, ...]:
+    if simbolo is not None:
+        return (exigir_ativo(ctx, s, simbolo),)
+    return ativos_permitidos(ctx, s.simbolos)
 
 
 @rotas.get("/sinais/historico", response_model=list[e.SinalHistorico])
@@ -88,13 +126,11 @@ async def historico(
     inicio: Annotated[int | None, Query(ge=0)] = None,
     fim: Annotated[int | None, Query(ge=0)] = None,
 ) -> list[e.SinalHistorico]:
-    """Sinais emitidos e liquidados. Sem ``simbolo``: todos os ativos do plano do usuário.
-    Vazio até o motor de sinais ao vivo gravar o primeiro."""
-    if simbolo is not None:
-        simbolos: tuple[str, ...] = (exigir_ativo(ctx, s, simbolo),)
-    else:
-        simbolos = ativos_permitidos(ctx, s.simbolos)
+    """Sinais públicos emitidos (os em modo sombra ficam só no admin). Sem ``simbolo``: todos
+    os ativos do plano do usuário. Vazio até haver estratégia aprovada."""
+    simbolos = _simbolos(ctx, s, simbolo)
     if inicio is not None and fim is not None and fim < inicio:
         raise ErroConta(422, "periodo_invalido", "O fim deve ser posterior ao início.")
-    del simbolos  # sem motor de sinais ao vivo ainda: nada a consultar
-    return []
+    expiracoes = set(expiracoes_permitidas(ctx, EXPIRACOES))
+    lista = await s.sinais.listar(PUBLICO, simbolos, inicio, fim, LIMITE_HISTORICO)
+    return [sinal_historico(x) for x in lista if ROTULOS_EXPIRACAO[x.expiracao] in expiracoes]

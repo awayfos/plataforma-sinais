@@ -126,6 +126,17 @@ class GestorVelas:
             return {"preco": decimal_texto(ultimo[0]), "t": ultimo[1]} if ultimo else None
         return None
 
+    def preco_recente(
+        self, simbolo: str, agora: int, idade_maxima_ms: int = 15_000
+    ) -> Decimal | None:
+        """Último negócio (``Decimal``) se tiver no máximo ``idade_maxima_ms``; senão ``None``.
+        Usado pelo "Entrei" do diário (preço no instante do toque)."""
+        v = self._velas.get(simbolo)
+        ultimo = v.ultimo_preco() if v is not None else None
+        if ultimo is None or agora - ultimo[1] > idade_maxima_ms:
+            return None
+        return ultimo[0]
+
     def drenar(self) -> list[tuple[str, dict[str, Any]]]:
         """Valores atuais dos canais com assinantes dos símbolos que mudaram desde a última vez."""
         saida: list[tuple[str, dict[str, Any]]] = []

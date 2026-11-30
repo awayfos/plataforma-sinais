@@ -107,6 +107,18 @@ def amb() -> Iterator[Ambiente]:
         app.servicos.distribuidor,
     )
     app.servicos.velas = velas
+    from sinais.diario.servico import ServicoDiario
+    from sinais.operacoes.payouts import payout_vigente
+    from sinais.persistencia.repositorio_diario_pg import RepositorioDiarioPg
+    from sinais.persistencia.repositorio_sinais_pg import RepositorioSinaisPg
+
+    app.servicos.sinais = RepositorioSinaisPg(engine)
+    app.servicos.diario = ServicoDiario(
+        RepositorioDiarioPg(engine),
+        app.amb.relogio,
+        app.precos.get,
+        payout_vigente(app.amb.repo, app.amb.relogio),
+    )
     app.servicos.tarefas = [
         ("velas", lambda: velas.executar(0.05)),
         ("ticks", fonte_ticks(redis, velas)),
@@ -164,6 +176,36 @@ def test_usuario_a_nunca_le_dados_de_b(amb: Ambiente) -> None:
     )
     assert r.status_code == 403
     assert amb.chamar(amb.app.amb.repo.usuario_por_id, b["id"]).layout == {"dono": "B"}
+
+
+def test_diario_de_a_nunca_aparece_para_b_com_banco_real(amb: Ambiente) -> None:
+    from decimal import Decimal
+
+    amb.app.precos["BTCUSDT"] = Decimal("43120.5")
+    r = amb.pedir("so_btc", "POST", "/api/diario/entrei",
+                  {"simbolo": "BTCUSDT", "direcao": "COMPRA", "expiracao": "5m"})  # fmt: skip
+    assert r.status_code == 201, r.text
+    oid = r.json()["id"]
+    assert r.json()["preco_entrada"] == "43120.5"
+    assert [o["id"] for o in amb.pedir("so_btc", "GET", "/api/diario/operacoes").json()] == [oid]
+    assert amb.pedir("completo", "GET", "/api/diario/operacoes").json() == []
+    assert amb.pedir("completo", "PATCH", f"/api/diario/operacoes/{oid}",
+                     {"nota": "x"}).status_code == 404  # fmt: skip
+    assert amb.pedir("completo", "DELETE", f"/api/diario/operacoes/{oid}").status_code == 404
+    assert amb.pedir("completo", "GET", "/api/diario/estatisticas").json()["pendentes"] == 0
+    assert amb.pedir("so_btc", "GET", "/api/diario/estatisticas").json()["pendentes"] == 1
+    # o admin não lê o diário de ninguém, só o agregado (sem consentimento: vazio)
+    ag = amb.pedir("admin", "GET", "/api/admin/diario/agregado").json()
+    assert ag["usuarios_consentidos"] == 0 and ag["grupos"] == []
+    # print gravado no banco, servido só ao dono
+    amb.c.cookies.clear()
+    png = b"\x89PNG\r\n\x1a\n" + b"\x01" * 100
+    h = {**amb.cabecalhos("so_btc", True), "Content-Type": "image/png"}
+    r = amb.c.post("/api/diario/prints", content=png, headers=h)
+    assert r.status_code == 201, r.text
+    pid = r.json()["id"]
+    assert amb.pedir("so_btc", "GET", f"/api/diario/prints/{pid}").content == png
+    assert amb.pedir("completo", "GET", f"/api/diario/prints/{pid}").status_code == 404
 
 
 def test_vencimento_tira_rest_e_ws_na_hora(amb: Ambiente) -> None:

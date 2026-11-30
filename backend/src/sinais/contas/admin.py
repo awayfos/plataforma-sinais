@@ -284,11 +284,11 @@ class ServicoAdmin:
         return await self._repo.listar_auditoria(limite)
 
     # -------------------------------------------------------------- payouts
-    async def payouts(self) -> list[ItemPayout]:
-        return await self._repo.payouts_vigentes(CORRETORA_EXNOVA, self._c.relogio.agora_ms())
+    async def payouts(self, corretora: str = CORRETORA_EXNOVA) -> list[ItemPayout]:
+        return await self._repo.payouts_vigentes(corretora, self._c.relogio.agora_ms())
 
     async def substituir_payouts(
-        self, ctx: Contexto, itens: Sequence[ItemPayout]
+        self, ctx: Contexto, itens: Sequence[ItemPayout], corretora: str = CORRETORA_EXNOVA
     ) -> list[ItemPayout]:
         vistos: set[tuple[str, str]] = set()
         for i in itens:
@@ -306,13 +306,13 @@ class ServicoAdmin:
                     "uma expiração da V1, valor entre 0 e 1 e sem repetir.",
                 )
             vistos.add(chave)
-        antes = await self.payouts()
-        await self._repo.substituir_payouts(CORRETORA_EXNOVA, itens, self._c.relogio.agora_ms())
-        depois = await self.payouts()
+        antes = await self.payouts(corretora)
+        await self._repo.substituir_payouts(corretora, itens, self._c.relogio.agora_ms())
+        depois = await self.payouts(corretora)
         await self._auditar(
             ctx,
             "payout.substituir",
-            f"corretora:{CORRETORA_EXNOVA}",
+            f"corretora:{corretora}",
             {"itens": [asdict(i) for i in antes]},
             {"itens": [asdict(i) for i in depois]},
         )

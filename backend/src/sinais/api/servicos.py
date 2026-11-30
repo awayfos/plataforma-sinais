@@ -13,10 +13,23 @@ from sinais.api.ws_canais import Distribuidor, RedeIp
 from sinais.contas.admin import ServicoAdmin
 from sinais.contas.servico import ServicoContas
 from sinais.core.dominio import ATIVOS_V1, Ativo
+from sinais.core.tempo import RelogioSistema
+from sinais.diario.repositorio import RepositorioDiarioMemoria
+from sinais.diario.servico import ServicoDiario
+from sinais.operacoes.repositorio import RepositorioSinais, RepositorioSinaisMemoria
 from sinais.persistencia.analises import ArmazemAnalises
 from sinais.persistencia.consultas_mercado import ConsultasMercado
 
 NOMES_ATIVOS = {"BTCUSDT": "Bitcoin", "ETHUSDT": "Ethereum"}
+
+
+async def _sem_payout(corretora: str, simbolo: str, expiracao: object) -> float | None:
+    return None
+
+
+def _diario_memoria() -> ServicoDiario:
+    return ServicoDiario(RepositorioDiarioMemoria(), RelogioSistema(), lambda s: None, _sem_payout)
+
 
 type FonteEventos = Callable[["Servicos"], Coroutine[Any, Any, None]]
 
@@ -39,6 +52,9 @@ class Servicos:
     # Velas em formação (ticks) e tarefas de fundo supervisionadas pelo app.
     velas: GestorVelas | None = None
     tarefas: list[tuple[str, Callable[[], Coroutine[Any, Any, None]]]] = field(default_factory=list)
+    # Sinais ao vivo (modo sombra e públicos) e diário de operações.
+    sinais: RepositorioSinais = field(default_factory=RepositorioSinaisMemoria)
+    diario: ServicoDiario = field(default_factory=_diario_memoria)
 
     @property
     def simbolos(self) -> tuple[str, ...]:

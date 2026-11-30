@@ -164,6 +164,22 @@ async def substituir_payout(corpo: list[e.Payout], ctx: AdminMutacao, s: Svc) ->
     return [payout_saida(i) for i in await s.admin.substituir_payouts(ctx, itens)]
 
 
+@rotas.get("/corretoras/{corretora}/payout", response_model=list[e.Payout])
+async def payout_corretora(
+    corretora: Literal["exnova", "polarium"], ctx: Admin, s: Svc
+) -> list[e.Payout]:
+    """Payout vigente por corretora (a Polarium usa as regras da Exnova como hipótese)."""
+    return [payout_saida(i) for i in await s.admin.payouts(corretora)]
+
+
+@rotas.put("/corretoras/{corretora}/payout", response_model=list[e.Payout])
+async def substituir_payout_corretora(
+    corretora: Literal["exnova", "polarium"], corpo: list[e.Payout], ctx: AdminMutacao, s: Svc
+) -> list[e.Payout]:
+    itens = [ItemPayout(p.simbolo, p.expiracao, p.payout) for p in corpo]
+    return [payout_saida(i) for i in await s.admin.substituir_payouts(ctx, itens, corretora)]
+
+
 @rotas.get("/qualidade", response_model=list[e.EventoQualidade])
 async def qualidade(ctx: Admin, s: Svc) -> list[e.EventoQualidade]:
     return [qualidade_saida(q) for q in await s.mercado.qualidade_recentes(LIMITE_LOGS)]
