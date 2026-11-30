@@ -124,3 +124,49 @@ comparar). Se um slot satisfaz topo e fundo da mesma célula no mesmo minuto, a 
   família).
 - Escolher o melhor preço de entrada depois do fato: toda política só usa preços até o instante da
   decisão de entrar.
+
+## Emenda 1 (2026-11-30, antes de qualquer rodada rotulada): busca de indicadores e cartão do sinal
+
+Pedido do cliente, registrado antes de qualquer número. Não muda nada das seções 1–7; só acrescenta.
+
+### E1.1 Configuração I — busca automática de configurações de indicadores (aninhada)
+
+Espaço de busca **fechado** (105 regras = 35 regras-base × 3 filtros de regime). Cada regra dá, em cada
+minuto de decisão, COMPRA, VENDA ou nada; no slot vale o primeiro minuto com sinal (P1, entrada imediata).
+
+| Família | Variações | Lado |
+|---|---|---|
+| RSI(n) no 1m e no 15m (blocos fechados) | n ∈ {7, 14, 21} × limites (inf, sup) ∈ {(30, 70), (25, 75), (20, 80)} × 2 tempos = 18 | reversão: RSI ≥ sup → venda; ≤ inf → compra |
+| Bollinger(n, k) no 1m e no 15m | n ∈ {20, 50} × k ∈ {2; 2,5} × 2 tempos = 8 | reversão: fechamento acima da banda sup. → venda; abaixo da inf. → compra |
+| Cruzamento de EMAs no 15m e na 1 h | (rápida, lenta) ∈ {(9, 21), (20, 50)} × 2 tempos = 4 | continuação: rápida > lenta → compra |
+| MACD(12, 26, 9) no 15m e na 1 h | sinal do histograma × 2 tempos = 2 | continuação |
+| Divergência de RSI14 no 1m | janela L ∈ {10, 20, 30} = 3 | máxima nova em L com RSI abaixo do RSI da máxima anterior da janela → venda (espelho: compra) |
+
+Filtros de regime (× 3): nenhum; ADX14 do 15m ≥ 25 (tendência); ADX14 do 15m < 20 (lateral).
+
+Procedimento por dobra (só dados da dobra): **busca no treino** — taxa de cada regra nos 6 meses de
+treino (primeiro sinal por slot, rótulo com entrada por hash); ficam as 5 de maior Wilson inferior com
+n ≥ 200. **Seleção na calibração** — entre as 5, a de maior taxa no mês de calibração (n ≥ 30; senão a
+1ª do treino). **Nota no teste** — só a regra escolhida opera no mês de teste, com a simulação completa.
+A taxa reportada de I é a do **procedimento** (regras diferentes por mês), então já inclui o custo da
+busca. I entra na família principal de 15m: **+2 testes** (I × {BTC, ETH}); a família passa a 34 testes.
+Diagnóstico: quais regras foram escolhidas em cada mês (estabilidade).
+
+### E1.2 Melhor célula fora da amostra na maior seletividade
+
+O relatório mostra, à parte, a célula (configuração × ativo × nível) com a maior taxa fora da amostra
+no nível de 1% e em toda a curva, com n e Wilson 95%. É uma escolha **depois** de ver o teste (viés de
+seleção): aparece marcada como tal e, se n < 300, como "n pequeno demais para significar algo".
+
+### E1.3 Cartão do sinal
+
+Para toda configuração que passar (e, como exemplo marcado "não validado", para a melhor aposta), o
+relatório produz o cartão exatamente nos campos pedidos:
+`VENDER · 15 min · faixa de preço de venda X–Y · Z% de chance (n = …, IC 95% a–b)`, em que:
+
+- direção e expiração do sinal; vencimento (horário) e prazo de compra (vencimento − 5 min);
+- **faixa de preço** = preços aceitos para a entrada até o prazo de compra: de preço da decisão −
+  0,5 × ATR14(1m) até preço da decisão + 0,5 × ATR14(1m) (a regra de tolerância simulada; com P2, a faixa
+  começa no preço-alvo do recuo);
+- **Z%** = taxa fora da amostra do nível de pontuação em que o sinal caiu (walk-forward), com n e Wilson,
+  e a probabilidade isotônica ajustada no mês de calibração para aquele sinal.
