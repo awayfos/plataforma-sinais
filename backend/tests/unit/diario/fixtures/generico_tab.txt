@@ -1,0 +1,7 @@
+Data	Ativo	Direção	Valor	Expiração	Resultado
+30/11/2026 12:00:05	BTC/USD	Compra	R$ 10,00	5 min	+8,60
+30/11/2026 12:10:00	ETHUSDT	put	R$ 1.234,56	1m	-1.234,56
+30/11/2026 12:20	EURUSD	call	10	5m	0
+
+31/11/2026 12:30:00	BTCUSDT	lado	abc	7 min	?
+30/11/2026 12:00:05	BTC/USD	Compra	R$ 10,00	5 min	+8,60

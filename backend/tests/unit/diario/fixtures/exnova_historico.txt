@@ -1,0 +1,3 @@
+# TODO(exnova): substituir por uma cópia real da tabela "Histórico de negociações" da Exnova
+# quando o cliente enviar a amostra (print ou texto copiado). Enquanto isso o parser da Exnova
+# é o genérico com mapeamento de colunas.
