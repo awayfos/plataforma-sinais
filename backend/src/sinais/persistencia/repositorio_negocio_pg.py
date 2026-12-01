@@ -359,7 +359,12 @@ class RepositorioNegocioPg:
             linhas = (await conn.execute(stmt)).all()
         return [
             EventoPagamento(
-                int(r.id), int(r.pagamento_id), de_datetime(r.t), r.origem, r.status, r.detalhe
+                int(r.id),
+                int(r.pagamento_id),
+                de_datetime(r._mapping["t"]),
+                r.origem,
+                r.status,
+                r.detalhe,
             )
             for r in linhas
         ]
