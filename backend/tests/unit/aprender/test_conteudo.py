@@ -174,3 +174,11 @@ def test_figura_incoerente_e_anotacao_fora_do_grafico() -> None:
 
 def test_pasta_padrao_e_do_pacote() -> None:
     assert PASTA_PADRAO.name == "conteudo" and (PASTA_PADRAO / "trilhas.json").exists()
+
+
+def test_figuras_sao_reproduziveis_pelo_gerador(tmp_path: Path) -> None:
+    from sinais.aprender.gerar_figuras import gerar
+
+    for arq in gerar(tmp_path):
+        no_repo = PASTA_PADRAO / "figuras" / arq.name
+        assert arq.read_text("utf-8") == no_repo.read_text("utf-8"), arq.name
