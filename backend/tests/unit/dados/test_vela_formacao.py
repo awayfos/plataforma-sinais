@@ -122,3 +122,50 @@ def test_primeiro_oficial_sem_carga_pede_recarga() -> None:
     assert b.fechar_1m(oficial(T9 + 2 * M, "1", "1", "1", "1", "1"))
     assert b.precisa_recarregar
     assert b.fechado_ate == T9 + 3 * M
+
+
+# ------------------------------------------------- períodos fechados (fechado: true de 3m..1w)
+def _fechados(b: VelaEmFormacao, tg: TempoGrafico) -> list[tuple[int, str, str, int]]:
+    return [(p.vela.t, str(p.vela.o), str(p.vela.c), p.n) for p in b.drenar_fechados() if p.vela.tg is tg]
+
+
+def test_periodo_completo_fecha_no_ultimo_minuto_oficial_com_n() -> None:
+    b = VelaEmFormacao("BTCUSDT", (TempoGrafico.M1, TempoGrafico.M5))
+    b.carregar([])
+    for i in range(5):
+        p = str(100 + i)
+        b.fechar_1m(oficial(T9 + i * M, p, p, p, p, "1"))
+    fechados = b.drenar_fechados()
+    assert [(p.vela.tg, p.vela.t, str(p.vela.o), str(p.vela.c), str(p.vela.v), p.n) for p in fechados] == [
+        (TempoGrafico.M5, T9, "100", "104", "5", 5)
+    ]
+    assert b.drenar_fechados() == []  # sai uma vez só
+
+
+def test_periodo_com_minuto_faltando_fecha_parcial_quando_chega_o_proximo() -> None:
+    b = VelaEmFormacao("BTCUSDT", (TempoGrafico.M5,))
+    b.carregar([oficial(T9, "100", "100", "100", "100", "1")])
+    b.fechar_1m(oficial(T9 + M, "101", "101", "101", "101", "1"))
+    # 09:02..09:04 não chegam (lacuna): o período fecha quando chega um minuto do seguinte
+    b.fechar_1m(oficial(T9 + 5 * M, "110", "110", "110", "110", "1"))
+    assert _fechados(b, TempoGrafico.M5) == [(T9, "100", "101", 2)]
+
+
+def test_carga_do_banco_nao_reemite_periodos_ja_fechados() -> None:
+    b = VelaEmFormacao("BTCUSDT", (TempoGrafico.M5,))
+    b.carregar([oficial(T9 + i * M, "100", "100", "100", "100", "1") for i in range(7)])
+    assert b.drenar_fechados() == []
+    for i in (7, 8, 9):
+        b.fechar_1m(oficial(T9 + i * M, "100", "100", "100", "100", "1"))
+    assert _fechados(b, TempoGrafico.M5) == [(T9 + 5 * M, "100", "100", 5)]
+
+
+def test_abertos_soma_os_minutos_sem_oficial() -> None:
+    b = VelaEmFormacao("BTCUSDT", (TempoGrafico.M1,))
+    assert b.abertos() is None
+    b.carregar([oficial(T9, "100", "100", "100", "100", "1")])
+    b.adicionar(neg(1, T9 + M + 1, "101"))
+    b.adicionar(neg(2, T9 + 2 * M + 1, "99", "2"))
+    a = b.abertos()
+    assert a is not None
+    assert (a.t, str(a.o), str(a.h), str(a.l), str(a.c), str(a.v)) == (T9 + M, "101", "101", "99", "99", "3")

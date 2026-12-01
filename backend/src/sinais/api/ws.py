@@ -98,7 +98,7 @@ class ConexaoWs:
             texto = await self._s.analises.obter(simbolo)
             if texto is not None:
                 self._enfileirar({"canal": nome, "dados": json.loads(texto)})
-        elif tipo in ("candles", "preco"):
+        elif tipo in ("candles", "preco", "ticker"):
             foto = self._s.velas.snapshot(nome) if self._s.velas is not None else None
             if foto is not None:
                 self._enfileirar({"canal": nome, "dados": foto})

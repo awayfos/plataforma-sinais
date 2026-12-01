@@ -19,7 +19,7 @@ from sinais.api.sinais_ao_vivo import EXPIRACOES, BuscaCampeao, sinais_para
 from sinais.core.dominio import TempoGrafico
 from sinais.eventos.contratos import STREAM_ANALISE_ATUALIZADA, STREAM_CANDLE_FECHADO
 
-type TipoCanal = Literal["candles", "analise", "sinais", "preco"]
+type TipoCanal = Literal["candles", "analise", "sinais", "preco", "ticker"]
 TAMANHO_MAXIMO = 512
 _POR_DURACAO = {tg.duracao_ms: tg.value for tg in TempoGrafico}
 
@@ -60,7 +60,7 @@ def interpretar(
         raise ErroMensagem("canal ou ativo desconhecido")
     if tipo == "candles" and len(partes) == 3 and partes[2] in _POR_DURACAO.values():
         return acao, Canal("candles", partes[1], partes[2])
-    if tipo in ("analise", "sinais", "preco") and len(partes) == 2:
+    if tipo in ("analise", "sinais", "preco", "ticker") and len(partes) == 2:
         return acao, Canal(tipo, partes[1], None)  # type: ignore[arg-type]
     raise ErroMensagem("canal desconhecido")
 
@@ -157,12 +157,13 @@ def traduzir_evento(
     """Evento do Redis Streams → [(canal, dados)] no formato do contrato."""
     try:
         if stream == STREAM_CANDLE_FECHADO:
-            tg = _POR_DURACAO.get(int(campos["intervalo_ms"]))
-            if tg is None:
+            # Só o 1m oficial: 3m..1w fechados saem do GestorVelas (mesma regra do REST, com n).
+            if int(campos["intervalo_ms"]) != TempoGrafico.M1.duracao_ms:
                 return []
             dados: dict[str, Any] = {"t": int(campos["abertura"])}
             dados.update({k: _texto_decimal(campos[k]) for k in ("o", "h", "l", "c", "v")})
-            return [(f"candles:{campos['simbolo']}:{tg}", {**dados, "fechado": True})]
+            fechado = {**dados, "fechado": True, "n": 1, "parcial": False}
+            return [(f"candles:{campos['simbolo']}:1m", fechado)]
         if stream == STREAM_ANALISE_ATUALIZADA:
             simbolo = campos["simbolo"]
             busca = campeao or (lambda s, e: None)

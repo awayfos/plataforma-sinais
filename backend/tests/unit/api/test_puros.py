@@ -218,14 +218,14 @@ def test_traduzir_candle_fechado_e_analise() -> None:
                 "c": "59199.99",
                 "v": "1.23456789",
                 "fechado": True,
+                "n": 1,
+                "parcial": False,
             },
         )
     ]
     assert traduzir_evento("candle.fechado", dict(ev, intervalo_ms="1000")) == []
-    assert (
-        traduzir_evento("candle.fechado", dict(ev, intervalo_ms="300000"))[0][0]
-        == "candles:BTCUSDT:5m"
-    )
+    # 3m..1w fechados saem do GestorVelas (com n e parcial), não do agregador do coletor
+    assert traduzir_evento("candle.fechado", dict(ev, intervalo_ms="300000")) == []
     an = evento_analise_atualizada("ETHUSDT", T0, '{"simbolo": "ETHUSDT", "t": 1}')
     canais = traduzir_evento("analise.atualizada", an)
     assert canais[0] == ("analise:ETHUSDT", {"simbolo": "ETHUSDT", "t": 1})
