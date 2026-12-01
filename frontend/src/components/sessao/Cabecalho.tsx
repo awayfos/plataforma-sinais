@@ -10,6 +10,8 @@ import { useSessao } from "./ProvedorSessao";
 const ROTAS = [
   { href: "/terminal", rotulo: "Terminal" },
   { href: "/historico", rotulo: "Histórico" },
+  { href: "/diario", rotulo: "Diário" },
+  { href: "/risco", rotulo: "Risco" },
   { href: "/perfil", rotulo: "Perfil" },
 ];
 

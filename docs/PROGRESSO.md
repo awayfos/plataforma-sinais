@@ -8,6 +8,7 @@ Documento central para retomar o desenvolvimento sem perder decisões. Atualizad
 - **Fase 6 (modelo v1):** 53–55,5% fora da amostra (estratégias simples ~50%). Com o payout real da Exnova (86–89%), só BTC 1m passou no walk-forward e foi **reprovado na validação realista com 1 s** (54,10%, Wilson 52,98% < equilíbrio 53,76%; 62% das operações apertadas) (`docs/fases/fase-06.md`).
 - **Fase 6b (modelo v2: rótulos de 1 s, microestrutura fs-2, filtro de apertados): nenhuma combinação aprovada** (`docs/fases/fase-06b-modelo-v2.md`, `docs/laboratorio/2026-11-26-modelo-v2-payout-86.md`). Ficou **pré-registrada** uma rodada confirmatória só com meses novos (holdout 2026-11, 2026-12 e 2027-01; entrada + 2..+10 s, tolerância de 0,5 × ATR, payout 0,86), que só pode rodar depois da publicação de 2027-01 na Binance (**a partir de 2027-02**). A **emenda A** acrescentou uma segunda família declarada, BTC/ETH × **15m e 30m**, com a mesma configuração e Benjamini-Hochberg próprio. É a única rodada que pode ligar uma combinação.
 - **Fase 6c (motor de situações):** em andamento em `fase-06c-situacoes` (camadas A/B, pré-registro e confirmação mensal em meses novos); ainda sem resultado de aprovação.
+- **Fase 11 (produto antes do sinal), branch `plataforma-sombra-diario`:** motor de sinais ao vivo em **modo sombra** (situações S1–S8 só sombra; campeão v2 só com aprovação), liquidador pela regra da Exnova, desligamento automático (Wilson dos últimos 100), página "Modo sombra" do admin; área de sinais com marcações no gráfico (pronta para quando houver estratégia aprovada); **diário de operações** com "Entrei" em um toque, resultado automático pela Binance, relatório semanal, importação de histórico sem credenciais e estatísticas com Wilson; **gestão de risco** (equilíbrio, posição fixa, stops, "pare por hoje", aviso contra martingale); perfil **Polarium** (regras da Exnova como hipótese). `docs/fases/fase-11-sombra-diario.md`.
 - **Gráfico tick a tick provado igual à Binance:** o job `ticks` do CI grava aggTrades reais por 3 minutos e compara cada 1m (e o 5m) montado negócio a negócio com os klines oficiais, com igualdade exata de `Decimal` (`docs/fases/fase-07-08-10-backend.md`).
 - **Payout da Exnova (informado pelo cliente):** 86% a 89%.
 - **Primeiro resultado real:** estratégias simples ~50% de acerto contra 54,05% de equilíbrio (payout 0,85 hipotético) → valor esperado ≈ −7% por operação (`docs/laboratorio/2026-11-25-baselines.md`). Com preços de 1 s: até 51,1%, e 41% das operações de 1 min do BTC terminam "apertadas" (`docs/laboratorio/2026-11-25-baselines-1s.md`)
@@ -31,7 +32,7 @@ Documento central para retomar o desenvolvimento sem perder decisões. Atualizad
 | 8 | Contas e autenticação | Concluída (PR #14; correções da revisão de integração em `integracao-correcoes`) | — |
 | 9 | Plataforma web | Concluída (PR #13), aguardando revisão visual do cliente (`docs/fases/fase-09-frontend.md`) | — |
 | 10 | Administração | Concluída (PR #14 + botão "Encerrar assinatura") | — |
-| 11 | Segurança, carga, legal e lançamento V1 | Não iniciada | — |
+| 11 | Segurança, carga, legal e lançamento V1 | Parte de produto em andamento: modo sombra, área de sinais, diário e risco (`docs/fases/fase-11-sombra-diario.md`); segurança/carga/legal não iniciadas | — |
 | 12 | V1.1 | Não iniciada | — |
 
 ## Decisões registradas
@@ -45,6 +46,7 @@ Documento central para retomar o desenvolvimento sem perder decisões. Atualizad
 | 2026-11-25 | Liquidação automática, sem input do usuário | Cliente | Design §12 |
 | 2026-11-25 | Nove melhorias aceitas (validação primeiro, baselines, teste ao vivo, código único, desligamento automático, detectores por evidência, gestão de risco, parte legal, monólito) | Cliente | Design §5 |
 | 2026-11-25 | Pilha técnica e ADR-01 a ADR-15 | Cliente aprovou o design | `docs/adr/` |
+| 2026-11-29 | Diário sem credenciais de corretora; "Entrei" em um toque como captura principal; relatório semanal; importação por texto colado/print; aprendizado da IA só pelo modo sombra; diários só em agregado anonimizado com consentimento | Cliente (via coordenador) | `docs/fases/fase-11-sombra-diario.md` |
 
 ## Documentos
 
@@ -54,6 +56,7 @@ Documento central para retomar o desenvolvimento sem perder decisões. Atualizad
 - Plano e registro da Fase 3: `docs/superpowers/plans/2026-11-25-fase-03-dados-binance.md`, `docs/fases/fase-03.md`
 - Plataforma: `docs/fases/fase-07-08-10-backend.md` (backend), `docs/fases/fase-09-frontend.md` (frontend), contrato `docs/api/contrato-v1.md`
 - Como rodar localmente: `docs/COMO-RODAR-LOCAL.md`
+- Modo sombra, diário e risco: plano `docs/superpowers/plans/2026-11-29-sombra-diario-risco.md`, registro `docs/fases/fase-11-sombra-diario.md`
 
 ## Pendências
 
@@ -67,6 +70,7 @@ Documento central para retomar o desenvolvimento sem perder decisões. Atualizad
   - M7: segredos TOTP gravados antes do formato `k1:` + AAD não abrem (só existiram em dev/CI; refazer com `criar_admin`).
   - M12: `/api/candles` de 1d/1w agrega a partir do 1m a cada carga (lento com 730 dias de histórico); candidato a agregado contínuo do TimescaleDB.
 
+- Fase 11 (produto): extensão do navegador para importar histórico (depende dos termos de uso das corretoras), formato exato do histórico da Exnova (aguarda amostra do cliente), OCR do print, preditor ao vivo do modelo v2 e regras da Polarium a confirmar.
 - Parecer jurídico sobre CVM e defesa do consumidor (portão da Fase 11).
 - Regra de empate confirmada pela pesquisa (devolve o valor); payout informado: 86% a 89%.
 - Grade de vencimento e corte de compra de 5 min, 30 min e 1 h na Exnova (confirmar antes da Fase 5). Já confirmados: 1 min (corte com 30 s restantes) e 15 min (corte 5 min antes).

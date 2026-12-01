@@ -81,4 +81,19 @@ test("admin entra com 2FA e o terminal mostra candles reais que andam tick a tic
   expect(sockets.length).toBe(1);
   expect(fechamentos).toHaveLength(0);
   await expect(estadoWs).toHaveText("Ao vivo");
+
+  // Diário real: "Entrei" com um toque grava no PostgreSQL com o preço ao vivo da Binance (sem simulação).
+  await page.getByLabel("Expiração do registro").selectOption("1m");
+  await page.getByRole("button", { name: "Entrei: Compra" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Registrado" })).toBeVisible({ timeout: 15_000 });
+  await page.goto("/diario");
+  await expect(page.getByRole("heading", { name: "Diário de operações" })).toBeVisible();
+  await expect(page.locator("[data-testid^='operacao-']")).toHaveCount(1, { timeout: 15_000 });
+  await expect(page.getByTestId("relatorio-semanal")).toBeVisible();
+  // Modo sombra real (vazio ou com os candidatos que o motor_sinais já gravou) e gestão de risco.
+  await page.goto("/admin/sombra");
+  await expect(page.getByRole("heading", { name: "Modo sombra" })).toBeVisible();
+  await expect(page.getByText("Acerto por estratégia e expiração")).toBeVisible();
+  await page.goto("/risco");
+  await expect(page.getByTestId("aviso-martingale")).toBeVisible();
 });

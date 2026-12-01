@@ -12,8 +12,10 @@ from collections.abc import Callable, Sequence
 from typing import cast
 
 from sinais.api.esquemas import ExpiracaoRotulo, Sinal
-from sinais.core.dominio import ROTULOS_EXPIRACAO
+from sinais.core.dominio import ROTULOS_EXPIRACAO, Direcao
+from sinais.dados.modelos import decimal_texto
 from sinais.logs import obter_logger
+from sinais.operacoes.modelos import PUBLICO, SinalRegistrado
 
 _log = obter_logger(__name__)
 
@@ -25,10 +27,40 @@ type BuscaCampeao = Callable[[str, str], str | None]
 
 
 def sinais_para(
-    simbolo: str, expiracoes: Sequence[ExpiracaoRotulo], campeao: BuscaCampeao
+    simbolo: str,
+    expiracoes: Sequence[ExpiracaoRotulo],
+    campeao: BuscaCampeao,
+    publicos: Sequence[SinalRegistrado] = (),
+    agora: int = 0,
 ) -> list[Sinal]:
+    """Uma linha por expiração. Um sinal **público** não liquidado, ainda antes do vencimento,
+    vira COMPRA/VENDA com a janela de entrada; sem ele, AGUARDAR. Sinais em modo sombra nunca
+    chegam aqui (o chamador só passa ``modo == publico``)."""
+    ativos = {
+        ROTULOS_EXPIRACAO[s.expiracao]: s
+        for s in publicos
+        if s.modo == PUBLICO and s.resultado is None and s.simbolo == simbolo
+        and agora < s.vencimento_t
+    }  # fmt: skip
     saida = []
     for e in expiracoes:
+        p = ativos.get(e)
+        if p is not None:
+            saida.append(
+                Sinal(
+                    expiracao=e,
+                    direcao="COMPRA" if p.direcao is Direcao.COMPRA else "VENDA",
+                    probabilidade=None,
+                    n_validacao=None,
+                    motivo=f"Sinal da estratégia aprovada {p.estrategia}",
+                    janela_ate=p.janela_ate,
+                    invalidacao=None,
+                    modelo=p.estrategia,
+                    tolerancia_preco=None if p.tolerancia is None else float(p.tolerancia),
+                    preco_referencia=decimal_texto(p.preco_referencia),
+                )
+            )
+            continue
         versao = campeao(simbolo, e)
         saida.append(
             Sinal(

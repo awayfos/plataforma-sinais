@@ -68,7 +68,7 @@ infra/dev.sh subir
 O script:
 
 1. cria o `.env` a partir do `.env.example` se ele não existir (com 3 dias de histórico);
-2. constrói as imagens e sobe `db`, `redis`, `migracoes` (cria as tabelas), `coletor`, `ticks`, `motor_analise` e `api`;
+2. constrói as imagens e sobe `db`, `redis`, `migracoes` (cria as tabelas), `coletor`, `ticks`, `motor_analise`, `motor_sinais` (modo sombra), `liquidador` (sinais e diário no vencimento) e `api`;
 3. espera a API responder e mostra o estado.
 
 Outros comandos úteis:
@@ -77,11 +77,14 @@ Outros comandos úteis:
 infra/dev.sh status          # serviços e quantos candles de 1 min já estão no banco
 infra/dev.sh logs coletor    # acompanha o download do histórico (Ctrl+C para sair)
 infra/dev.sh logs api        # logs da API
+infra/dev.sh logs motor_sinais liquidador   # candidatos do modo sombra e liquidações
 infra/dev.sh parar           # para tudo (os dados ficam)
 infra/dev.sh apagar          # para e APAGA o banco (recomeça do zero)
 ```
 
 O histórico continua baixando em segundo plano. O gráfico já funciona com o que tiver chegado; a análise aparece no primeiro minuto fechado depois que o motor carregou os dados (até lá o painel mostra "Análise ainda não disponível para este ativo.").
+
+Telas novas da Fase 11: **Diário** (`/diario`; "Entrei" no terminal registra com um toque), **Risco** (`/risco`) e, no admin, **Modo sombra** (`/admin/sombra`) e **Diários (agregado)**. Os sinais do modo sombra só aparecem para o admin; o cliente continua vendo AGUARDAR.
 
 ## 5. Criar o administrador (com 2FA)
 

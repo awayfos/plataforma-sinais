@@ -7,11 +7,13 @@ import { Carregando } from "@/components/ui/Estado";
 
 const SECOES = [
   { href: "/admin/usuarios", rotulo: "Usuários" },
+  { href: "/admin/sombra", rotulo: "Modo sombra" },
+  { href: "/admin/diario", rotulo: "Diários (agregado)" },
   { href: "/admin/planos", rotulo: "Planos" },
   { href: "/admin/assinaturas", rotulo: "Assinaturas" },
   { href: "/admin/acessos", rotulo: "Acessos" },
   { href: "/admin/auditoria", rotulo: "Auditoria" },
-  { href: "/admin/payout", rotulo: "Payout Exnova" },
+  { href: "/admin/payout", rotulo: "Payout" },
   { href: "/admin/qualidade", rotulo: "Qualidade de dados" },
 ];
 

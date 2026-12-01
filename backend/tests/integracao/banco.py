@@ -11,8 +11,9 @@ from sinais.persistencia.url import url_async
 
 RAIZ = Path(__file__).resolve().parents[2]
 TABELAS_CONTAS = (
-    "corretora_payouts, auditoria, registros_acesso, pagamentos, assinaturas, planos, "
-    "sessoes, configuracoes_usuario, usuarios"
+    "diario_preferencias, diario_operacoes, diario_prints, sinais_ao_vivo, estrategias_estado, "
+    "alertas_admin, corretora_payouts, auditoria, registros_acesso, pagamentos, assinaturas, "
+    "planos, sessoes, configuracoes_usuario, usuarios"
 )
 
 

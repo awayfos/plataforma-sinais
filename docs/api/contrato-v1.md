@@ -19,8 +19,8 @@ Fonte da verdade compartilhada entre o backend (FastAPI) e o frontend (Next.js).
 | `402` | assinatura vencida ou inexistente (só rotas de dados) | `assinatura_vencida` |
 | `403` | sem permissão; CSRF ausente/errado; ativo ou recurso fora do plano | `sem_permissao`, `csrf_invalido`, `ativo_nao_incluido`, `recurso_nao_incluido` |
 | `404` | recurso inexistente | `nao_encontrado`, `ativo_desconhecido`, `analise_indisponivel`, `usuario_inexistente`, `plano_inexistente`, `assinatura_inexistente` |
-| `409` | conflito de unicidade | `email_em_uso`, `plano_existente` |
-| `422` | validação (inclusive corpo ilegível ou aninhado demais) | `validacao`, `periodo_invalido`, `senha_fraca`, `senha_atual_incorreta`, `email_invalido`, `vencimento_invalido`, `plano_invalido`, `plano_inexistente`, `acao_invalida`, `layout_invalido`, `layout_grande` |
+| `409` | conflito de unicidade ou de estado | `email_em_uso`, `plano_existente`, `preco_indisponivel`, `edicao_encerrada` |
+| `422` | validação (inclusive corpo ilegível ou aninhado demais) | `validacao`, `periodo_invalido`, `senha_fraca`, `senha_atual_incorreta`, `email_invalido`, `vencimento_invalido`, `plano_invalido`, `plano_inexistente`, `acao_invalida`, `layout_invalido`, `layout_grande`, `corretora_invalida`, `mapeamento_invalido`, `print_invalido`, `print_grande`, `cota_prints`; ids de rota além do int64 |
 | `423` | login bloqueado (bloqueio progressivo, teto global ou conta bloqueada pelo admin) | `conta_bloqueada` |
 | `429` | limite de tentativas (login por IP e por e-mail+IP, troca de senha por sessão) | `muitas_tentativas` |
 | `500` | erro interno (nunca com detalhes) | `erro_interno` |
@@ -51,13 +51,50 @@ Ativo desconhecido → `404 ativo_desconhecido`; fora do plano → `403 ativo_na
 
 `Sinal = {expiracao: "1m"|"5m"|"15m"|"30m"|"60m", direcao: "COMPRA"|"VENDA"|"AGUARDAR", probabilidade: number|null, n_validacao: int|null, motivo: string, janela_ate: int|null, invalidacao: string|null, modelo: string|null, tolerancia_preco: number|null, preco_referencia: string|null}`. `tolerancia_preco` (k × ATR, em preço) e `preco_referencia` (string decimal) descrevem a janela de entrada (design §12.6); são `null` enquanto a direção for `AGUARDAR`.
 
-`SinalHistorico = {id, simbolo, expiracao, direcao, gerado_em, preco_referencia, resultado: "WIN"|"LOSS"|"TIE"|"SEM_DADO"|null, apertado: bool|null}`.
+`SinalHistorico = {id, simbolo, expiracao, direcao, gerado_em, preco_referencia, resultado: "WIN"|"LOSS"|"EMPATE"|"SEM_DADO"|null, apertado: bool|null, estrategia?, janela_ate?, vencimento_t?, preco_entrada?, preco_final?}` (acréscimos opcionais da área de sinais; `resultado` usa `EMPATE` desde a Fase 11 — `TIE` nunca chegou a ser emitido). Só sinais **públicos**; os do modo sombra ficam no admin.
 
 `Analise = {simbolo, t, preco, tendencia: {"1m"|"5m"|"15m"|"1h": -1|0|1}, forca_tendencia: number|null (ADX), regioes: {resistencia: {preco, distancia_atr, toques}|null, suporte: {...}|null}, estrutura: {ultimo_evento: "BOS_ALTA"|"BOS_BAIXA"|"CHOCH_ALTA"|"CHOCH_BAIXA"|null, topo: number|null, fundo: number|null}, volume: {relativo, pressao_compradora}, indicadores: {rsi, macd_hist, estoc_k, bb_pct, atr}, price_action: {impulso, desaceleracao, lateral: bool}, resumo: string[]}`
 
 `resumo` traz frases curtas montadas por template só a partir desses números (ex.: "Tendência de alta em 15m e 1h", "Preço a 0,4 ATR de uma resistência tocada 5 vezes"). Nenhum número é inventado; tempo gráfico sem histórico aparece como "Sem dados de tendência em …".
 
-**Enquanto nenhum modelo estiver aprovado**, `/api/sinais` devolve `AGUARDAR` em todas as expirações, com `motivo: "Nenhum modelo validado para esta expiração"` e `probabilidade: null`.
+**Enquanto nenhum modelo estiver aprovado**, `/api/sinais` devolve `AGUARDAR` em todas as expirações, com `motivo: "Nenhum modelo validado para esta expiração"` e `probabilidade: null`. Quando existir um sinal **público** (estratégia aprovada, não desligada) ainda antes do vencimento, a linha da expiração vira `COMPRA`/`VENDA` com `janela_ate`, `preco_referencia`, `tolerancia_preco` e `modelo` = nome da estratégia. Sinais do modo sombra nunca aparecem em `/api/sinais`.
+
+### Área de sinais (Fase 11)
+
+| Método e rota | Resposta |
+|---|---|
+| `GET /api/sinais/area?simbolo=&limite=100` | `[SinalAoVivo]` **públicos** (ativos e liquidados), do mais novo para o mais antigo; `simbolo` opcional (sem ele: os ativos do plano); só as expirações do plano. Vazio até haver estratégia aprovada |
+
+`SinalAoVivo = {id (UUID v7), estrategia, simbolo, expiracao, direcao: "COMPRA"|"VENDA", modo: "sombra"|"publico", decisao_t, janela_ate, preco_referencia: string, tolerancia: string|null, vencimento_t, entrada_t, preco_entrada: string|null, preco_final: string|null, resultado: "WIN"|"LOSS"|"EMPATE"|"SEM_DADO"|"FORA_DA_JANELA"|"FORA_DA_TOLERANCIA"|null, liquidado_em: int|null}`.
+
+Regras de liquidação = as **pré-registradas** do motor de situações (§9b.1, `situacoes.simulacao`): vencimento mirado na decisão e válido só se `vencimento − decisão ≤ grade` (15 min: decisões de :45 a :54 para o vencimento de :00), senão `FORA_DA_JANELA` (gravado já liquidado, só em sombra); `entrada_t` = decisão + 2..10 s (hash da decisão), preço pela regra de 1 s da `SeriePrecos`; `FORA_DA_TOLERANCIA` se |entrada − decisão| > `tolerancia` (0,5 × ATR14 de 1m), decidido logo depois da entrada; `preco_final` = fechamento do 1 s que termina **exatamente** no vencimento (espera até 60 s; depois, o fechamento do 1m que termina nele, o 1 s até 2 s antes ou `SEM_DADO`). Só WIN/LOSS entram nas taxas; empate, `SEM_DADO` e as duas recusas são contados à parte. `preco_referencia` é o preço que a IA mandou (fechamento do 1m da decisão).
+
+## Diário de operações (Fase 11)
+
+Do próprio usuário (sessão + assinatura; mutações com CSRF). Nenhuma rota recebe id de usuário; a operação ou o print de outro usuário responde `404 nao_encontrado`. **Nunca** se pede ou guarda credencial de corretora.
+
+| Método e rota | Corpo | Resposta |
+|---|---|---|
+| `POST /api/diario/entrei` | `{simbolo, direcao: "COMPRA"\|"VENDA", expiracao, sinal_id?}` | `201 Operacao`. `sinal_id` só é guardado se for um sinal público visível ao usuário (mesmo ativo, expiração do plano e direção) e ainda dentro da janela; senão fica `null`. Um toque: `entrada_t` = relógio do servidor, `preco_entrada` = último preço ao vivo (≤ 15 s; senão `409 preco_indisponivel`), corretora/payout/valor das preferências, vencimento pela regra da corretora. Ativo fora do plano → `403` |
+| `GET /api/diario/operacoes?inicio=&fim=` | — | `[Operacao]` (mais nova primeiro) |
+| `POST /api/diario/operacoes` | `{simbolo, direcao, expiracao, corretora: "exnova"\|"polarium", entrada_t, valor_centavos, payout (0–1], preco_entrada?, resultado?, nota? (≤ 500), setup? (≤ 60), print_id?, sinal_id?}` | `201 Operacao` (lançamento manual). Entrada no futuro (> 60 s) → `422 validacao`; ativo fora da V1 → `422 ativo_desconhecido`; corretora → `422 corretora_invalida` |
+| `PATCH /api/diario/operacoes/{id}` | campos a mudar; `resultado: null` devolve à liquidação automática | `200 Operacao`. Resultado, nota, setup, print, corretora, valor e payout: sempre. Origem `toque`: `entrada_t`, `preco_entrada`, `direcao`, `simbolo` e `expiracao` só até 5 min depois do registro (`409 edicao_encerrada`). Mudar direção, entrada, expiração, ativo ou corretora de uma operação liquidada pela Binance apaga o resultado (liquida de novo) |
+| `DELETE /api/diario/operacoes/{id}` | — | `204`; o print dela é apagado quando nenhuma outra operação o usa |
+| `DELETE /api/diario` | — | `200 {apagadas}`: apaga operações, prints e preferências (LGPD) |
+| `GET /api/diario/estatisticas?inicio=&fim=` | — | `ResumoDiario` |
+| `GET /api/diario/relatorio-semanal` | — | `{inicio, fim, resumo: ResumoDiario, anterior: ResumoDiario}` (semana de segunda 00:00 em Brasília) |
+| `GET /api/diario/risco` | — | `{dia_inicio, operacoes_dia, resultado_dia_centavos, perdas_seguidas, stop_perda_atingido, stop_ganho_atingido, pare_por_hoje, mensagens: string[]}` |
+| `GET /api/diario/preferencias` · `PUT` | `{corretora, payout?, valor_centavos?, banca_centavos?, risco_pct (0–10], stop_perda_centavos?, stop_ganho_centavos?, max_perdas_seguidas (0–20), consentimento_dados}` | `Preferencias` (+ `consentimento_em`, `mapeamentos` por corretora) |
+| `POST /api/diario/importar/previa` | `{corretora, texto (≤ 200 KB), mapeamento: {colunas: {horario, ativo, direcao, valor, expiracao?, resultado?, payout?, preco_entrada?: índice}, cabecalho, expiracao_padrao?, resultado_tipo?: "lucro_liquido"\|"retorno_bruto"}, print_id?, confirmar?: [numero]}` | `{linhas: [{numero, colunas, valida, erros, duplicada, possivel_duplicada, dados}], validas, invalidas, duplicadas, possiveis_duplicadas, excedentes}`. Salva o mapeamento da corretora. Mapeamento sem coluna obrigatória → `422 mapeamento_invalido`. Cada célula ruim vira erro da linha (nunca 500): valor até R$ 1 milhão, preço até 10⁹, datas de 1970 a 2100, no máximo 18 dígitos. Resultado numérico só com `resultado_tipo` (sem ele, só palavras: WIN, perda, empate…). Payout 10%–100% (acima de 1 é porcentagem). `possivel_duplicada`: mesmo ativo, direção e expiração a até 5 s de uma operação já registrada (ex.: "Entrei"), qualquer valor; só entra com o número da linha em `confirmar`. Linhas em branco puladas; o cabeçalho é a primeira não vazia; `excedentes` = linhas além de 2.000 |
+| `POST /api/diario/importar` | o mesmo corpo | `{importadas, ignoradas}`: revalida no servidor e grava, numa transação com trava por usuário (`pg_advisory_xact_lock`), só as linhas válidas, não duplicadas e as possíveis duplicadas confirmadas; `ignoradas` inclui os excedentes |
+| `POST /api/diario/prints` | bytes da imagem, `Content-Type: image/png` ou `image/jpeg` | `201 {id, tipo, tamanho, criado_em}`. Tipo conferido pelos bytes mágicos e igual ao `Content-Type` declarado (`422 print_invalido`); > 2 MiB → `422 print_grande`; mais de 30 por hora → `429 muitas_tentativas`; cota de 200 prints ou 200 MB por usuário → `422 cota_prints`. Prints sem operação há 24 h são apagados pelo liquidador |
+| `DELETE /api/diario/prints/{id}` | — | `204`; as operações que o usavam ficam sem print |
+| `GET /api/diario/prints` · `GET /api/diario/prints/{id}` | — | lista; a imagem com `Content-Disposition: attachment`, `nosniff`, `Cache-Control: private, no-store` |
+| `GET /api/diario/exportar.csv` | — | CSV `;` com vírgula decimal; texto começado por `= + - @` ganha `'` (sem injeção de fórmula) |
+
+`Operacao = {id, simbolo, direcao, expiracao, corretora, entrada_t, vencimento_t, preco_entrada, valor_centavos, payout, origem: "toque"|"manual"|"importado", nota, setup, sinal_id, print_id, resultado, resultado_fonte: "binance"|"manual"|null, preco_entrada_binance, preco_final, lucro_centavos, criado_em, editavel_ate: int|null}`. Sem resultado manual, o liquidador grava o resultado no vencimento pela Binance (preço de 1 s na entrada e no vencimento): a tela mostra "resultado pela Binance; a corretora pode diferir". `lucro_centavos` = `valor × payout` (WIN), `−valor` (LOSS), 0 (EMPATE/SEM_DADO/pendente).
+
+`ResumoDiario = {n, win, loss, empate, sem_dado, pendentes, taxa, wilson_inf, wilson_sup, lucro_centavos, apostado_centavos, payout_medio, equilibrio, acima_do_equilibrio, maior_seq_win, maior_seq_loss, seq_atual, por_expiracao, por_hora, por_dia_semana, por_setup}`; cada recorte é `[{chave, n, win, loss, taxa, wilson_inf, wilson_sup, lucro_centavos}]` (hora e dia em Brasília). Taxa = WIN/(WIN+LOSS) com Wilson 95%.
 
 ## Tempo real
 
@@ -102,6 +139,12 @@ Códigos de fechamento: `4401` sessão revogada ou expirada (não reconectar), `
 | `GET /api/admin/auditoria` | ações dos admins (até 500) | `[{id, admin_id, admin_email, acao, alvo, antes, depois, t, ts}]` |
 | `GET /api/admin/corretoras/exnova/payout` · `PUT` (lista inteira) | `[{simbolo, expiracao, payout}]` | `payout` é **fração** (`0 < payout ≤ 1`, ex.: `0.86` = 86%) |
 | `GET /api/admin/qualidade` | eventos de qualidade de dados recentes | `[{simbolo, intervalo, inicio, fim, tipo, detalhes}]` |
+| `GET /api/admin/corretoras/{corretora}/payout` · `PUT` | `corretora ∈ exnova, polarium`; mesmo formato do payout da Exnova | a Polarium usa as regras de vencimento da Exnova como **hipótese** |
+| `GET /api/admin/sombra/sinais?simbolo=&modo=&limite=200` | todos os sinais ao vivo, inclusive os do modo sombra | `[SinalAoVivo]` |
+| `GET /api/admin/sombra/resumo` | acerto por estratégia × ativo × expiração × modo, agregado no banco (`GROUP BY`; últimos 100 com `row_number()`) | `[{estrategia, simbolo, expiracao, modo, n, win, loss, empate, sem_dado, fora_da_janela, fora_da_tolerancia, pendentes, taxa, wilson_inf, wilson_sup, n_100, taxa_100, wilson_inf_100, wilson_sup_100, p_estrela, ligada}]` (Wilson 95% total e dos últimos 100 decididos; `p_estrela` = 1/(1+payout vigente da Exnova)) |
+| `POST /api/admin/sombra/rearmar` | `{estrategia, simbolo, expiracao}` | `204`: religa a estratégia desligada pelo monitor e zera a janela dele (só sinais decididos a partir daí contam); auditado (`estrategia.rearmar`); `404` sem estado |
+| `GET /api/admin/alertas` | alertas do monitor de desligamento | `[{id, t, nivel: "aviso"\|"desligamento", estrategia, simbolo, expiracao, mensagem}]` |
+| `GET /api/admin/diario/agregado` | só diários com consentimento; nenhum dado individual | `{usuarios_consentidos: int|null, minimo_usuarios: 5, grupos: [{simbolo, expiracao, usuarios, n, win, loss, taxa, wilson_inf, wilson_sup}], ocultos}` (grupos com menos de 5 usuários ficam ocultos; o total é `null` com menos de 5) |
 
 `UsuarioAdmin = Usuario + {status: "ativo"|"bloqueado"|"desativado", criado_em, assinatura_id: int|null}` (`assinatura_id` = assinatura vigente, usada pelo botão "Encerrar").
 
@@ -113,4 +156,4 @@ Toda mutação de admin exige CSRF e fica na auditoria (antes/depois).
 
 | Método e rota | Uso |
 |---|---|
-| `GET /api/publico/estatisticas` | `[{simbolo, expiracao, n, taxa, inicio, fim}]` agregadas por ativo e expiração, sem sinais individuais recentes (vazio até haver sinais liquidados) |
+| `GET /api/publico/estatisticas` | `[{simbolo, expiracao, n, taxa, inicio, fim}]` agregadas por ativo e expiração, sem sinais individuais recentes: só sinais **públicos** decididos (`n` = WIN + LOSS), agregados no banco, guardados por 30 s e limitados a 60 pedidos por minuto por IP (`429`). Vazio até haver sinais públicos liquidados |

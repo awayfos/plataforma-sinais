@@ -168,8 +168,16 @@ class SinalHistorico(_Saida):
     direcao: Literal["COMPRA", "VENDA", "AGUARDAR"]
     gerado_em: int
     preco_referencia: str
-    resultado: Literal["WIN", "LOSS", "TIE", "SEM_DADO"] | None
+    resultado: (
+        Literal["WIN", "LOSS", "EMPATE", "SEM_DADO", "FORA_DA_JANELA", "FORA_DA_TOLERANCIA"] | None
+    )
     apertado: bool | None
+    # Acréscimos (área de sinais): estratégia, janela, vencimento, entrada e preço final.
+    estrategia: str | None = None
+    janela_ate: int | None = None
+    vencimento_t: int | None = None
+    preco_entrada: str | None = None
+    preco_final: str | None = None
 
 
 # -------------------------------------------------------------------- admin

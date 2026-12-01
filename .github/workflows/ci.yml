@@ -165,7 +165,7 @@ jobs:
         run: npx playwright test -c playwright.real.config.ts
       - name: Logs do backend
         if: always()
-        run: docker compose -f infra/docker-compose.yml --env-file .env.e2e logs --tail=150 api ticks coletor motor_analise
+        run: docker compose -f infra/docker-compose.yml --env-file .env.e2e logs --tail=150 api ticks coletor motor_analise motor_sinais liquidador
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

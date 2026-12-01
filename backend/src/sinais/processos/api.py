@@ -60,7 +60,22 @@ def montar_servicos() -> Any:  # pragma: no cover - ligação de I/O
     velas = GestorVelas(
         [a.simbolo for a in ATIVOS_V1], RepositorioCandlesPg(engine), RelogioSistema(), distribuidor
     )
+    from sinais.diario.servico import ServicoDiario
+    from sinais.operacoes.payouts import payout_vigente
+    from sinais.persistencia.repositorio_diario_pg import RepositorioDiarioPg
+    from sinais.persistencia.repositorio_sinais_pg import RepositorioSinaisPg
+
+    relogio = RelogioSistema()
+    diario = ServicoDiario(
+        RepositorioDiarioPg(engine),
+        relogio,
+        lambda simbolo: velas.preco_recente(simbolo, relogio.agora_ms()),
+        payout_vigente(contas.repo, relogio),
+        limitar=contas.contador.incrementar,
+    )
     return Servicos(
+        sinais=RepositorioSinaisPg(engine),
+        diario=diario,
         distribuidor=distribuidor,
         velas=velas,
         tarefas=[("velas", velas.executar), ("ticks", fonte_ticks(redis, velas))],
