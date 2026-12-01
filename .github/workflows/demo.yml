@@ -32,13 +32,32 @@ jobs:
         run: |
           curl -fsSL -o cloudflared.deb https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
           sudo dpkg -i cloudflared.deb >/dev/null
-          nohup cloudflared tunnel --no-autoupdate --url http://localhost:3000 > tunel.log 2>&1 &
-          for _ in $(seq 1 90); do
-            URL=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' tunel.log | head -1 || true)
+          URL=""
+          # O túnel rápido da Cloudflare às vezes responde 429; tenta de novo e, se não der, usa o localhost.run.
+          for tentativa in 1 2 3 4 5; do
+            pkill cloudflared || true
+            nohup cloudflared tunnel --no-autoupdate --url http://localhost:3000 > tunel.log 2>&1 &
+            for _ in $(seq 1 60); do
+              URL=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' tunel.log | head -1 || true)
+              [ -n "$URL" ] && break
+              grep -q "provisioning failed" tunel.log && break
+              sleep 1
+            done
             [ -n "$URL" ] && break
-            sleep 1
+            echo "tentativa $tentativa sem túnel:"; tail -3 tunel.log
+            sleep $((tentativa * 20))
           done
-          [ -n "$URL" ] || { cat tunel.log; echo "túnel não subiu"; exit 1; }
+          if [ -z "$URL" ]; then
+            pkill cloudflared || true
+            nohup ssh -o StrictHostKeyChecking=no -o ServerAliveInterval=30 -o ExitOnForwardFailure=yes \
+              -R 80:localhost:3000 nokey@localhost.run > tunel2.log 2>&1 &
+            for _ in $(seq 1 60); do
+              URL=$(grep -oE 'https://[a-z0-9]+\.lhr\.life' tunel2.log | head -1 || true)
+              [ -n "$URL" ] && break
+              sleep 1
+            done
+          fi
+          [ -n "$URL" ] || { cat tunel.log; cat tunel2.log 2>/dev/null; echo "túnel não subiu"; exit 1; }
           echo "URL=$URL" >> "$GITHUB_ENV"
           echo "Link: $URL"
 
