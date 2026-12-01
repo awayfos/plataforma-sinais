@@ -39,7 +39,7 @@ sinais_ao_vivo = Table(
     Column("entrada_t", TS, nullable=False),
     Column("preco_entrada", PRECO),
     Column("preco_final", PRECO),
-    Column("resultado", String(10)),
+    Column("resultado", String(20)),
     Column("liquidado_em", TS),
 )
 

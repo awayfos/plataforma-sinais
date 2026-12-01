@@ -39,7 +39,7 @@ def upgrade() -> None:
         sa.Column("entrada_t", TS, nullable=False),
         sa.Column("preco_entrada", PRECO, nullable=True),
         sa.Column("preco_final", PRECO, nullable=True),
-        sa.Column("resultado", sa.String(10), nullable=True),
+        sa.Column("resultado", sa.String(20), nullable=True),
         sa.Column("liquidado_em", TS, nullable=True),
         sa.Column("criado_em", TS, nullable=False, server_default=sa.func.now()),
         sa.CheckConstraint("direcao IN ('BUY', 'SELL')", name="ck_sinais_direcao"),
