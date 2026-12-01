@@ -14,11 +14,11 @@ export function ErroEducacao({ erro, aoTentarDeNovo }: { erro: ErroApi; aoTentar
     return (
       <div role="alert" className="rounded-lg border border-ouro/40 bg-ouro/5 p-5 text-sm text-suave">
         <p className="font-semibold text-ouro">Disponível em outro plano</p>
-        <p className="mt-1">{erro.mensagem} Fale com o suporte para incluir os cursos e o modo treino na sua assinatura.</p>
+        <p className="mt-1">{erro.message} Fale com o suporte para incluir os cursos e o modo treino na sua assinatura.</p>
       </div>
     );
   }
-  return <ErroEstado mensagem={erro.mensagem} aoTentarDeNovo={aoTentarDeNovo} />;
+  return <ErroEstado mensagem={erro.message} aoTentarDeNovo={aoTentarDeNovo} />;
 }
 
 export function BarraProgresso({ fracao, rotulo }: { fracao: number; rotulo: string }) {

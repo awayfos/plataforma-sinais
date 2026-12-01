@@ -26,7 +26,7 @@ export function Quiz({ aula, aoCorrigir }: { aula: AulaPublica; aoCorrigir?: (r:
       setResultado(r);
       aoCorrigir?.(r);
     } catch (e) {
-      setErro(paraErroApi(e).mensagem);
+      setErro(paraErroApi(e).message);
     } finally {
       setEnviando(false);
     }
