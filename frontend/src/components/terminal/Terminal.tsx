@@ -8,6 +8,12 @@ import { useCanal, useReconexoes, useStatusTempoReal } from "@/lib/ws/ProvedorTe
 import { useSessao } from "@/components/sessao/ProvedorSessao";
 import { Carregando, ErroEstado, Vazio } from "@/components/ui/Estado";
 import { tituloPainel } from "@/components/ui/estilos";
+import { AreaSinais } from "@/components/sinais/AreaSinais";
+import { BotaoEntrei } from "@/components/diario/BotaoEntrei";
+import { AlertaRisco } from "@/components/risco/AlertaRisco";
+import { marcacoesDeSinais } from "@/lib/marcadores";
+import { agoraServidor } from "@/lib/relogio";
+import { useAgora } from "@/lib/useAgora";
 import { tocarAlerta } from "./alerta";
 import { BarraFerramentas } from "./BarraFerramentas";
 import { CartaoSinal } from "./CartaoSinal";
@@ -115,6 +121,23 @@ export function Terminal() {
     if (novo && som) tocarAlerta();
   }, [ativosSinal, simbolo, som]);
 
+  // Área de sinais (só sinais públicos; o admin pode ver também os do modo sombra) e marcações no gráfico.
+  const agora = agoraServidor(useAgora(1000));
+  const ciclo = Math.floor(agora / 15_000);
+  const [verSombra, setVerSombra] = useState(false);
+  const admin = usuario?.papel === "admin";
+  const areaQ = useDados(simbolo ? `area:${simbolo}` : null, (s) => api.areaSinais({ simbolo: simbolo!, limite: 50 }, s), reconexoes + ciclo);
+  const sombraQ = useDados(
+    admin && verSombra && simbolo ? `sombra:${simbolo}` : null,
+    (s) => api.admin.sombraSinais({ simbolo: simbolo!, modo: "sombra", limite: 50 }, s),
+    reconexoes + ciclo,
+  );
+  const area = useMemo(
+    () => [...(areaQ.dados ?? []), ...(verSombra ? (sombraQ.dados ?? []) : [])].filter((x) => x.simbolo === simbolo),
+    [areaQ.dados, sombraQ.dados, verSombra, simbolo],
+  );
+  const marcacoes = useMemo(() => marcacoesDeSinais(area, tempo), [area, tempo]);
+
   function adicionarDesenho(d: Desenho) {
     if (!simbolo) return;
     salvar({ desenhos: { ...layout.desenhos, [simbolo]: [...desenhos, d] } });
@@ -213,12 +236,14 @@ export function Terminal() {
               ferramenta={ferramenta}
               aoCriarDesenho={adicionarDesenho}
               rotulo={`Gráfico de candles de ${simbolo ?? ""} em ${tempo}`}
+              marcacoes={marcacoes}
             />
           </div>
         )}
       </section>
 
       <aside className="flex min-w-0 flex-col gap-px bg-borda lg:overflow-y-auto" aria-label="Sinais e análise">
+        <AlertaRisco revalidar={reconexoes + Math.floor(agora / 60_000)} />
         {desatualizado && (
           <p role="status" className="bg-alerta/10 px-4 py-2 text-[12px] font-medium text-alerta">
             {status === "indisponivel"
@@ -244,7 +269,10 @@ export function Terminal() {
               {ativosSinal.length > 0 && simbolo && (
                 <div className={`mb-3 space-y-2 transition-opacity ${desatualizado ? "pointer-events-none opacity-40" : ""}`} aria-disabled={desatualizado}>
                   {ativosSinal.map((s) => (
-                    <CartaoSinal key={`${s.expiracao}:${s.janela_ate}`} sinal={s} simbolo={simbolo} />
+                    <div key={`${s.expiracao}:${s.janela_ate}`} className="space-y-1.5">
+                      <CartaoSinal sinal={s} simbolo={simbolo} />
+                      <BotaoEntrei simbolo={simbolo} expiracao={s.expiracao} direcao={s.direcao === "COMPRA" ? "COMPRA" : "VENDA"} />
+                    </div>
                   ))}
                 </div>
               )}
@@ -252,6 +280,40 @@ export function Terminal() {
             </>
           )}
         </section>
+        {(area.length > 0 || admin) && simbolo && (
+          <section className="bg-painel px-4 py-3" aria-labelledby="t-area">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h2 id="t-area" className={tituloPainel}>
+                Área de sinais
+              </h2>
+              {admin && (
+                <label className="flex items-center gap-1.5 text-[11px] text-apagado">
+                  <input type="checkbox" checked={verSombra} onChange={(e) => setVerSombra(e.target.checked)} />
+                  Ver modo sombra (só admin)
+                </label>
+              )}
+            </div>
+            <AreaSinais
+              sinais={area}
+              agora={agora}
+              vazio="Nenhum sinal publicado: nenhuma estratégia aprovada ainda."
+              acao={(x) =>
+                x.modo === "publico" && agora <= x.janela_ate ? (
+                  <BotaoEntrei simbolo={x.simbolo} expiracao={x.expiracao} direcao={x.direcao} sinalId={x.id} />
+                ) : null
+              }
+            />
+          </section>
+        )}
+        {simbolo && aberto && (
+          <section className="bg-painel px-4 py-3" aria-labelledby="t-entrei">
+            <h2 id="t-entrei" className={`${tituloPainel} mb-2`}>
+              Registrar minha operação
+            </h2>
+            <BotaoEntrei simbolo={simbolo} />
+            <p className="mt-1.5 text-[11px] text-apagado">Um toque registra no seu diário o horário e o preço de agora; o resultado sai sozinho no vencimento.</p>
+          </section>
+        )}
         <section
           className={`flex-1 bg-painel transition-opacity ${desatualizado ? "opacity-50" : ""}`}
           aria-labelledby="t-analise"

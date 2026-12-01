@@ -8,7 +8,9 @@ import {
   LineSeries,
   LineStyle,
   createChart,
+  createSeriesMarkers,
   type IChartApi,
+  type ISeriesMarkersPluginApi,
   type IPriceLine,
   type ISeriesApi,
   type MouseEventParams,
@@ -28,6 +30,8 @@ import { agoraServidor } from "@/lib/relogio";
 import { SerieAoVivo } from "@/lib/serieAoVivo";
 import type { Canal } from "@/lib/ws/cliente";
 import { useCanal } from "@/lib/ws/ProvedorTempoReal";
+import type { Marcacoes } from "@/lib/marcadores";
+import { PrimitivaVerticais } from "./primitivaVerticais";
 import { PrimitivaZonas } from "./primitivaZona";
 
 export type Ferramenta = "cursor" | "linha" | "zona";
@@ -140,6 +144,7 @@ export function Grafico({
   ferramenta,
   aoCriarDesenho,
   rotulo,
+  marcacoes,
 }: {
   /** Histórico fechado (REST). Os ticks ao vivo chegam pelo canal e são aplicados direto no gráfico. */
   candles: Candle[];
@@ -153,6 +158,8 @@ export function Grafico({
   ferramenta: Ferramenta;
   aoCriarDesenho: (d: Desenho) => void;
   rotulo: string;
+  /** Sinais no gráfico: entrada (candle e preço), vencimento e resultado. */
+  marcacoes?: Marcacoes;
 }) {
   const raiz = useRef<HTMLDivElement>(null);
   const caixa = useRef<HTMLDivElement>(null);
@@ -161,6 +168,9 @@ export function Grafico({
   const volume = useRef<ISeriesApi<"Histogram"> | null>(null);
   const zonas = useRef<PrimitivaZonas | null>(null);
   const linhas = useRef<IPriceLine[]>([]);
+  const linhasEntrada = useRef<IPriceLine[]>([]);
+  const marcas = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
+  const verticais = useRef<PrimitivaVerticais | null>(null);
   const linhaPreco = useRef<IPriceLine | null>(null);
   const ind = useRef<SeriesIndicadores>({ lista: [] });
   const agrupador = useRef<AgrupadorQuadros<{ canal: string; tick: CandleAoVivo }> | null>(null);
@@ -306,6 +316,10 @@ export function Grafico({
     vol.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
     const z = new PrimitivaZonas();
     v.attachPrimitive(z);
+    const vert = new PrimitivaVerticais();
+    v.attachPrimitive(vert);
+    verticais.current = vert;
+    marcas.current = createSeriesMarkers(v, []);
 
 
     const clique = (p: MouseEventParams<Time>) => {
@@ -354,6 +368,9 @@ export function Grafico({
       velas.current = null;
       volume.current = null;
       zonas.current = null;
+      verticais.current = null;
+      marcas.current = null;
+      linhasEntrada.current = [];
       linhas.current = [];
       linhaPreco.current = null;
       ind.current = { lista: [] };
@@ -458,6 +475,29 @@ export function Grafico({
     );
   }, [desenhos]);
 
+
+  // Sinais: marcadores (entrada e resultado), linha da entrada e vertical do vencimento.
+  useEffect(() => {
+    const v = velas.current;
+    if (!v) return;
+    const cores = { alta: COR.alta, baixa: COR.baixa, neutro: COR.texto, ouro: COR.ouro } as const;
+    const m = marcacoes ?? { marcadores: [], linhasEntrada: [], verticais: [] };
+    marcas.current?.setMarkers(
+      m.marcadores.map((x) => ({
+        time: x.time as UTCTimestamp,
+        position: "atPriceMiddle" as const,
+        price: x.preco,
+        shape: x.forma,
+        color: cores[x.cor],
+        text: x.texto,
+      })),
+    );
+    for (const l of linhasEntrada.current) v.removePriceLine(l);
+    linhasEntrada.current = m.linhasEntrada.map((l) =>
+      v.createPriceLine({ price: l.preco, color: cores[l.cor], lineWidth: 1, lineStyle: LineStyle.Solid, axisLabelVisible: true, title: l.titulo }),
+    );
+    verticais.current?.definir(m.verticais.map((x) => ({ time: x.time, rotulo: x.rotulo, cor: cores[x.cor] })));
+  }, [marcacoes]);
 
   function zoom(fator: number) {
     const ts = grafico.current?.timeScale();

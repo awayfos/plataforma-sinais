@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { ErroApi } from "@/lib/api/cliente";
 import { api } from "@/lib/api/endpoints";
-import { EXPIRACOES, type Expiracao, type PayoutExnova } from "@/lib/api/tipos";
+import { CORRETORAS, EXPIRACOES, type Corretora, type Expiracao, type PayoutExnova } from "@/lib/api/tipos";
 import { formatarPercentual } from "@/lib/formato";
 import { ROTULO_EXPIRACAO } from "@/lib/sinais";
 import { useDados } from "@/lib/useDados";
@@ -19,8 +19,39 @@ function valido(texto: string): number | null {
   return texto.trim() !== "" && Number.isFinite(n) && n >= 1 && n <= 100 ? n : null;
 }
 
-export function EditorPayout() {
-  const dados = useDados("payout", (s) => api.admin.payout(s));
+/** Payout por corretora. A Polarium usa as regras de vencimento da Exnova como hipótese. */
+export function PayoutCorretoras() {
+  const [corretora, setCorretora] = useState<Corretora>("exnova");
+  const atual = CORRETORAS.find((c) => c.id === corretora)!;
+  return (
+    <div className="space-y-3">
+      <div role="tablist" aria-label="Corretora" className="flex gap-1">
+        {CORRETORAS.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            role="tab"
+            aria-selected={c.id === corretora}
+            onClick={() => setCorretora(c.id)}
+            className={`rounded px-3 py-1 text-[13px] ${c.id === corretora ? "bg-painel-2 text-texto" : "text-apagado"}`}
+          >
+            {c.nome}
+          </button>
+        ))}
+      </div>
+      {atual.hipotese && (
+        <p className="rounded border border-alerta/30 bg-alerta/5 px-3 py-2 text-xs text-alerta">
+          Hipótese: a {atual.nome} usa as mesmas regras de vencimento e corte da Exnova (plataforma do mesmo tipo). Confirmar na corretora antes de
+          usar em validação.
+        </p>
+      )}
+      <EditorPayout key={corretora} corretora={corretora} />
+    </div>
+  );
+}
+
+export function EditorPayout({ corretora = "exnova" }: { corretora?: Corretora }) {
+  const dados = useDados(`payout:${corretora}`, (s) => api.admin.payoutCorretora(corretora, s));
   const [edicoes, setEdicoes] = useState<Record<string, string>>({});
   const [extras, setExtras] = useState<PayoutExnova[]>([]);
   const [novoSimbolo, setNovoSimbolo] = useState("BTCUSDT");
@@ -45,7 +76,7 @@ export function EditorPayout() {
     }
     setEnviando(true);
     try {
-      await api.admin.salvarPayout(lista);
+      await api.admin.salvarPayoutCorretora(corretora, lista);
       setSalvo(true);
       setEdicoes({});
       setExtras([]);
