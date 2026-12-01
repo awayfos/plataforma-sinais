@@ -125,6 +125,40 @@ def cartao_exemplo(ops: pd.DataFrame, x: Linha, exp_min: int, corte_min: int) ->
     return c.texto()
 
 
+def tabela_recuo(d: pd.DataFrame, payout: float) -> list[str]:
+    """Recuo (C2) contra entrada imediata (C) por **candidato** (1º minuto de C no slot): pulos e
+    recusas valem 0. ``nao_entrou`` é gravado por dobra (repetido em cada linha da dobra)."""
+    saida = [
+        "| Ativo | Nível | C: operações | C: taxa | C: VE/op | C2: operações | C2: não entrou "
+        "| C2: taxa | C2: VE por candidato |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for ativo in ATIVOS:
+        for nivel in ("50%", "20%", "10%", "5%", "2%", "1%"):
+            c = d[(d["config"] == "C") & (d["nivel"] == nivel) & (d["ativo"] == ativo)]
+            c2 = d[(d["config"] == "C2") & (d["nivel"] == nivel) & (d["ativo"] == ativo)]
+            if c.empty or c2.empty:
+                continue
+            pulos = 0
+            if "nao_entrou" in c2:
+                pulos = int(c2.groupby("mes")["nao_entrou"].first().fillna(0).sum())
+
+            def contas(o: pd.DataFrame) -> tuple[int, int, int]:
+                r = o["resultado"].to_numpy()
+                return int((r == "WIN").sum()), int((r == "LOSS").sum()), int((r == "TIE").sum())
+
+            w, lo, t = contas(c)
+            w2, l2, t2 = contas(c2)
+            ve_c = (w * payout - lo) / max(1, w + lo + t)
+            ve_c2 = (w2 * payout - l2) / max(1, w2 + l2 + t2 + pulos)
+            saida.append(
+                f"| {ativo} | {nivel} | {w + lo + t} | {_pct(w / max(1, w + lo))} "
+                f"| {_num(100 * ve_c, 1)}% | {w2 + l2 + t2} | {pulos} "
+                f"| {_pct(w2 / max(1, w2 + l2))} | {_num(100 * ve_c2, 1)}% |"
+            )
+    return saida
+
+
 def gerar(
     ops: pd.DataFrame,
     escolhas: list[dict[str, Any]],
@@ -175,7 +209,6 @@ def gerar(
             ("recuo (C2) vs imediata (C)", "C2", "C"),
             ("C vs B", "C", "B"),
             ("B vs A (fs-3)", "B", "A"),
-            ("B (janela toda) vs P0", "B", "P0"),
         ):
             for nivel in ("50%", "20%", "10%", "5%"):
                 a = d[(d["config"] == c1) & (d["nivel"] == nivel)]
@@ -185,17 +218,14 @@ def gerar(
                     f"| {nome} | {nivel} | {pr.comuns} | {_pct(pr.taxa_1)} | {_pct(pr.taxa_2)} "
                     f"| {pr.discordantes_1} | {pr.discordantes_2} | {_p(pr.pvalor)} |"
                 )
-        nao_entrou = (
-            d[d["config"] == "C2"].groupby("nivel")["nao_entrou"].sum()
-            if ("nao_entrou" in d)
-            else pd.Series(dtype=float)
-        )
-        if len(nao_entrou):
-            s += [
-                "",
-                "C2: slots em que o recuo não entrou (pulado/recusado), por nível: "
-                + ", ".join(f"{k}: {int(v)}" for k, v in nao_entrou.items()),
-            ]
+        s += [
+            "",
+            "Atenção: o pareado C2 × C condiciona aos slots em que o recuo aconteceu (um fato "
+            "posterior à entrada imediata) e favorece C2 por construção. A comparação justa é a "
+            "de valor esperado por candidato, abaixo.",
+            "",
+        ]
+        s += tabela_recuo(d, payout)
         if exp == "15m":
             rad = familia_radar(d, payout, dias)
             secoes["radar"] = rad
