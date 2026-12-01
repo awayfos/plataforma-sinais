@@ -81,8 +81,15 @@
             "type": "integer"
           },
           "usuarios_consentidos": {
-            "title": "Usuarios Consentidos",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuarios Consentidos"
           }
         },
         "required": [
@@ -899,6 +906,14 @@
       "ImportacaoEntrada": {
         "additionalProperties": false,
         "properties": {
+          "confirmar": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 2000,
+            "title": "Confirmar",
+            "type": "array"
+          },
           "corretora": {
             "$ref": "#/components/schemas/CorretoraRotulo"
           },
@@ -908,6 +923,8 @@
           "print_id": {
             "anyOf": [
               {
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0,
                 "type": "integer"
               },
               {
@@ -1032,6 +1049,10 @@
             "title": "Numero",
             "type": "integer"
           },
+          "possivel_duplicada": {
+            "title": "Possivel Duplicada",
+            "type": "boolean"
+          },
           "valida": {
             "title": "Valida",
             "type": "boolean"
@@ -1043,6 +1064,7 @@
           "valida",
           "erros",
           "duplicada",
+          "possivel_duplicada",
           "dados"
         ],
         "title": "LinhaPrevia",
@@ -1060,6 +1082,14 @@
           },
           "expiracao": {
             "$ref": "#/components/schemas/ExpiracaoRotulo"
+          },
+          "fora_da_janela": {
+            "title": "Fora Da Janela",
+            "type": "integer"
+          },
+          "fora_da_tolerancia": {
+            "title": "Fora Da Tolerancia",
+            "type": "integer"
           },
           "ligada": {
             "title": "Ligada",
@@ -1182,6 +1212,8 @@
           "loss",
           "empate",
           "sem_dado",
+          "fora_da_janela",
+          "fora_da_tolerancia",
           "pendentes",
           "taxa",
           "wilson_inf",
@@ -1254,6 +1286,21 @@
                 "type": "null"
               }
             ]
+          },
+          "resultado_tipo": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lucro_liquido",
+                  "retorno_bruto"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resultado Tipo"
           }
         },
         "required": [
@@ -1581,6 +1628,8 @@
           "print_id": {
             "anyOf": [
               {
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0,
                 "type": "integer"
               },
               {
@@ -1685,6 +1734,8 @@
           "print_id": {
             "anyOf": [
               {
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0,
                 "type": "integer"
               },
               {
@@ -2099,6 +2150,10 @@
             "title": "Duplicadas",
             "type": "integer"
           },
+          "excedentes": {
+            "title": "Excedentes",
+            "type": "integer"
+          },
           "invalidas": {
             "title": "Invalidas",
             "type": "integer"
@@ -2110,6 +2165,10 @@
             "title": "Linhas",
             "type": "array"
           },
+          "possiveis_duplicadas": {
+            "title": "Possiveis Duplicadas",
+            "type": "integer"
+          },
           "validas": {
             "title": "Validas",
             "type": "integer"
@@ -2119,7 +2178,9 @@
           "linhas",
           "validas",
           "invalidas",
-          "duplicadas"
+          "duplicadas",
+          "possiveis_duplicadas",
+          "excedentes"
         ],
         "title": "Previa",
         "type": "object"
@@ -2191,6 +2252,33 @@
           "criado_em"
         ],
         "title": "Print",
+        "type": "object"
+      },
+      "Rearme": {
+        "additionalProperties": false,
+        "properties": {
+          "estrategia": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Estrategia",
+            "type": "string"
+          },
+          "expiracao": {
+            "$ref": "#/components/schemas/ExpiracaoRotulo"
+          },
+          "simbolo": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Simbolo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "estrategia",
+          "simbolo",
+          "expiracao"
+        ],
+        "title": "Rearme",
         "type": "object"
       },
       "RecursosPlano": {
@@ -2431,6 +2519,17 @@
           "LOSS",
           "EMPATE",
           "SEM_DADO"
+        ],
+        "type": "string"
+      },
+      "ResultadoSinal": {
+        "enum": [
+          "WIN",
+          "LOSS",
+          "EMPATE",
+          "SEM_DADO",
+          "FORA_DA_JANELA",
+          "FORA_DA_TOLERANCIA"
         ],
         "type": "string"
       },
@@ -2741,6 +2840,10 @@
           "direcao": {
             "$ref": "#/components/schemas/DirecaoOperacao"
           },
+          "entrada_t": {
+            "title": "Entrada T",
+            "type": "integer"
+          },
           "estrategia": {
             "title": "Estrategia",
             "type": "string"
@@ -2804,7 +2907,7 @@
           "resultado": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ResultadoRotulo"
+                "$ref": "#/components/schemas/ResultadoSinal"
               },
               {
                 "type": "null"
@@ -2843,6 +2946,7 @@
           "preco_referencia",
           "tolerancia",
           "vencimento_t",
+          "entrada_t",
           "preco_entrada",
           "preco_final",
           "resultado",
@@ -2939,7 +3043,9 @@
                   "WIN",
                   "LOSS",
                   "EMPATE",
-                  "SEM_DADO"
+                  "SEM_DADO",
+                  "FORA_DA_JANELA",
+                  "FORA_DA_TOLERANCIA"
                 ],
                 "type": "string"
               },
@@ -4523,6 +4629,81 @@
         ]
       }
     },
+    "/api/admin/sombra/rearmar": {
+      "post": {
+        "description": "Religa uma estratégia desligada pelo monitor e zera a janela dele (só os sinais decididos\ndaqui em diante contam). Auditado.",
+        "operationId": "rearmar_api_admin_sombra_rearmar_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Rearme"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Rearmar",
+        "tags": [
+          "administração"
+        ]
+      }
+    },
     "/api/admin/sombra/resumo": {
       "get": {
         "description": "Taxa de acerto por estratégia × ativo × expiração × modo, com Wilson 95% (total e dos\núltimos 100 decididos) contra o equilíbrio do payout vigente da Exnova.",
@@ -5639,6 +5820,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "maximum": 9223372036854775807,
                   "minimum": 0,
                   "type": "integer"
                 },
@@ -5656,6 +5838,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "maximum": 9223372036854775807,
                   "minimum": 0,
                   "type": "integer"
                 },
@@ -5976,6 +6159,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "maximum": 9223372036854775807,
                   "minimum": 0,
                   "type": "integer"
                 },
@@ -5993,6 +6177,7 @@
             "schema": {
               "anyOf": [
                 {
+                  "maximum": 9223372036854775807,
                   "minimum": 0,
                   "type": "integer"
                 },
@@ -6164,6 +6349,8 @@
             "name": "operacao_id",
             "required": true,
             "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Operacao Id",
               "type": "integer"
             }
@@ -6237,6 +6424,8 @@
             "name": "operacao_id",
             "required": true,
             "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Operacao Id",
               "type": "integer"
             }
@@ -6633,6 +6822,82 @@
       }
     },
     "/api/diario/prints/{print_id}": {
+      "delete": {
+        "description": "Apaga o print (as operações que o usavam ficam sem print).",
+        "operationId": "apagar_print_api_diario_prints__print_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "print_id",
+            "required": true,
+            "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
+              "title": "Print Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Apagar Print",
+        "tags": [
+          "diário"
+        ]
+      },
       "get": {
         "operationId": "obter_print_api_diario_prints__print_id__get",
         "parameters": [
@@ -6641,6 +6906,8 @@
             "name": "print_id",
             "required": true,
             "schema": {
+              "maximum": 9223372036854775807,
+              "minimum": 1,
               "title": "Print Id",
               "type": "integer"
             }
@@ -7081,7 +7348,7 @@
     },
     "/api/publico/estatisticas": {
       "get": {
-        "description": "Por ativo e expiração: ``n`` = sinais públicos decididos (WIN + LOSS), ``taxa``\n= WIN / n e o período. Só sinais públicos liquidados; vazio até existirem.",
+        "description": "Por ativo e expiração: ``n`` = sinais públicos decididos (WIN + LOSS), ``taxa``\n= WIN / n e o período. Agregado no banco (``GROUP BY``), guardado por 30 s e limitado a 60\npedidos por minuto por IP. Vazio até existirem sinais públicos liquidados.",
         "operationId": "estatisticas_api_publico_estatisticas_get",
         "responses": {
           "200": {

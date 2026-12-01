@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { GestaoRisco } from "@/components/risco/GestaoRisco";
 import { caminho, simularFetch } from "../apoio/fetch";
 
@@ -26,7 +26,7 @@ describe("Gestão de risco", () => {
     await user.type(screen.getByLabelText("Payout (%)"), "86");
     await user.type(screen.getByLabelText("Sua taxa de acerto (%)"), "55");
     await user.type(screen.getByLabelText("Banca (R$)"), "1.000,00");
-    expect(await screen.findByDisplayValue("1")).toBeInTheDocument(); // risco salvo nas preferências
+    await vi.waitFor(() => expect(screen.getByLabelText("Risco por operação (%)")).toHaveValue("1")); // salvo nas preferências
     expect(screen.getByTestId("equilibrio")).toHaveTextContent("53,76%");
     expect(screen.getByTestId("valor-esperado")).toHaveTextContent("2,3%");
     expect(screen.getByTestId("posicao")).toHaveTextContent("R$ 10,00");

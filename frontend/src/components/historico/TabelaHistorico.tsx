@@ -11,6 +11,8 @@ const RESULTADO: Record<Resultado, { texto: string; classe: string }> = {
   EMPATE: { texto: "Empate", classe: "text-neutro" },
   TIE: { texto: "Empate", classe: "text-neutro" },
   SEM_DADO: { texto: "Sem dado", classe: "text-apagado" },
+  FORA_DA_JANELA: { texto: "Fora da janela", classe: "text-apagado" },
+  FORA_DA_TOLERANCIA: { texto: "Fora da tolerância", classe: "text-apagado" },
 };
 
 export function TabelaHistorico({ itens }: { itens: SinalHistorico[] }) {

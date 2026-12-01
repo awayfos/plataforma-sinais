@@ -72,11 +72,12 @@ class RepositorioSinaisPg:
                 tolerancia=r.tolerancia,
                 vencimento_t=para_datetime(r.vencimento_t),
                 modo=r.modo,
+                entrada_t=para_datetime(r.entrada_t),
+                resultado=None if r.resultado is None else r.resultado.value,
+                liquidado_em=None if r.liquidado_em is None else para_datetime(r.liquidado_em),
             )  # fmt: skip
-            .on_conflict_do_nothing(
-                index_elements=["estrategia", "simbolo", "expiracao_s"],
-                index_where=S.c.resultado.is_(None),
-            )
+            # Qualquer índice único parcial (ativo da estratégia, público do ativo × expiração).
+            .on_conflict_do_nothing()
             .returning(S.c.id)
         )
         async with self._engine.begin() as conn:

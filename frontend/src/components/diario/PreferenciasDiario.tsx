@@ -92,7 +92,7 @@ export function PreferenciasDiario({ prefs, aoSalvar }: { prefs: Prefs; aoSalvar
         <input name="valor" inputMode="decimal" className={campo} defaultValue={reaisTexto(prefs.valor_centavos)} />
       </label>
       <label>
-        <span className={rotulo}>Banca (R$)</span>
+        <span className={rotulo}>Banca salva (R$)</span>
         <input name="banca" inputMode="decimal" className={campo} value={banca} onChange={(e) => setBanca(e.target.value)} />
       </label>
       <label>

@@ -96,7 +96,9 @@ async def criar(corpo: eo.OperacaoEntrada, ctx: AssinanteMutacao, s: Svc) -> Any
 
 
 @rotas.patch("/operacoes/{operacao_id}", response_model=eo.Operacao)
-async def editar(operacao_id: int, corpo: eo.OperacaoEdicao, ctx: AssinanteMutacao, s: Svc) -> Any:
+async def editar(
+    operacao_id: IdOperacao, corpo: eo.OperacaoEdicao, ctx: AssinanteMutacao, s: Svc
+) -> Any:
     campos: dict[str, Any] = {}
     for nome in corpo.model_fields_set:
         valor = getattr(corpo, nome)
