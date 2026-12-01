@@ -1,6 +1,7 @@
 """Gestor das velas em formação na API: carga do banco, ticks, vazão de 100 ms e fechamento."""
 
 import asyncio
+import json
 from decimal import Decimal
 
 from sinais.api.velas import GestorVelas
@@ -203,11 +204,14 @@ def test_periodo_fechado_sai_com_fechado_true_n_e_parcial() -> None:
             await g.ao_fechado(evento_candle_fechado(c))
         recebidas = []
         while not a.fila.empty():
-            recebidas.append(a.fila.get_nowait())
-        assert [r for r in recebidas if '"fechado":true' in str(r).replace(" ", "")] != []
-        dados = [r for r in recebidas if "fechado" in str(r)][-1]
-        assert '"n":5' in dados.replace(" ", "") and '"parcial":false' in dados.replace(" ", "")
-        assert f'"t":{T9}' in dados.replace(" ", "")
+            m = a.fila.get_nowait()
+            recebidas.append(json.loads(m) if isinstance(m, str) else m)
+        fechados = [r["dados"] for r in recebidas if r["dados"].get("fechado")]
+        assert fechados == [
+            # 09:00 (2) e 09:01 (3) do banco + 09:02..09:04 (1 cada) oficiais
+            {"t": T9, "o": "100", "h": "106", "l": "100", "c": "106", "v": "8"}
+            | {"fechado": True, "n": 5, "parcial": False}
+        ]
 
     asyncio.run(caso())
 
@@ -220,7 +224,12 @@ def test_ticker_24h_no_snapshot_e_na_vazao_no_maximo_uma_vez_por_segundo() -> No
         g.ao_negocio("BTCUSDT", neg(1, T9 + 2 * M + 1, "120"))
         foto = g.snapshot("ticker:BTCUSDT")
         assert foto is not None
-        assert (foto["abertura"], foto["preco"], foto["maxima"], foto["volume"]) == ("90", "120", "120", "7")
+        assert (foto["abertura"], foto["preco"], foto["maxima"], foto["volume"]) == (
+            "90",
+            "120",
+            "120",
+            "7",
+        )
         assert [c for c, _ in g.drenar()] == ["ticker:BTCUSDT"]
         g.ao_negocio("BTCUSDT", neg(2, T9 + 2 * M + 2, "121"))
         assert g.drenar() == []  # mesmo segundo do relógio: segura

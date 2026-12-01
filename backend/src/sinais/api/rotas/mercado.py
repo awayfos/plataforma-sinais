@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Query
@@ -13,6 +14,7 @@ from sinais.api.dependencias import Assinante, Svc
 from sinais.api.erros import RESPOSTAS_ERRO
 from sinais.api.servicos import NOMES_ATIVOS, Servicos
 from sinais.api.sinais_ao_vivo import EXPIRACOES, sinais_para
+from sinais.api.ticker import JANELA_MINUTOS, ticker_24h
 from sinais.api.visoes import candle_saida
 from sinais.api.visoes_operacoes import sinal_ao_vivo, sinal_historico
 from sinais.contas.autorizacao import ativos_permitidos, expiracoes_permitidas, pode_ver_ativo
@@ -44,6 +46,8 @@ async def ativos(ctx: Assinante, s: Svc) -> list[e.Ativo]:
             nome=NOMES_ATIVOS.get(a.simbolo, a.simbolo),
             classe=a.classe.value,
             aberto=calendario_para(a).aberto(ctx.agora),
+            precisao_preco=a.precisao_preco,
+            tick=e.decimal_texto(Decimal(1).scaleb(-a.precisao_preco)),
         )
         for a in s.ativos
         if pode_ver_ativo(ctx, a.simbolo)
@@ -63,7 +67,23 @@ async def candles(
     lista = await s.mercado.candles(
         simbolo, TempoGrafico(tg), ate if ate is not None else ctx.agora, limite, ctx.agora
     )
-    return [candle_saida(c) for c in lista]
+    return [candle_saida(v.candle, v.minutos) for v in lista]
+
+
+@rotas.get("/ticker24h", response_model=e.Ticker24h, responses={404: {"model": e.RespostaErro}})
+async def ticker24h(ctx: Assinante, s: Svc, simbolo: Simbolo) -> e.Ticker24h:
+    """Estatísticas de 24 h (máxima, mínima, volume, variação). Ao vivo: canal ``ticker:SIMB``."""
+    exigir_ativo(ctx, s, simbolo)
+    dados = s.velas.ticker(simbolo) if s.velas is not None else None
+    if dados is None:
+        # Sem velas ao vivo (ou sem negócio ainda): só os 1m fechados do banco.
+        lista = await s.mercado.candles(
+            simbolo, TempoGrafico.M1, ctx.agora, JANELA_MINUTOS, ctx.agora
+        )
+        dados = ticker_24h(simbolo, [v.candle for v in lista], None, ctx.agora)
+    if dados is None:
+        raise ErroConta(404, "ticker_indisponivel", "Sem negócios nas últimas 24 h.")
+    return e.Ticker24h.model_validate(dados)
 
 
 @rotas.get("/analise", response_model=e.Analise, responses={404: {"model": e.RespostaErro}})

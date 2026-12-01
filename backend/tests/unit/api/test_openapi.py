@@ -19,6 +19,7 @@ ROTAS_DO_CONTRATO = {
     ("patch", "/api/eu/preferencias"),
     ("get", "/api/ativos"),
     ("get", "/api/candles"),
+    ("get", "/api/ticker24h"),
     ("get", "/api/analise"),
     ("get", "/api/sinais"),
     ("get", "/api/sinais/historico"),

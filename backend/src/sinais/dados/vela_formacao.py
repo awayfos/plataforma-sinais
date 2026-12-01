@@ -244,7 +244,9 @@ class VelaEmFormacao:
         total = _juntar(self._minutos[m].trecho for m in sorted(self._minutos))
         if total is None:
             return None
-        return Vela(TempoGrafico.M1, min(self._minutos), total.o, total.h, total.l, total.c, total.v)
+        return Vela(
+            TempoGrafico.M1, min(self._minutos), total.o, total.h, total.l, total.c, total.v
+        )
 
     def ultimo_preco(self) -> tuple[Decimal, InstanteMs] | None:
         if not self._minutos:

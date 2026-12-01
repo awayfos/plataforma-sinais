@@ -13,13 +13,18 @@ D_ = Decimal
 
 
 def vela(abertura: int, o: str, h: str, l: str, c: str, v: str = "1") -> Candle:  # noqa: E741
-    return Candle("BTCUSDT", M, abertura, D_(o), D_(h), D_(l), D_(c), D_(v), D_(0), 1, D_(0), "binance")
+    return Candle(
+        "BTCUSDT", M, abertura, D_(o), D_(h), D_(l), D_(c), D_(v), D_(0), 1, D_(0), "binance"
+    )
 
 
 def test_janela_de_1440_minutos_com_os_abertos() -> None:
     agora = T9 + 30_000  # 09:00:30, minuto atual 09:00 (aberto)
     fora = vela(T9 - JANELA_MINUTOS * M, "1", "999", "1", "1")  # saiu da janela
-    dentro = [vela(T9 - 1439 * M, "100", "105", "95", "101", "2"), vela(T9 - M, "101", "103", "90", "102", "3")]
+    dentro = [
+        vela(T9 - 1439 * M, "100", "105", "95", "101", "2"),
+        vela(T9 - M, "101", "103", "90", "102", "3"),
+    ]
     abertos = Vela(TempoGrafico.M1, T9, D_("102"), D_("110"), D_("101"), D_("108"), D_("1.5"))
     t = ticker_24h("BTCUSDT", [fora, *dentro], abertos, agora)
     assert t == {

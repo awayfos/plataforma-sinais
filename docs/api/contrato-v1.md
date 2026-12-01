@@ -41,8 +41,9 @@ Fonte da verdade compartilhada entre o backend (FastAPI) e o frontend (Next.js).
 
 | Método e rota | Resposta |
 |---|---|
-| `GET /api/ativos` | `[{simbolo: "BTCUSDT", nome: "Bitcoin", classe: "cripto", aberto: true}]` — só os ativos do plano |
-| `GET /api/candles?simbolo=BTCUSDT&tg=1m&ate=<ms>&limite=500` | `[{t, o, h, l, c, v}]` em ordem crescente, só candles fechados (oficiais). `tg ∈ 1m,3m,5m,15m,30m,1h,4h,1d,1w`. `limite ≤ 1500`. Semana começa segunda 00:00 UTC |
+| `GET /api/ativos` | `[{simbolo: "BTCUSDT", nome: "Bitcoin", classe: "cripto", aberto: true, precisao_preco: 2, tick: "0.01"}]` — só os ativos do plano. `precisao_preco` = casas decimais do preço; `tick` = menor variação (string decimal) |
+| `GET /api/candles?simbolo=BTCUSDT&tg=1m&ate=<ms>&limite=500` | `[{t, o, h, l, c, v, n, parcial}]` em ordem crescente, só candles fechados (oficiais). `tg ∈ 1m,3m,5m,15m,30m,1h,4h,1d,1w`. `limite ≤ 1500`. Semana começa segunda 00:00 UTC. Barras maiores que 1m são montadas com os minutos de 1m que existem: `n` = quantos (1 em 1m), `parcial` = `n` menor que o esperado (lacuna na coleta). Período sem nenhum minuto não vem: a lacuna aparece como diferença de `t` maior que a duração. **Paginação**: a página anterior é `ate=<t da primeira barra recebida>` (abertura `< ate`); vazio = não há mais histórico |
+| `GET /api/ticker24h?simbolo=BTCUSDT` | `{simbolo, t, preco, abertura, maxima, minima, volume, variacao, variacao_pct}` — janela móvel dos últimos 1440 minutos (inclui o atual). Preços e volume em string decimal; `variacao_pct` com 2 casas (`"-1.25"`). `404 ticker_indisponivel` sem dados na janela |
 | `GET /api/analise?simbolo=BTCUSDT` | `Analise` (abaixo) do último minuto fechado. `404 analise_indisponivel` enquanto o motor não publicou a primeira |
 | `GET /api/sinais?simbolo=BTCUSDT` | `[Sinal]` das expirações do plano |
 | `GET /api/sinais/historico?simbolo=&inicio=&fim=` | `[SinalHistorico]`. **`simbolo` é opcional**: sem ele, todos os ativos do plano do usuário (filtro "Todos" e resumo do Perfil); com ele, ativo fora do plano → `403`. `fim < inicio` → `422 periodo_invalido`. Vazio até o motor de sinais ao vivo gravar o primeiro |
@@ -104,15 +105,16 @@ O cliente envia `{"acao": "assinar", "canal": ...}` e `{"acao": "cancelar", "can
 
 | Canal | `dados` | Ao assinar (snapshot) |
 |---|---|---|
-| `candles:SIMB:TG` | `{t, o, h, l, c, v, fechado: bool}` | a vela em formação, se houver |
+| `candles:SIMB:TG` | `{t, o, h, l, c, v, fechado: bool}`; com `fechado: true`, também `n` e `parcial` | a vela em formação, se houver |
 | `preco:SIMB` | `{preco, t}` (último negócio) | o último preço, se houver |
+| `ticker:SIMB` | o mesmo objeto de `/api/ticker24h`, no máximo 1 vez por segundo | o valor atual, se houver |
 | `analise:SIMB` | `Analise` | a última análise, se houver |
 | `sinais:SIMB` | a lista de `/api/sinais` (filtrada pelas expirações do plano) | a lista atual |
 
 O servidor envia `{"canal": ..., "dados": ...}`.
 
 - **`fechado: false`**: vela em formação montada negócio a negócio (aggTrade da Binance, igual à Binance: abertura = primeiro negócio, fechamento = último, máxima/mínima, volume = soma). Sai no máximo **uma vez a cada 100 ms** por canal (coalescida: vale o valor mais recente), só nos canais com assinantes. Serve só para o gráfico.
-- **`fechado: true`**: o candle de 1m **oficial** da Binance (o mesmo que fica no banco), só em `candles:SIMB:1m`. Chega 1–2 s depois da virada do minuto, quando já pode ter havido `fechado: false` da barra seguinte: o cliente deve substituir a barra de mesmo `t` (não só a última). Os outros tempos gráficos são reconciliados no servidor (a vela em formação de 5m, 1h, 1w… soma os 1m oficiais do período + os negócios dos minutos abertos).
+- **`fechado: true`**: a barra fechada **oficial**, com `n` e `parcial` (mesma regra do `/api/candles`). Em `1m`, é o candle oficial da Binance (o mesmo do banco; `n = 1`). Em 3m..1w, sai quando o período termina, somando os 1m oficiais que existem; se faltar o último minuto (lacuna), sai quando chega o primeiro minuto do período seguinte, com `parcial: true`. Chega 1–2 s depois da virada, quando já pode ter havido `fechado: false` da barra seguinte: o cliente deve substituir a barra de mesmo `t` (não só a última). A vela em formação de 5m, 1h, 1w… soma os 1m oficiais do período + os negócios dos minutos abertos.
 - Ao (re)assinar, o servidor manda o snapshot; depois de uma reconexão o cliente recarrega o REST.
 
 Erros sem fechar a conexão:

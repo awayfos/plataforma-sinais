@@ -137,15 +137,26 @@ def test_mercado_ativos_candles_analise_sinais() -> None:
     app = preparar(recursos=SO_BTC)
     c = app.cliente()
     entrar(c, "ana@exemplo.com", SENHA)
-    assert [a["simbolo"] for a in c.get("/api/ativos").json()] == ["BTCUSDT"]
+    ativos = c.get("/api/ativos").json()
+    assert [a["simbolo"] for a in ativos] == ["BTCUSDT"]
+    assert (ativos[0]["precisao_preco"], ativos[0]["tick"]) == (2, "0.01")
     asyncio.run(app.candles.inserir(velas(12)))
     ultimo = velas(12)[-1].abertura + 60_000
     r = c.get(f"/api/candles?simbolo=BTCUSDT&tg=1m&ate={ultimo}&limite=3")
     assert r.status_code == 200
     corpo = r.json()
     assert [x["t"] for x in corpo] == [v.abertura for v in velas(12)[-3:]]
-    assert set(corpo[0]) == {"t", "o", "h", "l", "c", "v"} and isinstance(corpo[0]["o"], str)
-    assert c.get(f"/api/candles?simbolo=BTCUSDT&tg=5m&ate={ultimo}").status_code == 200
+    assert set(corpo[0]) == {"t", "o", "h", "l", "c", "v", "n", "parcial"}
+    assert isinstance(corpo[0]["o"], str) and (corpo[0]["n"], corpo[0]["parcial"]) == (1, False)
+    r = c.get(f"/api/candles?simbolo=BTCUSDT&tg=5m&ate={ultimo}")
+    assert r.status_code == 200 and all(x["n"] <= 5 for x in r.json())
+    # relógio em T0, velas de T0 em diante: ainda nada fechado nas últimas 24 h
+    assert erro_de(c.get("/api/ticker24h?simbolo=BTCUSDT"))["codigo"] == "ticker_indisponivel"
+    app.amb.relogio.avancar(13 * 60_000)
+    tk = c.get("/api/ticker24h?simbolo=BTCUSDT").json()
+    assert (tk["simbolo"], tk["abertura"], tk["variacao_pct"]) == ("BTCUSDT", "59194.01", "0.00")
+    assert tk["volume"] == str(12 * velas(1)[0].volume)
+    assert erro_de(c.get("/api/ticker24h?simbolo=ETHUSDT"))["codigo"] == "ativo_nao_incluido"
     assert c.get("/api/candles?simbolo=BTCUSDT&tg=2m").status_code == 422
     assert c.get("/api/candles?simbolo=BTCUSDT&limite=1501").status_code == 422
     assert erro_de(c.get("/api/candles?simbolo=XRPUSDT"))["codigo"] == "ativo_desconhecido"

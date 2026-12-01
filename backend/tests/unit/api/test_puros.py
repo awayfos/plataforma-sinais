@@ -72,7 +72,10 @@ def test_candle_saida_precos_em_texto_exato() -> None:
         "l": "59190",
         "c": "59199.99",
         "v": "1.23456789",
+        "n": 1,
+        "parcial": False,
     }
+    assert candle_saida(vela(), 1).parcial is False
 
 
 def test_sinais_sem_campeao_aguardam_em_todas_as_expiracoes() -> None:

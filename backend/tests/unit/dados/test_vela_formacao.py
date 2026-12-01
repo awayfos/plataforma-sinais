@@ -126,7 +126,11 @@ def test_primeiro_oficial_sem_carga_pede_recarga() -> None:
 
 # ------------------------------------------------- períodos fechados (fechado: true de 3m..1w)
 def _fechados(b: VelaEmFormacao, tg: TempoGrafico) -> list[tuple[int, str, str, int]]:
-    return [(p.vela.t, str(p.vela.o), str(p.vela.c), p.n) for p in b.drenar_fechados() if p.vela.tg is tg]
+    return [
+        (p.vela.t, str(p.vela.o), str(p.vela.c), p.n)
+        for p in b.drenar_fechados()
+        if p.vela.tg is tg
+    ]
 
 
 def test_periodo_completo_fecha_no_ultimo_minuto_oficial_com_n() -> None:
@@ -136,9 +140,9 @@ def test_periodo_completo_fecha_no_ultimo_minuto_oficial_com_n() -> None:
         p = str(100 + i)
         b.fechar_1m(oficial(T9 + i * M, p, p, p, p, "1"))
     fechados = b.drenar_fechados()
-    assert [(p.vela.tg, p.vela.t, str(p.vela.o), str(p.vela.c), str(p.vela.v), p.n) for p in fechados] == [
-        (TempoGrafico.M5, T9, "100", "104", "5", 5)
-    ]
+    assert [
+        (p.vela.tg, p.vela.t, str(p.vela.o), str(p.vela.c), str(p.vela.v), p.n) for p in fechados
+    ] == [(TempoGrafico.M5, T9, "100", "104", "5", 5)]
     assert b.drenar_fechados() == []  # sai uma vez só
 
 
@@ -168,4 +172,11 @@ def test_abertos_soma_os_minutos_sem_oficial() -> None:
     b.adicionar(neg(2, T9 + 2 * M + 1, "99", "2"))
     a = b.abertos()
     assert a is not None
-    assert (a.t, str(a.o), str(a.h), str(a.l), str(a.c), str(a.v)) == (T9 + M, "101", "101", "99", "99", "3")
+    assert (a.t, str(a.o), str(a.h), str(a.l), str(a.c), str(a.v)) == (
+        T9 + M,
+        "101",
+        "101",
+        "99",
+        "99",
+        "3",
+    )

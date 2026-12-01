@@ -1,19 +1,17 @@
 """Auditoria do terminal (fase 1): reproduções de problemas do gráfico do lado do backend.
 
-Os testes marcados com ``xfail(strict=True)`` reproduzem problemas abertos (ver
-``docs/auditoria/2026-12-01-terminal-pro.md``). Quando a correção entrar, o teste passa e o
-``strict`` derruba o CI: aí é só remover a marcação. Os demais registram o que foi conferido e
-está certo (alinhamento de 4h, 1d e 1w igual ao da Binance).
+Reproduções da fase 1 (``docs/auditoria/2026-12-01-terminal-pro.md``), agora passando com as
+correções da fase 2 (B4, B5), e o que foi conferido e está certo (alinhamento de 4h, 1d e 1w
+igual ao da Binance; lacuna sem nenhum minuto não cria barra).
 """
 
 import asyncio
 from datetime import UTC, datetime
 
-import pytest
-
 from sinais.api import esquemas as e
+from sinais.api.velas import dados_periodo_fechado
 from sinais.core.dominio import TempoGrafico, abertura_candle
-from sinais.dados.agregacao import AgregadorIncremental, agregar
+from sinais.dados.vela_formacao import VelaEmFormacao
 from sinais.persistencia.consultas_mercado import ConsultasMercadoMemoria
 from sinais.persistencia.memoria import RepositorioCandlesMemoria
 
@@ -26,35 +24,33 @@ def _ms(texto: str) -> int:
     return int(datetime.fromisoformat(texto).replace(tzinfo=UTC).timestamp() * 1000)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="B5: REST agrega bloco de 15m incompleto; o fechado:true do WS o omite",
-)
 def test_rest_e_ws_concordam_sobre_bloco_15m_com_minuto_faltando() -> None:
+    """B5 corrigido: REST e ``fechado: true`` do WS (GestorVelas) seguem a mesma regra."""
     velas = [vela(i, preco=str(100 + i)) for i in range(30) if i != 7]  # falta o minuto 7
 
-    async def rest() -> list[int]:
+    async def rest() -> list[tuple[int, int, bool]]:
         repo = RepositorioCandlesMemoria()
         await repo.inserir(velas)
         lidos = await ConsultasMercadoMemoria(repo).candles(
             "BTCUSDT", TempoGrafico.M15, T0 + 60 * M, 500, T0 + 60 * M
         )
-        return [c.abertura for c in lidos]
+        return [(v.candle.abertura, v.minutos, v.parcial) for v in lidos]
 
-    ag = AgregadorIncremental(TempoGrafico.M15)
-    ws = [c.abertura for c in (ag.adicionar(v) for v in velas) if c is not None]
-    assert [c.abertura for c in agregar(velas, TempoGrafico.M15)] == ws == [T0 + M15]
-    # O gráfico recarregado (REST) mostra o bloco de T0 com 14 minutos; ao vivo ele nunca
-    # recebe o fechado:true dessa barra. As duas fontes deveriam concordar (ou o REST marcar
-    # o candle como parcial).
+    b = VelaEmFormacao("BTCUSDT", (TempoGrafico.M15,))
+    b.carregar([])
+    for v in velas:
+        b.fechar_1m(v)
+    ws = [
+        (p.vela.t, d["n"], d["parcial"])
+        for p in b.drenar_fechados()
+        for d in [dados_periodo_fechado(p)]
+    ]
+    assert ws == [(T0, 14, True), (T0 + M15, 15, False)]
     assert asyncio.run(rest()) == ws
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="B4: /api/ativos não expõe precisão/tick do preço; o gráfico usa 2 casas fixas",
-)
 def test_ativo_expoe_precisao_do_preco() -> None:
+    """B4 corrigido."""
     assert "precisao_preco" in e.Ativo.model_fields or "tick" in e.Ativo.model_fields
 
 
@@ -79,6 +75,6 @@ def test_rest_15m_com_lacuna_de_coleta_nao_cria_barra_nem_marca_o_buraco() -> No
         lidos = await ConsultasMercadoMemoria(repo).candles(
             "BTCUSDT", TempoGrafico.M15, T0 + 60 * M, 500, T0 + 60 * M
         )
-        return [c.abertura for c in lidos]
+        return [v.candle.abertura for v in lidos]
 
     assert asyncio.run(caso()) == [T0, T0 + 3 * M15]

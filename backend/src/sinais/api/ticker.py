@@ -40,7 +40,11 @@ def ticker_24h(
         return None
     abertura, preco = trechos[0][0], trechos[-1][3]
     variacao = preco - abertura
-    pct = (variacao / abertura * 100).quantize(_CENTESIMO, ROUND_HALF_EVEN) if abertura else Decimal(0)
+    pct = (
+        (variacao / abertura * 100).quantize(_CENTESIMO, ROUND_HALF_EVEN)
+        if abertura
+        else Decimal(0)
+    )
     return {
         "simbolo": simbolo,
         "t": agora,

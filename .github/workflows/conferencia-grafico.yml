@@ -1,0 +1,47 @@
+name: Conferência do gráfico (Binance)
+
+# Barras do gráfico (regra do /api/candles sobre os 1m oficiais) × klines oficiais da Binance.
+# Inclui o caso relatado pelo cliente (velas longas em 15m em 27/11, por volta de 01:30 em Brasília).
+on:
+  workflow_dispatch:
+    inputs:
+      simbolo: { description: "Ativo", default: "BTCUSDT" }
+      tg: { description: "Tempo gráfico", default: "15m" }
+      inicio: { description: "Início (UTC, ISO)", default: "2026-11-27T03:00" }
+      fim: { description: "Fim (UTC, ISO)", default: "2026-11-27T07:00" }
+  pull_request:
+    paths:
+      - "backend/src/sinais/persistencia/consultas_mercado.py"
+      - "backend/src/sinais/dados/conferencia_grafico.py"
+      - ".github/workflows/conferencia-grafico.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - run: uv sync
+      - name: Caso do cliente (BTCUSDT 15m, 27/11 00:00–06:00 Brasília)
+        run: uv run python -m sinais.dados.conferencia_grafico BTCUSDT 15m 2026-11-27T03:00 2026-11-27T09:00
+      - name: Semana inteira em 15m, 4h e 1w
+        run: |
+          uv run python -m sinais.dados.conferencia_grafico BTCUSDT 15m 2026-11-23T00:00 2026-11-30T00:00
+          uv run python -m sinais.dados.conferencia_grafico BTCUSDT 4h 2026-11-23T00:00 2026-11-30T00:00
+          uv run python -m sinais.dados.conferencia_grafico BTCUSDT 1w 2026-11-16T00:00 2026-11-30T00:00
+      - name: Período escolhido
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          SIMBOLO: ${{ inputs.simbolo }}
+          TG: ${{ inputs.tg }}
+          INICIO: ${{ inputs.inicio }}
+          FIM: ${{ inputs.fim }}
+        run: uv run python -m sinais.dados.conferencia_grafico "$SIMBOLO" "$TG" "$INICIO" "$FIM"
