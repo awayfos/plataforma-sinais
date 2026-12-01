@@ -14,8 +14,9 @@ export function resumoSinais(sinais: SinalAoVivo[]) {
   const win = sinais.filter((s) => s.resultado === "WIN").length;
   const loss = sinais.filter((s) => s.resultado === "LOSS").length;
   const empate = sinais.filter((s) => s.resultado === "EMPATE").length;
+  const recusados = sinais.filter((s) => s.resultado === "FORA_DA_JANELA" || s.resultado === "FORA_DA_TOLERANCIA").length;
   const n = win + loss;
-  return { win, loss, empate, n, taxa: n ? win / n : null, intervalo: wilson(win, n) };
+  return { win, loss, empate, recusados, n, taxa: n ? win / n : null, intervalo: wilson(win, n) };
 }
 
 /** Área de sinais: ativos (cartões com janela e contagem) + histórico com taxa de acerto e n. */
@@ -43,14 +44,15 @@ export function AreaSinais({
         </CartaoSinalAoVivo>
       ))}
       <p data-testid="resumo-area" className="text-xs text-suave">
-        Taxa de acerto: <span className="num text-texto">{formatarPercentual(r.taxa)}</span>
+        Taxa de acerto (n = {r.n}): <span className="num text-texto">{formatarPercentual(r.taxa)}</span>
         {r.intervalo && (
           <span className="num text-apagado">
             {" "}
             (IC 95%: {formatarPercentual(r.intervalo[0])}–{formatarPercentual(r.intervalo[1])})
           </span>
         )}{" "}
-        · <span className="num">n = {r.n}</span> · <span className="num">{r.empate}</span> empates
+        · <span className="num">{r.empate}</span> empates
+        {r.recusados > 0 && <> · <span className="num">{r.recusados}</span> fora das regras pré-registradas (fora da taxa)</>}
       </p>
       {liquidados.length > 0 && (
         <div className="overflow-x-auto">

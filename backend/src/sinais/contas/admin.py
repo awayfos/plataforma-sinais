@@ -66,6 +66,17 @@ class ServicoAdmin:
         self._repo = contas.repo
         self._ativos = tuple(ativos)
 
+    async def auditar(
+        self,
+        ctx: Contexto,
+        acao: str,
+        alvo: str,
+        antes: dict[str, Any] | None,
+        depois: dict[str, Any] | None,
+    ) -> None:
+        """Registro de auditoria para ações de admin fora deste serviço (ex.: rearmar)."""
+        await self._auditar(ctx, acao, alvo, antes, depois)
+
     async def _auditar(
         self,
         ctx: Contexto,

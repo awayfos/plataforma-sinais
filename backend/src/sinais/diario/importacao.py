@@ -16,11 +16,11 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
-from typing import cast
+from typing import Literal, cast
 
 from sinais.core.dominio import EXPIRACAO_POR_ROTULO, Direcao, Expiracao
 from sinais.core.tempo import InstanteMs
@@ -70,9 +70,15 @@ def dividir_linha(linha: str) -> list[str]:
     return [p.strip() for p in partes]
 
 
+MAX_DIGITOS = 18
+VALOR_MAXIMO = 100_000_000  # centavos: R$ 1 milhão por operação
+PRECO_MAXIMO = Decimal(10) ** 9
+_MS_ANO_2100 = 4_102_444_800_000
+
+
 def _numero(texto: str) -> Decimal | None:
-    t = re.sub(r"[^\d,.\-+]", "", texto.replace("−", "-"))
-    if not t or not re.search(r"\d", t):
+    t = re.sub(r"[^\d,.\-+]", "", texto[:64].replace("−", "-"))
+    if not t or not re.search(r"\d", t) or sum(c.isdigit() for c in t) > MAX_DIGITOS:
         return None
     sinal = -1 if t.startswith("-") else 1
     t = t.lstrip("+-")
@@ -85,16 +91,24 @@ def _numero(texto: str) -> Decimal | None:
     elif re.fullmatch(r"\d{1,3}(\.\d{3})+", t):
         t = t.replace(".", "")
     try:
-        return sinal * Decimal(t)
+        valor = sinal * Decimal(t)
     except InvalidOperation:
         return None
+    return valor if valor.is_finite() else None
 
 
 def ler_valor_centavos(texto: str) -> int | None:
+    """Centavos, de R$ 0,01 até R$ 1 milhão (acima disso é erro de digitação)."""
     n = _numero(texto)
     if n is None or n == 0:
         return None
-    return int((abs(n) * 100).quantize(Decimal(1)))
+    centavos = int((abs(n) * 100).quantize(Decimal(1)))
+    return centavos if 0 < centavos <= VALOR_MAXIMO else None
+
+
+def ler_preco(texto: str) -> Decimal | None:
+    n = _numero(texto)
+    return n if n is not None and 0 < n <= PRECO_MAXIMO else None
 
 
 def ler_horario(texto: str) -> InstanteMs | None:
@@ -104,7 +118,10 @@ def ler_horario(texto: str) -> InstanteMs | None:
             dt = datetime.strptime(t, formato).replace(tzinfo=UTC)  # noqa: DTZ007
         except ValueError:
             continue
-        return int(dt.timestamp() * 1000) - FUSO_BRASILIA_MS
+        if not 1970 <= dt.year <= 2100:
+            return None
+        ms = int(dt.timestamp() * 1000) - FUSO_BRASILIA_MS
+        return ms if 0 <= ms < _MS_ANO_2100 else None
     return None
 
 
@@ -123,6 +140,8 @@ def ler_direcao(texto: str) -> Direcao | None:
 
 def ler_expiracao(texto: str) -> Expiracao | None:
     t = re.sub(r"\s+", "", texto.strip().lower())
+    if sum(c.isdigit() for c in t) > 6:
+        return None
     m = re.fullmatch(r"(\d{1,2}):(\d{2}):(\d{2})", t) or re.fullmatch(r"(\d{1,2}):(\d{2})", t)
     if m:
         partes = [int(x) for x in m.groups()]
@@ -145,7 +164,15 @@ def ler_expiracao(texto: str) -> Expiracao | None:
         return None
 
 
-def ler_resultado(texto: str) -> ResultadoOperacao | None:
+type TipoResultado = Literal["lucro_liquido", "retorno_bruto"]
+
+
+def ler_resultado(
+    texto: str, tipo: TipoResultado | None = None, valor_centavos: int | None = None
+) -> ResultadoOperacao | None:
+    """Palavras (WIN, ganho, perda, empate…) valem sempre. Número só com o tipo da coluna:
+    ``lucro_liquido`` (> 0 WIN, < 0 LOSS, 0 EMPATE) ou ``retorno_bruto`` (comparado ao valor
+    apostado: maior WIN, igual EMPATE, menor LOSS). Sem o tipo, um número nunca vira resultado."""
     t = _sem_acentos(texto.strip().lower())
     if t in _WIN:
         return R.WIN
@@ -154,17 +181,27 @@ def ler_resultado(texto: str) -> ResultadoOperacao | None:
     if t in _EMPATE:
         return R.EMPATE
     n = _numero(t)
-    if n is None:
+    if n is None or tipo is None:
         return None
-    return R.WIN if n > 0 else R.LOSS if n < 0 else R.EMPATE
+    if tipo == "lucro_liquido":
+        return R.WIN if n > 0 else R.LOSS if n < 0 else R.EMPATE
+    if valor_centavos is None or n < 0:
+        return None
+    bruto = int((n * 100).quantize(Decimal(1)))
+    return R.WIN if bruto > valor_centavos else R.EMPATE if bruto == valor_centavos else R.LOSS
+
+
+PAYOUT_MINIMO = 0.10
 
 
 def ler_payout(texto: str) -> float | None:
+    """Fração (0,86) ou porcentagem (86, 86%): acima de 1 é porcentagem. Faixa aceita: 10% a
+    100% (um "2" seria 2%, que não é payout de opção binária: erro, não 0,02)."""
     n = _numero(texto)
     if n is None or n <= 0:
         return None
     p = float(n / 100 if n > 1 or "%" in texto else n)
-    return p if 0 < p <= 1 else None
+    return p if PAYOUT_MINIMO <= p <= 1 else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -174,6 +211,8 @@ class Mapeamento:
     colunas: dict[str, int]
     cabecalho: bool = False
     expiracao_padrao: str | None = None
+    # Coluna de resultado numérica: lucro líquido ou retorno bruto (None: só palavras).
+    resultado_tipo: TipoResultado | None = None
 
     def __post_init__(self) -> None:
         for c in OBRIGATORIOS:
@@ -184,6 +223,8 @@ class Mapeamento:
                 raise ValueError(f"mapeamento inválido: {c}")
         if self.expiracao_padrao is not None and self.expiracao_padrao not in EXPIRACAO_POR_ROTULO:
             raise ValueError("expiração padrão inválida")
+        if self.resultado_tipo not in (None, "lucro_liquido", "retorno_bruto"):
+            raise ValueError("tipo do resultado inválido")
 
     def sem_cabecalho(self) -> Mapeamento:
         return replace(self, cabecalho=False)
@@ -209,6 +250,9 @@ class LinhaPrevia:
     erros: list[str] = field(default_factory=list)
     duplicada: bool = False
     dados: OperacaoImportada | None = None
+    # Mesmo ativo, direção e expiração a até 5 s de uma operação já registrada (ex.: "Entrei"):
+    # só entra se o usuário confirmar.
+    possivel_duplicada: bool = False
 
 
 def chave_duplicado(
@@ -220,36 +264,40 @@ def chave_duplicado(
 def _ler_linha(colunas: list[str], m: Mapeamento) -> tuple[OperacaoImportada | None, list[str]]:
     erros: list[str] = []
 
-    def col(nome: str) -> str | None:
+    def ler(nome: str, f: Callable[[str], object], msg: str) -> object:
         i = m.colunas.get(nome)
         if i is None:
             return None
         if i >= len(colunas):
             erros.append(f"{nome}: coluna {i + 1} ausente")
             return None
-        return colunas[i]
-
-    def ler(nome: str, f: object, msg: str) -> object:
-        texto = col(nome)
-        if texto is None:
-            return None
-        valor = f(texto)  # type: ignore[operator]
+        texto = colunas[i]
+        try:
+            valor = f(texto)
+        except Exception:  # uma célula ruim nunca derruba a importação
+            valor = None
         if valor is None:
-            erros.append(f"{msg}: {texto!r}")
+            erros.append(f"{msg}: {texto[:40]!r}")
         return valor
 
     horario = ler("horario", ler_horario, "Horário inválido")
     ativo = ler("ativo", ler_ativo, "Ativo não suportado (V1: BTC e ETH)")
     direcao = ler("direcao", ler_direcao, "Direção não reconhecida")
-    valor = ler("valor", ler_valor_centavos, "Valor inválido")
+    valor = ler("valor", ler_valor_centavos, "Valor inválido (até R$ 1 milhão)")
     expiracao = ler("expiracao", ler_expiracao, "Expiração não suportada")
     if "expiracao" not in m.colunas:
         expiracao = EXPIRACAO_POR_ROTULO.get(m.expiracao_padrao or "")
         if expiracao is None:
             erros.append("Expiração: mapeie a coluna ou escolha uma expiração padrão")
-    resultado = ler("resultado", ler_resultado, "Resultado não reconhecido")
-    payout = ler("payout", ler_payout, "Payout inválido")
-    preco = ler("preco_entrada", _numero, "Preço de entrada inválido")
+    stake = valor if isinstance(valor, int) else None
+    msg_resultado = (
+        "Resultado não reconhecido"
+        if m.resultado_tipo
+        else "Resultado numérico: informe se a coluna é lucro líquido ou retorno bruto"
+    )
+    resultado = ler("resultado", lambda t: ler_resultado(t, m.resultado_tipo, stake), msg_resultado)
+    payout = ler("payout", ler_payout, "Payout inválido (10% a 100%)")
+    preco = ler("preco_entrada", ler_preco, "Preço de entrada inválido")
     if erros:
         return None, erros
     return (
@@ -261,23 +309,48 @@ def _ler_linha(colunas: list[str], m: Mapeamento) -> tuple[OperacaoImportada | N
             valor_centavos=cast(int, valor),
             resultado=resultado if isinstance(resultado, ResultadoOperacao) else None,
             payout=payout if isinstance(payout, float) else None,
-            preco_entrada=abs(preco) if isinstance(preco, Decimal) else None,
+            preco_entrada=preco if isinstance(preco, Decimal) else None,
         ),
         [],
     )
 
 
-def previa(texto: str, m: Mapeamento, existentes: Sequence[Operacao]) -> list[LinhaPrevia]:
+JANELA_POSSIVEL_DUPLICADA_MS = 5000
+
+
+def linhas_de_dados(texto: str, cabecalho: bool) -> tuple[list[tuple[int, str]], int]:
+    """(linhas com dados e o número da linha no texto, quantas passaram do limite). Linhas em
+    branco (inclusive antes do cabeçalho) são puladas; o cabeçalho é a primeira não vazia."""
+    linhas = [(n, li) for n, li in enumerate(texto.splitlines(), start=1) if li.strip()]
+    if cabecalho:
+        linhas = linhas[1:]
+    return linhas[:LIMITE_LINHAS], max(0, len(linhas) - LIMITE_LINHAS)
+
+
+def _possivel_duplicada(d: OperacaoImportada, existentes: Sequence[Operacao]) -> bool:
+    return any(
+        abs(o.entrada_t - d.entrada_t) <= JANELA_POSSIVEL_DUPLICADA_MS
+        and (o.simbolo, o.direcao, o.expiracao) == (d.simbolo, d.direcao, d.expiracao)
+        for o in existentes
+    )
+
+
+def previa(
+    texto: str,
+    m: Mapeamento,
+    existentes: Sequence[Operacao],
+    confirmar: Collection[int] = (),
+) -> list[LinhaPrevia]:
+    """Uma linha por linha de dados. ``confirmar``: números das linhas "possível duplicada"
+    que o usuário confirmou."""
     vistos = {
         chave_duplicado(o.entrada_t, o.simbolo, o.direcao, o.valor_centavos) for o in existentes
     }
     saida: list[LinhaPrevia] = []
-    for numero, linha in enumerate(texto.splitlines()[:LIMITE_LINHAS], start=1):
-        if not linha.strip() or (m.cabecalho and numero == 1):
-            continue
+    for numero, linha in linhas_de_dados(texto, m.cabecalho)[0]:
         colunas = dividir_linha(linha)
         dados, erros = _ler_linha(colunas, m)
-        duplicada = False
+        duplicada = possivel = False
         if dados is not None:
             chave = chave_duplicado(dados.entrada_t, dados.simbolo, dados.direcao,
                                     dados.valor_centavos)  # fmt: skip
@@ -285,8 +358,15 @@ def previa(texto: str, m: Mapeamento, existentes: Sequence[Operacao]) -> list[Li
             vistos.add(chave)
             if duplicada:
                 erros = ["Duplicada (mesmo horário, ativo, direção e valor)"]
-        valida = dados is not None and not duplicada
-        saida.append(LinhaPrevia(numero, colunas, valida, erros, duplicada, dados))
+            elif _possivel_duplicada(dados, existentes):
+                possivel = True
+                if numero not in confirmar:
+                    erros = [
+                        "Possível duplicada: há uma operação sua no mesmo ativo, direção e "
+                        "expiração a até 5 s. Confirme para importar mesmo assim."
+                    ]
+        valida = dados is not None and not duplicada and not erros
+        saida.append(LinhaPrevia(numero, colunas[:20], valida, erros, duplicada, dados, possivel))
     return saida
 
 

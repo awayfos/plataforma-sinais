@@ -7,12 +7,14 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import APIRouter, Path, Query, Request, Response
 
 from sinais.api import esquemas_operacoes as eo
 from sinais.api.dependencias import Assinante, AssinanteMutacao, Svc
 from sinais.api.erros import RESPOSTAS_ERRO
 from sinais.api.rotas.mercado import exigir_ativo
+from sinais.api.servicos import Servicos
+from sinais.api.sinais_ao_vivo import EXPIRACOES
 from sinais.api.visoes_operacoes import (
     DIRECAO_DE_ROTULO,
     expiracao_de,
@@ -24,15 +26,21 @@ from sinais.api.visoes_operacoes import (
     resumo_diario,
     risco_saida,
 )
+from sinais.contas.autorizacao import expiracoes_permitidas
+from sinais.contas.contexto import Contexto
 from sinais.contas.servico import ErroConta
+from sinais.core.dominio import ROTULOS_EXPIRACAO
 from sinais.diario.imagens import LIMITE_PRINT
-from sinais.diario.importacao import Mapeamento
+from sinais.diario.importacao import Mapeamento, linhas_de_dados
 from sinais.diario.modelos import Preferencias
 from sinais.diario.servico import EntradaManual
 from sinais.operacoes.liquidacao import ResultadoOperacao
+from sinais.operacoes.modelos import PUBLICO
 
 rotas = APIRouter(prefix="/api/diario", tags=["diário"], responses=RESPOSTAS_ERRO)
-Periodo = Annotated[int | None, Query(ge=0)]
+Periodo = Annotated[int | None, Query(ge=0, le=eo.ID_MAXIMO)]
+IdOperacao = Annotated[int, Path(ge=1, le=eo.ID_MAXIMO)]  # além do int64 → 422, não 500
+IdPrint = Annotated[int, Path(ge=1, le=eo.ID_MAXIMO)]
 
 
 @rotas.get("/operacoes", response_model=list[eo.Operacao])
@@ -44,14 +52,31 @@ async def listar(ctx: Assinante, s: Svc, inicio: Periodo = None, fim: Periodo = 
 async def entrei(corpo: eo.EntreiEntrada, ctx: AssinanteMutacao, s: Svc) -> Any:
     """Um toque: horário do servidor, preço ao vivo, corretora/payout/valor das preferências."""
     exigir_ativo(ctx, s, corpo.simbolo)
+    sinal_id = await _sinal_visivel(ctx, s, corpo)
     o = await s.diario.entrei(
         ctx.usuario.id,
         corpo.simbolo,
         DIRECAO_DE_ROTULO[corpo.direcao],
         expiracao_de(corpo.expiracao),
-        corpo.sinal_id,
+        sinal_id,
     )
     return operacao_saida(o)
+
+
+async def _sinal_visivel(ctx: Contexto, s: Servicos, corpo: eo.EntreiEntrada) -> str | None:
+    """``sinal_id`` só fica se for um sinal **público** que o usuário vê (ativo, expiração e
+    direção iguais, expiração no plano) e ainda dentro da janela; senão vira ``null``."""
+    if corpo.sinal_id is None or corpo.expiracao not in expiracoes_permitidas(ctx, EXPIRACOES):
+        return None
+    for x in await s.sinais.listar(PUBLICO, [corpo.simbolo], ctx.agora - 7_200_000, None, 100):
+        if (
+            x.id == corpo.sinal_id
+            and ROTULOS_EXPIRACAO[x.expiracao] == corpo.expiracao
+            and DIRECAO_DE_ROTULO[corpo.direcao] is x.direcao
+            and ctx.agora <= x.janela_ate
+        ):
+            return x.id
+    return None
 
 
 @rotas.post("/operacoes", response_model=eo.Operacao, status_code=201)
@@ -90,7 +115,7 @@ async def editar(operacao_id: int, corpo: eo.OperacaoEdicao, ctx: AssinanteMutac
 
 
 @rotas.delete("/operacoes/{operacao_id}", status_code=204)
-async def apagar(operacao_id: int, ctx: AssinanteMutacao, s: Svc) -> Response:
+async def apagar(operacao_id: IdOperacao, ctx: AssinanteMutacao, s: Svc) -> Response:
     await s.diario.apagar(ctx.usuario.id, operacao_id)
     return Response(status_code=204)
 
@@ -129,7 +154,7 @@ async def salvar_preferencias(corpo: eo.PreferenciasEntrada, ctx: AssinanteMutac
 
 def _mapeamento(m: eo.MapeamentoColunas) -> Mapeamento:
     try:
-        return Mapeamento(dict(m.colunas), m.cabecalho, m.expiracao_padrao)
+        return Mapeamento(dict(m.colunas), m.cabecalho, m.expiracao_padrao, m.resultado_tipo)
     except ValueError as erro:
         raise ErroConta(422, "mapeamento_invalido", f"Mapeamento de colunas: {erro}.") from None
 
@@ -137,10 +162,9 @@ def _mapeamento(m: eo.MapeamentoColunas) -> Mapeamento:
 @rotas.post("/importar/previa", response_model=eo.Previa)
 async def previa(corpo: eo.ImportacaoEntrada, ctx: AssinanteMutacao, s: Svc) -> Any:
     """Prévia linha a linha (nada é gravado além do mapeamento, salvo por corretora)."""
-    linhas = await s.diario.previa(
-        ctx.usuario.id, corpo.corretora, corpo.texto, _mapeamento(corpo.mapeamento)
-    )
-    return previa_saida(linhas)
+    m = _mapeamento(corpo.mapeamento)
+    linhas = await s.diario.previa(ctx.usuario.id, corpo.corretora, corpo.texto, m, corpo.confirmar)
+    return previa_saida(linhas, linhas_de_dados(corpo.texto, m.cabecalho)[1])
 
 
 @rotas.post("/importar", response_model=eo.ResultadoImportacao)
@@ -151,6 +175,7 @@ async def importar(corpo: eo.ImportacaoEntrada, ctx: AssinanteMutacao, s: Svc) -
         corpo.texto,
         _mapeamento(corpo.mapeamento),
         corpo.print_id,
+        corpo.confirmar,
     )
     return eo.ResultadoImportacao(importadas=r.importadas, ignoradas=r.ignoradas)
 
@@ -184,7 +209,15 @@ async def _ler_corpo_limitado(request: Request) -> bytes:
 async def enviar_print(request: Request, ctx: AssinanteMutacao, s: Svc) -> Any:
     """Corpo = os bytes da imagem (PNG ou JPEG, até 2 MB), conferidos pelos bytes mágicos."""
     dados = await _ler_corpo_limitado(request)
-    return print_saida(await s.diario.salvar_print(ctx.usuario.id, dados))
+    tipo = request.headers.get("content-type", "")
+    return print_saida(await s.diario.salvar_print(ctx.usuario.id, dados, tipo))
+
+
+@rotas.delete("/prints/{print_id}", status_code=204)
+async def apagar_print(print_id: IdPrint, ctx: AssinanteMutacao, s: Svc) -> Response:
+    """Apaga o print (as operações que o usavam ficam sem print)."""
+    await s.diario.apagar_print(ctx.usuario.id, print_id)
+    return Response(status_code=204)
 
 
 @rotas.get("/prints", response_model=list[eo.Print])
@@ -197,7 +230,7 @@ async def listar_prints(ctx: Assinante, s: Svc) -> Any:
     response_class=Response,
     responses={200: {"content": {"image/png": {}, "image/jpeg": {}}}},
 )
-async def obter_print(print_id: int, ctx: Assinante, s: Svc) -> Response:
+async def obter_print(print_id: IdPrint, ctx: Assinante, s: Svc) -> Response:
     p, dados = await s.diario.obter_print(ctx.usuario.id, print_id)
     extensao = "png" if p.tipo == "image/png" else "jpg"
     return Response(

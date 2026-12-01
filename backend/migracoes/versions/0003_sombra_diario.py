@@ -18,6 +18,7 @@ TS = sa.DateTime(timezone=True)
 PRECO = sa.Numeric(28, 12)
 EXPIRACOES = "(60, 300, 900, 1800, 3600)"
 RESULTADOS = "('WIN', 'LOSS', 'EMPATE', 'SEM_DADO')"
+RESULTADOS_SINAL = "('WIN', 'LOSS', 'EMPATE', 'SEM_DADO', 'FORA_DA_JANELA', 'FORA_DA_TOLERANCIA')"
 
 
 def upgrade() -> None:
@@ -34,6 +35,8 @@ def upgrade() -> None:
         sa.Column("tolerancia", PRECO, nullable=True),
         sa.Column("vencimento_t", TS, nullable=False),
         sa.Column("modo", sa.String(8), nullable=False),
+        # Entrada simulada: decisão + 2..10 s (hash da decisão), regra pré-registrada §9b.1.
+        sa.Column("entrada_t", TS, nullable=False),
         sa.Column("preco_entrada", PRECO, nullable=True),
         sa.Column("preco_final", PRECO, nullable=True),
         sa.Column("resultado", sa.String(10), nullable=True),
@@ -43,18 +46,28 @@ def upgrade() -> None:
         sa.CheckConstraint(f"expiracao_s IN {EXPIRACOES}", name="ck_sinais_expiracao"),
         sa.CheckConstraint("modo IN ('sombra', 'publico')", name="ck_sinais_modo"),
         sa.CheckConstraint(
-            f"resultado IS NULL OR resultado IN {RESULTADOS}", name="ck_sinais_resultado"
+            f"resultado IS NULL OR resultado IN {RESULTADOS_SINAL}", name="ck_sinais_resultado"
         ),
-        sa.CheckConstraint("janela_ate >= decisao_t", name="ck_sinais_janela"),
+        sa.CheckConstraint(
+            "janela_ate >= decisao_t AND janela_ate < vencimento_t", name="ck_sinais_janela"
+        ),
         sa.CheckConstraint("vencimento_t > decisao_t", name="ck_sinais_vencimento"),
+        sa.CheckConstraint(
+            "entrada_t > decisao_t AND entrada_t < vencimento_t", name="ck_sinais_entrada"
+        ),
     )
     # Um sinal ativo (não liquidado) por estratégia × ativo × expiração (design §12.7).
     op.execute(
         "CREATE UNIQUE INDEX uq_sinais_ativo ON sinais_ao_vivo (estrategia, simbolo, expiracao_s)"
         " WHERE resultado IS NULL"
     )
+    # No máximo um sinal público ativo por ativo × expiração (design §12.7).
     op.execute(
-        "CREATE INDEX ix_sinais_pendentes ON sinais_ao_vivo (vencimento_t) WHERE resultado IS NULL"
+        "CREATE UNIQUE INDEX uq_sinais_publico_ativo ON sinais_ao_vivo (simbolo, expiracao_s)"
+        " WHERE resultado IS NULL AND modo = 'publico'"
+    )
+    op.execute(
+        "CREATE INDEX ix_sinais_pendentes ON sinais_ao_vivo (entrada_t) WHERE resultado IS NULL"
     )
     op.create_index("ix_sinais_decisao", "sinais_ao_vivo", ["decisao_t"])
     op.create_index("ix_sinais_modo_simbolo", "sinais_ao_vivo", ["modo", "simbolo", "decisao_t"])
@@ -72,6 +85,7 @@ def upgrade() -> None:
         sa.Column("motivo", sa.Text, nullable=False, server_default=""),
         sa.Column("alerta_ativo", sa.Boolean, nullable=False, server_default=sa.false()),
         sa.Column("atualizado_em", TS, nullable=False),
+        sa.Column("rearmado_em", TS, nullable=True),
     )
     op.create_table(
         "alertas_admin",
@@ -154,6 +168,7 @@ def upgrade() -> None:
         ),
     )
     op.create_index("ix_diario_usuario_entrada", "diario_operacoes", ["usuario_id", "entrada_t"])
+    op.create_index("ix_diario_print", "diario_operacoes", ["print_id"])
     op.execute(
         "CREATE INDEX ix_diario_pendentes ON diario_operacoes (vencimento_t) "
         "WHERE resultado IS NULL"
@@ -170,15 +185,18 @@ def upgrade() -> None:
         sa.Column("consentimento_dados", sa.Boolean, nullable=False, server_default=sa.false()),
         sa.Column("atualizado_em", TS, nullable=False, server_default=sa.func.now()),
     )
+    # Seed idempotente (rodar de novo não duplica).
     op.execute(
         "INSERT INTO corretoras (nome, notas) VALUES ('polarium', "
-        "'Mesmas regras da Exnova como hipótese (a confirmar)')"
+        "'Mesmas regras da Exnova como hipótese (a confirmar)') ON CONFLICT (nome) DO NOTHING"
     )
     op.execute(
         "INSERT INTO corretora_ativos (corretora_id, simbolo, simbolo_corretora, expiracoes_s) "
-        "SELECT id, s.simbolo, s.simbolo_corretora, '[60, 300, 900, 1800, 3600]'::jsonb "
-        "FROM corretoras, (VALUES ('BTCUSDT', 'BTC/USDT'), ('ETHUSDT', 'ETH/USDT')) "
-        "AS s(simbolo, simbolo_corretora) WHERE corretoras.nome = 'polarium'"
+        "SELECT c.id, s.simbolo, s.simbolo_corretora, '[60, 300, 900, 1800, 3600]'::jsonb "
+        "FROM corretoras c, (VALUES ('BTCUSDT', 'BTC/USDT'), ('ETHUSDT', 'ETH/USDT')) "
+        "AS s(simbolo, simbolo_corretora) WHERE c.nome = 'polarium' AND NOT EXISTS ("
+        "SELECT 1 FROM corretora_ativos ca WHERE ca.corretora_id = c.id "
+        "AND ca.simbolo = s.simbolo)"
     )
 
 

@@ -18,12 +18,18 @@ export function BotaoEntrei({
   expiracao,
   direcao,
   sinalId,
+  ate,
+  agora,
 }: {
   simbolo: string;
   expiracao?: Expiracao;
   direcao?: DirecaoOperacao;
   sinalId?: string;
+  /** Fim da janela de entrada do sinal: depois dele o botão fica desativado. */
+  ate?: number | null;
+  agora?: number;
 }) {
+  const encerrado = ate != null && agora !== undefined && agora > ate;
   const [exp, setExp] = useState<Expiracao>(expiracao ?? "5m");
   const [enviando, setEnviando] = useState(false);
   const [feito, setFeito] = useState<Operacao | null>(null);
@@ -45,7 +51,13 @@ export function BotaoEntrei({
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-2">
         {direcao ? (
-          <button type="button" className={botao.primario} disabled={enviando} onClick={() => void entrar(direcao)}>
+          <button
+            type="button"
+            className={botao.primario}
+            disabled={enviando || encerrado}
+            title={encerrado ? "Janela de entrada encerrada" : undefined}
+            onClick={() => void entrar(direcao)}
+          >
             Entrei
           </button>
         ) : (

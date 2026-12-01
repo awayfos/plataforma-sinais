@@ -14,6 +14,7 @@ export const AVISO_BINANCE = "resultado pela Binance; a corretora pode diferir";
 
 const ORIGEM: Record<Operacao["origem"], string> = { toque: "Entrei", manual: "Manual", importado: "Importada" };
 
+/** Horário, preço, direção, ativo e expiração do toque só mudam por 5 min (o resultado sempre). */
 export function podeEditar(o: Operacao, agora: number): boolean {
   return o.editavel_ate === null || agora <= o.editavel_ate;
 }
@@ -69,7 +70,6 @@ export function ListaOperacoes({
           </thead>
           <tbody>
             {operacoes.map((o) => {
-              const editavel = podeEditar(o, agora);
               const marcar = (r: ResultadoOperacao | null) => executar(() => api.diario.editar(o.id, { resultado: r }));
               return (
                 <tr key={o.id} className={tabela.linha} data-testid={`operacao-${o.id}`}>
@@ -77,6 +77,7 @@ export function ListaOperacoes({
                     {formatarDataHora(o.entrada_t)}
                     <span className="block text-[11px] text-apagado">
                       {ORIGEM[o.origem]} · {o.corretora === "exnova" ? "Exnova" : "Polarium"}
+                      {o.origem === "toque" && !podeEditar(o, agora) && " · horário e preço travados"}
                     </span>
                   </td>
                   <td className={tabela.td}>
@@ -90,6 +91,9 @@ export function ListaOperacoes({
                   </td>
                   <td className={`${tabela.td} num text-[12px]`}>
                     {formatarPreco(o.preco_entrada)} → {formatarPreco(o.preco_final)}
+                    {o.preco_entrada_binance !== null && (
+                      <span className="block text-[11px] text-apagado">entrada usada (Binance: {formatarPreco(o.preco_entrada_binance)})</span>
+                    )}
                   </td>
                   <td className={tabela.td}>
                     <SeloResultado resultado={o.resultado} />
@@ -101,30 +105,36 @@ export function ListaOperacoes({
                   </td>
                   <td className={tabela.td}>
                     <div className="flex flex-wrap gap-1">
-                      {editavel ? (
-                        <>
-                          <button type="button" className={botao.fantasma} onClick={() => void marcar("WIN")} aria-label={`Marcar WIN na operação ${o.id}`}>
-                            WIN
-                          </button>
-                          <button type="button" className={botao.fantasma} onClick={() => void marcar("LOSS")} aria-label={`Marcar LOSS na operação ${o.id}`}>
-                            LOSS
-                          </button>
-                          <button type="button" className={botao.fantasma} onClick={() => void marcar("EMPATE")}>
-                            Empate
-                          </button>
-                          {o.resultado_fonte === "manual" && (
-                            <button type="button" className={botao.fantasma} onClick={() => void marcar(null)}>
-                              Automático
-                            </button>
-                          )}
-                        </>
-                      ) : (
-                        <span className="text-[11px] text-apagado">Registro fechado (5 min)</span>
+                      <button type="button" className={botao.fantasma} onClick={() => void marcar("WIN")} aria-label={`Marcar WIN na operação ${o.id}`}>
+                        WIN
+                      </button>
+                      <button type="button" className={botao.fantasma} onClick={() => void marcar("LOSS")} aria-label={`Marcar LOSS na operação ${o.id}`}>
+                        LOSS
+                      </button>
+                      <button type="button" className={botao.fantasma} onClick={() => void marcar("EMPATE")} aria-label={`Marcar empate na operação ${o.id}`}>
+                        Empate
+                      </button>
+                      {o.resultado_fonte === "manual" && (
+                        <button type="button" className={botao.fantasma} onClick={() => void marcar(null)} aria-label={`Resultado automático na operação ${o.id}`}>
+                          Automático
+                        </button>
                       )}
                       {o.print_id !== null && (
-                        <a className={botao.fantasma} href={api.diario.urlPrint(o.print_id)}>
-                          Print
-                        </a>
+                        <>
+                          <a className={botao.fantasma} href={api.diario.urlPrint(o.print_id)} aria-label={`Baixar print da operação ${o.id}`}>
+                            Print
+                          </a>
+                          <button
+                            type="button"
+                            className={botao.fantasma}
+                            aria-label={`Remover print da operação ${o.id}`}
+                            onClick={() => {
+                              if (window.confirm("Apagar este print?")) void executar(() => api.diario.apagarPrint(o.print_id!));
+                            }}
+                          >
+                            Remover print
+                          </button>
+                        </>
                       )}
                       <button
                         type="button"

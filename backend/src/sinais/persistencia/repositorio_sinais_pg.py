@@ -6,17 +6,20 @@ from collections.abc import Sequence
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import and_, select, true, update
+from sqlalchemy import and_, func, literal, select, true, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from sinais.core.dominio import Direcao, Expiracao
 from sinais.core.tempo import InstanteMs, de_datetime, para_datetime
-from sinais.operacoes.liquidacao import ResultadoOperacao
+from sinais.operacoes.liquidacao import DECIDIDOS, ResultadoOperacao
 from sinais.operacoes.modelos import (
     PUBLICO,
+    SOMBRA,
     Alerta,
+    Contagem,
     EstadoEstrategia,
+    EstatisticaPublica,
     Modo,
     NivelAlerta,
     NovoSinal,
@@ -27,6 +30,7 @@ from sinais.operacoes.modelos import (
 from sinais.persistencia.tabelas_operacoes import alertas_admin, estrategias_estado, sinais_ao_vivo
 
 S = sinais_ao_vivo
+N_ULTIMOS = 100
 
 
 def _ms(x: Any) -> int | None:
@@ -40,6 +44,7 @@ def _sinal(r: Any) -> SinalRegistrado:
         janela_ate=de_datetime(r.janela_ate), preco_referencia=Decimal(r.preco_referencia),
         tolerancia=None if r.tolerancia is None else Decimal(r.tolerancia),
         vencimento_t=de_datetime(r.vencimento_t), modo=r.modo,
+        entrada_t=de_datetime(r.entrada_t),
         preco_entrada=None if r.preco_entrada is None else Decimal(r.preco_entrada),
         preco_final=None if r.preco_final is None else Decimal(r.preco_final),
         resultado=None if r.resultado is None else ResultadoOperacao(r.resultado),
@@ -88,10 +93,10 @@ class RepositorioSinaisPg:
         async with self._engine.connect() as conn:
             return (await conn.execute(stmt.limit(1))).first() is not None
 
-    async def pendentes(self, vencidos_ate: InstanteMs) -> list[SinalRegistrado]:
+    async def pendentes(self, entrada_ate: InstanteMs) -> list[SinalRegistrado]:
         stmt = (
             select(S)
-            .where(S.c.resultado.is_(None), S.c.vencimento_t <= para_datetime(vencidos_ate))
+            .where(S.c.resultado.is_(None), S.c.entrada_t <= para_datetime(entrada_ate))
             .order_by(S.c.vencimento_t, S.c.id)
             .limit(1000)
         )
@@ -145,17 +150,26 @@ class RepositorioSinaisPg:
             return [_sinal(r) for r in (await conn.execute(stmt)).all()]
 
     async def resultados(
-        self, estrategia: str, simbolo: str, expiracao: Expiracao, modo: Modo, n: int
+        self,
+        estrategia: str,
+        simbolo: str,
+        expiracao: Expiracao,
+        modo: Modo,
+        n: int,
+        desde: InstanteMs | None = None,
     ) -> list[ResultadoOperacao]:
+        cond = [
+            S.c.estrategia == estrategia,
+            S.c.simbolo == simbolo,
+            S.c.expiracao_s == int(expiracao),
+            S.c.modo == modo,
+            S.c.resultado.is_not(None),
+        ]
+        if desde is not None:
+            cond.append(S.c.decisao_t >= para_datetime(desde))
         stmt = (
             select(S.c.resultado)
-            .where(
-                S.c.estrategia == estrategia,
-                S.c.simbolo == simbolo,
-                S.c.expiracao_s == int(expiracao),
-                S.c.modo == modo,
-                S.c.resultado.is_not(None),
-            )
+            .where(*cond)
             .order_by(S.c.vencimento_t.desc(), S.c.id.desc())
             .limit(n)
         )
@@ -176,7 +190,7 @@ class RepositorioSinaisPg:
             return None
         return EstadoEstrategia(
             r.estrategia, r.simbolo, Expiracao(int(r.expiracao_s)), bool(r.ligada), r.motivo,
-            bool(r.alerta_ativo), de_datetime(r.atualizado_em),
+            bool(r.alerta_ativo), de_datetime(r.atualizado_em), _ms(r.rearmado_em),
         )  # fmt: skip
 
     async def definir_estado(self, estado: EstadoEstrategia) -> None:
@@ -185,6 +199,9 @@ class RepositorioSinaisPg:
             "motivo": estado.motivo,
             "alerta_ativo": estado.alerta_ativo,
             "atualizado_em": para_datetime(estado.atualizado_em),
+            "rearmado_em": None
+            if estado.rearmado_em is None
+            else para_datetime(estado.rearmado_em),
         }
         stmt = (
             insert(estrategias_estado)
@@ -221,6 +238,86 @@ class RepositorioSinaisPg:
                     mensagem=mensagem,
                 )  # fmt: skip
             )
+
+    async def resumo(self) -> list[Contagem]:
+        chave = (S.c.estrategia, S.c.simbolo, S.c.expiracao_s, S.c.modo)
+        rotulo = func.coalesce(S.c.resultado, literal("PENDENTE"))
+        contagens = select(*chave, rotulo.label("r"), func.count().label("n")).group_by(
+            *chave, rotulo
+        )
+        ordem = (
+            func.row_number()
+            .over(partition_by=list(chave), order_by=(S.c.vencimento_t.desc(), S.c.id.desc()))
+            .label("k")
+        )
+        decididos = (
+            select(*chave, S.c.resultado, ordem)
+            .where(S.c.resultado.in_([r.value for r in DECIDIDOS]))
+            .subquery()
+        )
+        d = decididos.c
+        ultimos = (
+            select(
+                d.estrategia,
+                d.simbolo,
+                d.expiracao_s,
+                d.modo,
+                func.count().label("n"),
+                func.count().filter(d.resultado == "WIN").label("w"),
+            )  # fmt: skip
+            .where(d.k <= N_ULTIMOS)
+            .group_by(d.estrategia, d.simbolo, d.expiracao_s, d.modo)
+        )
+        async with self._engine.connect() as conn:
+            linhas = (await conn.execute(contagens)).all()
+            recentes = {
+                (r.estrategia, r.simbolo, int(r.expiracao_s), r.modo): (int(r.n), int(r.w))
+                for r in (await conn.execute(ultimos)).all()
+            }
+        por: dict[tuple[str, str, int, str], dict[str, int]] = {}
+        for r in linhas:
+            por.setdefault((r.estrategia, r.simbolo, int(r.expiracao_s), r.modo), {})[r.r] = int(
+                r.n
+            )
+        return [
+            Contagem(
+                e,
+                s_,
+                Expiracao(x),
+                PUBLICO if m == PUBLICO else SOMBRA,
+                cont,
+                *recentes.get((e, s_, x, m), (0, 0)),
+            )
+            for (e, s_, x, m), cont in sorted(por.items())
+        ]
+
+    async def estatisticas_publicas(self) -> list[EstatisticaPublica]:
+        stmt = (
+            select(
+                S.c.simbolo,
+                S.c.expiracao_s,
+                func.count().label("n"),
+                func.count().filter(S.c.resultado == "WIN").label("w"),
+                func.min(S.c.decisao_t).label("ini"),
+                func.max(S.c.decisao_t).label("fim"),
+            )
+            .where(S.c.modo == PUBLICO, S.c.resultado.in_([r.value for r in DECIDIDOS]))
+            .group_by(S.c.simbolo, S.c.expiracao_s)
+            .order_by(S.c.simbolo, S.c.expiracao_s)
+        )
+        async with self._engine.connect() as conn:
+            linhas = (await conn.execute(stmt)).all()
+        return [
+            EstatisticaPublica(
+                r.simbolo,
+                Expiracao(int(r.expiracao_s)),
+                int(r.n),
+                int(r.w),
+                de_datetime(r.ini),
+                de_datetime(r.fim),
+            )  # fmt: skip
+            for r in linhas
+        ]
 
     async def alertas(self, limite: int) -> list[Alerta]:
         A = alertas_admin  # noqa: N806

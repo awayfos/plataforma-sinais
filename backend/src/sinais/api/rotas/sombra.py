@@ -5,19 +5,20 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 
 from sinais.api import esquemas_operacoes as eo
-from sinais.api.dependencias import Admin, Svc
+from sinais.api.dependencias import Admin, AdminMutacao, Svc
 from sinais.api.erros import RESPOSTAS_ERRO
 from sinais.api.visoes_operacoes import alerta_saida, resumo_sombra, sinal_ao_vivo
+from sinais.contas.servico import ErroConta
 from sinais.core.dominio import EXPIRACAO_POR_ROTULO, Expiracao
 from sinais.corretoras.regras import EXNOVA
 from sinais.diario.servico import MINIMO_USUARIOS_AGREGADO
-from sinais.operacoes.resumo import resumir_sinais
+from sinais.operacoes.modelos import EstadoEstrategia
+from sinais.operacoes.resumo import resumir_contagens
 
 rotas = APIRouter(prefix="/api/admin", tags=["administração"], responses=RESPOSTAS_ERRO)
-LIMITE_RESUMO = 50_000
 
 
 @rotas.get("/sombra/sinais", response_model=list[eo.SinalAoVivo])
@@ -44,12 +45,36 @@ async def resumo(ctx: Admin, s: Svc) -> list[eo.LinhaResumoSombra]:
     def payout(simbolo: str, e: Expiracao) -> float:
         return payouts.get((simbolo, e), EXNOVA.payout[e])
 
-    linhas = resumir_sinais(await s.sinais.listar(None, None, None, None, LIMITE_RESUMO), payout)
+    linhas = resumir_contagens(await s.sinais.resumo(), payout)
     saida = []
     for r in linhas:
         estado = await s.sinais.estado(r.estrategia, r.simbolo, EXPIRACAO_POR_ROTULO[r.expiracao])
         saida.append(resumo_sombra(r, estado.ligada if estado is not None else True))
     return saida
+
+
+@rotas.post("/sombra/rearmar", status_code=204)
+async def rearmar(corpo: eo.Rearme, ctx: AdminMutacao, s: Svc) -> Response:
+    """Religa uma estratégia desligada pelo monitor e zera a janela dele (só os sinais decididos
+    daqui em diante contam). Auditado."""
+    expiracao = EXPIRACAO_POR_ROTULO[corpo.expiracao]
+    atual = await s.sinais.estado(corpo.estrategia, corpo.simbolo, expiracao)
+    if atual is None:
+        raise ErroConta(404, "nao_encontrado", "Estratégia sem estado registrado.")
+    novo = EstadoEstrategia(
+        corpo.estrategia, corpo.simbolo, expiracao, ligada=True,
+        motivo="rearmada pelo admin", alerta_ativo=False, atualizado_em=ctx.agora,
+        rearmado_em=ctx.agora,
+    )  # fmt: skip
+    await s.sinais.definir_estado(novo)
+    await s.admin.auditar(
+        ctx,
+        "estrategia.rearmar",
+        f"estrategia:{corpo.estrategia}:{corpo.simbolo}:{corpo.expiracao}",
+        {"ligada": atual.ligada, "motivo": atual.motivo, "rearmado_em": atual.rearmado_em},
+        {"ligada": True, "motivo": novo.motivo, "rearmado_em": ctx.agora},
+    )
+    return Response(status_code=204)
 
 
 @rotas.get("/alertas", response_model=list[eo.AlertaAdmin])

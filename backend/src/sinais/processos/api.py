@@ -71,6 +71,7 @@ def montar_servicos() -> Any:  # pragma: no cover - ligação de I/O
         relogio,
         lambda simbolo: velas.preco_recente(simbolo, relogio.agora_ms()),
         payout_vigente(contas.repo, relogio),
+        limitar=contas.contador.incrementar,
     )
     return Servicos(
         sinais=RepositorioSinaisPg(engine),

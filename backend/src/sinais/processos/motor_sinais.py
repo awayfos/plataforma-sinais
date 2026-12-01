@@ -87,14 +87,17 @@ class ConsumidorSinais:
             if janela and abertura <= janela[-1].abertura:
                 continue
             inicio = janela[-1].abertura + _M if janela else abertura - self._janela_min * _M
-            janela.extend(
-                await self._candles.listar(simbolo, IntervaloColeta.M1, inicio, abertura + _M)
-            )
-            if not janela or janela[-1].abertura != abertura:
-                continue
-            if self._relogio.agora_ms() - (abertura + _M) > ATRASO_MAXIMO_MS:
-                continue
-            gravados.extend(await self._motor.processar(simbolo, list(janela)))
+            novos = await self._candles.listar(simbolo, IntervaloColeta.M1, inicio, abertura + _M)
+            velas = [*janela, *novos][-self._janela_min :]
+            if (
+                velas
+                and velas[-1].abertura == abertura
+                and (self._relogio.agora_ms() - (abertura + _M) <= ATRASO_MAXIMO_MS)
+            ):
+                gravados.extend(await self._motor.processar(simbolo, velas))
+            # Só depois do processamento: uma falha deixa a janela como estava e a nova
+            # tentativa do mesmo evento recalcula o minuto.
+            janela.extend(novos)
         return gravados
 
 
@@ -138,18 +141,23 @@ async def principal() -> None:  # pragma: no cover - ligação de I/O
     await consumidor.carregar()
     nome = nome_consumidor(os.environ)
     _log.info("motor_sinais.iniciado", extra={"campos": {"consumidor": nome}})
+    reler_pendentes = True  # na subida e depois de uma falha: os entregues e não confirmados
     while not parar.is_set():
         try:
+            desde = "0" if reler_pendentes else ">"
             resposta = await redis.xreadgroup(
-                GRUPO, nome, {STREAM_CANDLE_FECHADO: ">"}, count=500, block=2000
+                GRUPO, nome, {STREAM_CANDLE_FECHADO: desde}, count=500, block=2000
             )
-            entradas = [(i, c) for _, lista in resposta or [] for i, c in lista]
+            entradas = [(i, c) for _, lista in resposta or [] for i, c in lista if c]
+            reler_pendentes = False
             if entradas:
                 gravados = await consumidor.processar([c for _, c in entradas])
+                # ACK só depois do processamento com sucesso.
                 await redis.xack(STREAM_CANDLE_FECHADO, GRUPO, *[i for i, _ in entradas])
                 if gravados:
                     _log.info("motor_sinais.gravados", extra={"campos": {"n": len(gravados)}})
         except Exception as erro:
+            reler_pendentes = True
             _log.error("motor_sinais.laco_falhou", extra={"campos": {"erro": repr(erro)}})
             await asyncio.sleep(1)
     await redis.aclose()

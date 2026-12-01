@@ -59,14 +59,15 @@ function TabelaGrupos({ titulo, grupos, rotular }: { titulo: string; grupos: Gru
 
 export function EstatisticasDiario({ r }: { r: ResumoDiario }) {
   if (r.win + r.loss + r.empate + r.sem_dado + r.pendentes === 0) return <Vazio titulo="Sem operações para calcular" />;
+  // Conclusão só com o intervalo inteiro de um lado do equilíbrio; senão, inconclusivo.
   const comparacao =
-    r.equilibrio === null
+    r.equilibrio === null || r.wilson_inf === null || r.wilson_sup === null
       ? null
-      : r.acima_do_equilibrio
+      : r.wilson_inf > r.equilibrio
         ? "Acima do equilíbrio com 95% de confiança."
-        : r.taxa !== null && r.taxa > r.equilibrio
-          ? "Acima do equilíbrio, mas ainda dentro da margem de sorte: precisa de mais operações."
-          : "Abaixo do equilíbrio: com esses payouts o resultado esperado é negativo.";
+        : r.wilson_sup < r.equilibrio
+          ? "Abaixo do equilíbrio com 95% de confiança: com esses payouts o resultado esperado é negativo."
+          : "Inconclusivo: o intervalo de 95% ainda cruza o equilíbrio. Precisa de mais operações.";
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-4">
@@ -77,7 +78,7 @@ export function EstatisticasDiario({ r }: { r: ResumoDiario }) {
         <div className={`${painel} p-3`}>
           <p className={tituloPainel}>Equilíbrio</p>
           <p className="num text-xl font-semibold">{formatarPercentual(r.equilibrio)}</p>
-          <p className="text-[11px] text-apagado">payout médio {formatarPercentual(r.payout_medio, 0)}</p>
+          <p className="text-[11px] text-apagado">payout médio ponderado pelo valor {formatarPercentual(r.payout_medio, 0)}</p>
         </div>
         <div className={`${painel} p-3`}>
           <p className={tituloPainel}>Resultado nos payouts lançados</p>

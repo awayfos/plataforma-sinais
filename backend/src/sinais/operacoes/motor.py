@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import math
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from decimal import Decimal
 
 from sinais.analise.indicadores import atr
@@ -21,7 +22,8 @@ from sinais.corretoras.regras import EXNOVA, PerfilCorretora
 from sinais.dados.modelos import Candle
 from sinais.logs import obter_logger
 from sinais.operacoes.estrategias import Estrategia
-from sinais.operacoes.janela import janela_do_sinal
+from sinais.operacoes.janela import plano_entrada
+from sinais.operacoes.liquidacao import ResultadoOperacao
 from sinais.operacoes.modelos import PUBLICO, SOMBRA, Modo, NovoSinal, SinalRegistrado
 from sinais.operacoes.repositorio import RepositorioSinais
 
@@ -37,7 +39,8 @@ type Aprovada = Callable[[str, str, str], bool]
 def tolerancia_atr(velas: Sequence[Candle], k: float = K_TOLERANCIA) -> Decimal | None:
     if len(velas) <= N_ATR:
         return None
-    valor = float(atr(para_quadro(list(velas)[-(N_ATR * 10) :]), N_ATR).iloc[-1])
+    # ATR14 de 1m na decisão sobre a janela inteira, como ``atr(df_1m)`` da simulação.
+    valor = float(atr(para_quadro(list(velas)), N_ATR).iloc[-1])
     if not math.isfinite(valor) or valor <= 0:
         return None
     return Decimal(str(round(k * valor, 8)))
@@ -73,24 +76,28 @@ class MotorSinais:
                 )
                 continue
             for c in candidatos:
-                janela = janela_do_sinal(decisao, c.expiracao, self._perfil.regras[c.expiracao])
-                if janela is None:
-                    continue
-                modo = await self._modo(est, c.estrategia, simbolo, c.expiracao)
-                r = await self._repo.inserir(
-                    NovoSinal(
-                        estrategia=c.estrategia,
-                        simbolo=simbolo,
-                        direcao=c.direcao,
-                        expiracao=c.expiracao,
-                        decisao_t=decisao,
-                        janela_ate=janela.janela_ate,
-                        preco_referencia=preco,
-                        tolerancia=tolerancia,
-                        vencimento_t=janela.vencimento_t,
-                        modo=modo,
-                    )
+                plano = plano_entrada(decisao, self._perfil.regras[c.expiracao])
+                # Fora das regras pré-registradas (§9b.1): gravado já liquidado, só em sombra.
+                fora = None if plano.valida else ResultadoOperacao.FORA_DA_JANELA
+                modo = SOMBRA if fora else await self._modo(est, c.estrategia, simbolo, c.expiracao)
+                novo = NovoSinal(
+                    estrategia=c.estrategia,
+                    simbolo=simbolo,
+                    direcao=c.direcao,
+                    expiracao=c.expiracao,
+                    decisao_t=decisao,
+                    janela_ate=plano.janela_ate,
+                    preco_referencia=preco,
+                    tolerancia=tolerancia,
+                    vencimento_t=plano.vencimento_t,
+                    modo=modo,
+                    entrada_t=plano.entrada_t,
+                    resultado=fora,
                 )
+                r = await self._repo.inserir(novo)
+                if r is None and modo == PUBLICO:
+                    # Outro público ganhou a corrida no mesmo ativo × expiração: fica em sombra.
+                    r = await self._repo.inserir(replace(novo, modo=SOMBRA))
                 if r is not None:
                     gravados.append(r)
         return gravados

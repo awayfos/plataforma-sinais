@@ -47,7 +47,10 @@ export function Importar({ prefs, aoImportar }: { prefs: PreferenciasDiario | un
   const [mapas, setMapas] = useState<Record<string, MapeamentoColunas>>({});
   const mapa = mapas[corretora] ?? prefs?.mapeamentos?.[corretora] ?? MAPA_INICIAL;
   const [previa, setPrevia] = useState<PreviaImportacao | null>(null);
-  const [printId, setPrintId] = useState<number | null>(null);
+  // O print só é enviado quando o usuário confirma a importação (nada fica órfão no servidor).
+  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [confirmadas, setConfirmadas] = useState<number[]>([]);
+  const [enviando, setEnviando] = useState(false);
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -57,6 +60,7 @@ export function Importar({ prefs, aoImportar }: { prefs: PreferenciasDiario | un
   function mudarMapa(m: Partial<MapeamentoColunas>) {
     setMapas({ ...mapas, [corretora]: { ...mapa, ...m } });
     setPrevia(null);
+    setConfirmadas([]);
   }
 
   async function chamar<T>(f: () => Promise<T>): Promise<T | null> {
@@ -69,16 +73,39 @@ export function Importar({ prefs, aoImportar }: { prefs: PreferenciasDiario | un
     }
   }
 
-  async function enviarPrint(arquivo: File | undefined) {
-    if (!arquivo) return;
-    const problema = validarPrint(arquivo);
+  function escolherPrint(a: File | undefined) {
+    if (!a) return;
+    const problema = validarPrint(a);
     if (problema) return setErro(problema);
-    const p = await chamar(() => api.diario.enviarPrint(arquivo, arquivo.type));
-    if (p) {
-      setPrintId(p.id);
-      setMensagem("Print guardado com as operações importadas. Leitura automática do print em breve: por enquanto, cole o texto da tabela.");
+    setErro(null);
+    setArquivo(a);
+    setMensagem("Print anexado: será guardado com as operações quando você confirmar. Leitura automática do print em breve: por enquanto, cole o texto da tabela.");
+  }
+
+  async function confirmar() {
+    setEnviando(true);
+    try {
+      let printId: number | null = null;
+      if (arquivo) {
+        const p = await chamar(() => api.diario.enviarPrint(arquivo, arquivo.type));
+        if (!p) return;
+        printId = p.id;
+      }
+      const r = await chamar(() => api.diario.importar({ corretora, texto, mapeamento: mapa, print_id: printId, confirmar: confirmadas }));
+      if (r) {
+        setMensagem(`${r.importadas} operação(ões) importada(s); ${r.ignoradas} ignorada(s).`);
+        setPrevia(null);
+        setTexto("");
+        setArquivo(null);
+        setConfirmadas([]);
+        aoImportar();
+      }
+    } finally {
+      setEnviando(false);
     }
   }
+
+  const aImportar = previa ? previa.validas + previa.linhas.filter((l) => l.possivel_duplicada && confirmadas.includes(l.numero) && !l.valida).length : 0;
 
   return (
     <div className="space-y-4">
@@ -97,7 +124,7 @@ export function Importar({ prefs, aoImportar }: { prefs: PreferenciasDiario | un
         </label>
         <label className="sm:col-span-2">
           <span className={rotulo}>Print do histórico (PNG/JPEG, até 2 MB, opcional)</span>
-          <input type="file" accept="image/png,image/jpeg" aria-label="Print do histórico" className="text-xs" onChange={(e) => void enviarPrint(e.target.files?.[0])} />
+          <input type="file" accept="image/png,image/jpeg" aria-label="Print do histórico" className="text-xs" onChange={(e) => escolherPrint(e.target.files?.[0])} />
         </label>
       </div>
       <label className="block">
@@ -152,6 +179,21 @@ export function Importar({ prefs, aoImportar }: { prefs: PreferenciasDiario | un
                 ))}
               </select>
             </label>
+            {mapa.colunas.resultado !== undefined && (
+              <label className="flex items-center gap-1.5">
+                O número do resultado é
+                <select
+                  aria-label="O número do resultado é"
+                  className={`${campoBase} py-1`}
+                  value={mapa.resultado_tipo ?? ""}
+                  onChange={(e) => mudarMapa({ resultado_tipo: (e.target.value || null) as MapeamentoColunas["resultado_tipo"] })}
+                >
+                  <option value="">só palavras (WIN, perda, empate…)</option>
+                  <option value="lucro_liquido">lucro líquido (ex.: +8,60 / −10,00)</option>
+                  <option value="retorno_bruto">retorno bruto (ex.: 18,60 de 10,00 apostados)</option>
+                </select>
+              </label>
+            )}
           </div>
         </fieldset>
       )}
@@ -160,25 +202,16 @@ export function Importar({ prefs, aoImportar }: { prefs: PreferenciasDiario | un
           type="button"
           className={botao.secundario}
           disabled={!texto.trim()}
-          onClick={async () => setPrevia(await chamar(() => api.diario.previa({ corretora, texto, mapeamento: mapa })))}
+          onClick={async () => {
+            setConfirmadas([]);
+            setPrevia(await chamar(() => api.diario.previa({ corretora, texto, mapeamento: mapa })));
+          }}
         >
           Pré-visualizar
         </button>
-        {previa && previa.validas > 0 && (
-          <button
-            type="button"
-            className={botao.primario}
-            onClick={async () => {
-              const r = await chamar(() => api.diario.importar({ corretora, texto, mapeamento: mapa, print_id: printId }));
-              if (r) {
-                setMensagem(`${r.importadas} operação(ões) importada(s); ${r.ignoradas} ignorada(s).`);
-                setPrevia(null);
-                setTexto("");
-                aoImportar();
-              }
-            }}
-          >
-            Confirmar importação de {previa.validas}
+        {previa && aImportar > 0 && (
+          <button type="button" className={botao.primario} disabled={enviando} aria-busy={enviando} onClick={() => void confirmar()}>
+            Confirmar importação de {aImportar}
           </button>
         )}
       </div>
@@ -188,6 +221,8 @@ export function Importar({ prefs, aoImportar }: { prefs: PreferenciasDiario | un
         <div className="space-y-1">
           <p className="text-xs text-suave" data-testid="resumo-previa">
             {previa.validas} válida(s) · {previa.invalidas} com erro · {previa.duplicadas} duplicada(s)
+            {previa.possiveis_duplicadas > 0 && ` · ${previa.possiveis_duplicadas} possível(is) duplicada(s)`}
+            {previa.excedentes > 0 && ` · ${previa.excedentes} linha(s) além do limite de 2.000 (ignoradas)`}
           </p>
           <div className="overflow-x-auto">
             <table className={tabela.raiz}>
@@ -213,7 +248,22 @@ export function Importar({ prefs, aoImportar }: { prefs: PreferenciasDiario | un
                         <span className="text-apagado">{l.colunas.join(" | ")}</span>
                       )}
                     </td>
-                    <td className={`${tabela.td} text-xs ${l.valida ? "text-alta" : "text-baixa"}`}>{l.valida ? "OK" : l.erros.join("; ")}</td>
+                    <td className={`${tabela.td} text-xs ${l.valida ? "text-alta" : l.possivel_duplicada ? "text-alerta" : "text-baixa"}`}>
+                      {l.valida ? "OK" : l.erros.join("; ")}
+                      {l.possivel_duplicada && !l.valida && (
+                        <label className="mt-1 flex items-center gap-1.5 text-suave">
+                          <input
+                            type="checkbox"
+                            aria-label={`Importar a linha ${l.numero} mesmo assim`}
+                            checked={confirmadas.includes(l.numero)}
+                            onChange={(e) =>
+                              setConfirmadas(e.target.checked ? [...confirmadas, l.numero] : confirmadas.filter((n) => n !== l.numero))
+                            }
+                          />
+                          Importar mesmo assim
+                        </label>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

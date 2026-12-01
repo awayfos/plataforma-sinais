@@ -109,7 +109,14 @@ def resumir(ops: Sequence[Operacao]) -> Resumo:
     win, loss = rs.count(R.WIN), rs.count(R.LOSS)
     taxa, inf, sup = _taxa(win, loss)
     decididas = [o for o in ordem if o.resultado in (R.WIN, R.LOSS)]
-    payout = sum(o.payout for o in decididas) / len(decididas) if decididas else None
+    # Equilíbrio pelo payout médio ponderado pelo valor de cada operação (sem valor: média simples).
+    apostado = sum(o.valor_centavos for o in decididas)
+    if not decididas:
+        payout = None
+    elif apostado > 0:
+        payout = sum(o.payout * o.valor_centavos for o in decididas) / apostado
+    else:
+        payout = sum(o.payout for o in decididas) / len(decididas)
     equilibrio = ponto_equilibrio(payout) if payout else None
     maior_w = maior_l = atual = 0
     for o in decididas:

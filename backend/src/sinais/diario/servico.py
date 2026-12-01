@@ -6,7 +6,7 @@ Erros saem como ``ErroConta`` (status HTTP, código curto, mensagem), como o res
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Collection, Mapping
 from dataclasses import asdict, dataclass, replace
 from decimal import Decimal
 from typing import Any
@@ -19,7 +19,7 @@ from sinais.corretoras.regras import PERFIS
 from sinais.diario.csv import gerar_csv
 from sinais.diario.estatisticas import RelatorioSemanal, Resumo, relatorio_semanal, resumir
 from sinais.diario.imagens import ErroPrint, validar_print
-from sinais.diario.importacao import LinhaPrevia, Mapeamento, previa
+from sinais.diario.importacao import LinhaPrevia, Mapeamento, linhas_de_dados, previa
 from sinais.diario.modelos import (
     CORRETORAS,
     EDICAO_TOQUE_MS,
@@ -31,16 +31,25 @@ from sinais.diario.modelos import (
 from sinais.diario.repositorio import RepositorioDiario
 from sinais.diario.risco import EstadoRisco, estado_risco
 from sinais.operacoes.liquidacao import ResultadoOperacao, liquidar_operacao
-from sinais.operacoes.liquidador import ESPERA_DADOS_MS, FOLGA_MS, preco_em
+from sinais.operacoes.liquidador import FOLGA_MS, preco_1s, preco_no_vencimento
 from sinais.persistencia.repositorio import RepositorioCandles
 
 SIMBOLOS = tuple(a.simbolo for a in ATIVOS_V1)
 VALOR_MAXIMO = 100_000_000  # R$ 1 milhão por operação: acima disso é erro de digitação
 MINIMO_USUARIOS_AGREGADO = 5
+COTA_PRINTS = (200, 200 * 1024 * 1024)  # por usuário: quantidade e bytes
+LIMITE_PRINTS_HORA = 30
+# Registrados pelo servidor no "Entrei": travados depois de 5 min. O resto (resultado, nota,
+# setup, print, corretora, valor, payout) o usuário corrige quando quiser.
+CAMPOS_DO_SERVIDOR = frozenset({"entrada_t", "preco_entrada", "direcao", "simbolo", "expiracao"})
+# Mudar estes invalida o resultado calculado pela Binance (a operação é liquidada de novo).
+CAMPOS_DA_LIQUIDACAO = frozenset({"direcao", "entrada_t", "expiracao", "simbolo", "corretora"})
 _FUTURO_TOLERADO_MS = 60_000
 
 type PrecoAoVivo = Callable[[str], Decimal | None]
 type PayoutVigente = Callable[[str, str, Expiracao], Awaitable[float | None]]
+# (chave, janela em s) → quantas vezes nesta janela (contador do Redis em produção)
+type Limitador = Callable[[str, int], Awaitable[int]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,7 +90,7 @@ class GrupoAgregado:
 
 @dataclass(frozen=True, slots=True)
 class Agregado:
-    usuarios_consentidos: int
+    usuarios_consentidos: int | None  # None com menos de 5 (não revela um total pequeno)
     grupos: list[GrupoAgregado]
     ocultos: int  # grupos com menos de 5 usuários (não mostrados)
 
@@ -101,11 +110,16 @@ class ServicoDiario:
         relogio: Relogio,
         preco_ao_vivo: PrecoAoVivo,
         payout_vigente: PayoutVigente,
+        limitar: Limitador | None = None,
+        limite_prints_hora: int = LIMITE_PRINTS_HORA,
     ) -> None:
         self.repo = repo
         self._relogio = relogio
         self._preco = preco_ao_vivo
         self._payout_vigente = payout_vigente
+        self._limitar = limitar
+        self._limite_prints_hora = limite_prints_hora
+        self._cota = COTA_PRINTS
 
     # ------------------------------------------------------------ validações
     def _validar(
@@ -199,16 +213,23 @@ class ServicoDiario:
         return o
 
     async def editar(self, usuario_id: int, id_: int, campos: Mapping[str, Any]) -> Operacao:
-        """Toque: editável até 5 min depois do registro. Manual e importado: sempre (o
-        resultado é declarado pelo usuário). ``resultado`` → fonte manual; ``None`` devolve a
-        operação à liquidação automática."""
+        """Resultado, nota, setup, print, corretora, valor e payout: sempre. Os campos que o
+        servidor registrou no "Entrei" (horário, preço, direção, ativo, expiração) travam 5 min
+        depois do toque. Mudar o que define a liquidação apaga o resultado da Binance (a
+        operação é liquidada de novo); ``resultado: None`` volta ao automático."""
         o = await self.obter(usuario_id, id_)
         agora = self._relogio.agora_ms()
-        if o.origem == "toque" and agora > o.criado_em + EDICAO_TOQUE_MS:
+        novos = {
+            k: v for k, v in campos.items() if getattr(o, k, object()) != v or k == "resultado"
+        }
+        travados = CAMPOS_DO_SERVIDOR & novos.keys()
+        if o.origem == "toque" and travados and agora > o.criado_em + EDICAO_TOQUE_MS:
             raise ErroConta(
-                409, "edicao_encerrada", "O registro do toque só pode ser editado por 5 minutos."
+                409,
+                "edicao_encerrada",
+                "Horário, preço, direção, ativo e expiração do toque só mudam por 5 minutos; "
+                "o resultado, a nota e o setup você corrige quando quiser.",
             )
-        novos = dict(campos)
         alvo = replace(o, **{k: v for k, v in novos.items() if k in o.__slots__})
         self._validar(alvo.simbolo, alvo.corretora, alvo.valor_centavos, alvo.payout,
                       alvo.entrada_t)  # fmt: skip
@@ -216,11 +237,15 @@ class ServicoDiario:
             await self._conferir_print(usuario_id, novos["print_id"])
         if {"entrada_t", "expiracao", "corretora"} & novos.keys():
             novos["vencimento_t"] = self._vencimento(alvo.corretora, alvo.expiracao, alvo.entrada_t)
+        limpar = {"resultado": None, "resultado_fonte": None, "preco_final": None,
+                  "preco_entrada_binance": None}  # fmt: skip
         if "resultado" in novos:
-            novos["resultado_fonte"] = "manual" if novos["resultado"] is not None else None
             if novos["resultado"] is None:
-                novos["preco_final"] = None
-                novos["preco_entrada_binance"] = None
+                novos.update(limpar)
+            else:
+                novos["resultado_fonte"] = "manual"
+        elif CAMPOS_DA_LIQUIDACAO & novos.keys() and o.resultado_fonte == "binance":
+            novos.update(limpar)
         r = await self.repo.atualizar(usuario_id, id_, novos)
         if r is None:
             raise _404()
@@ -257,12 +282,32 @@ class ServicoDiario:
         return await self.repo.apagar_tudo(usuario_id)
 
     # ----------------------------------------------------------------- prints
-    async def salvar_print(self, usuario_id: int, dados: bytes) -> Print:
+    async def salvar_print(self, usuario_id: int, dados: bytes, tipo_declarado: str) -> Print:
+        """PNG/JPEG pelos bytes mágicos, igual ao tipo declarado; limite por hora e cota."""
         try:
             tipo = validar_print(dados)
         except ErroPrint as e:
             raise ErroConta(422, e.codigo, e.mensagem) from None
+        if tipo != tipo_declarado.split(";")[0].strip().lower():
+            raise ErroConta(422, "print_invalido", "O tipo do arquivo não confere com a imagem.")
+        if self._limitar is not None:
+            n = await self._limitar(f"diario:prints:{usuario_id}", 3600)
+            if n > self._limite_prints_hora:
+                raise ErroConta(
+                    429, "muitas_tentativas", "Muitos prints em pouco tempo. Tente mais tarde."
+                )
+        quantos, bytes_ = await self.repo.uso_prints(usuario_id)
+        if quantos + 1 > self._cota[0] or bytes_ + len(dados) > self._cota[1]:
+            raise ErroConta(
+                422,
+                "cota_prints",
+                "Limite de prints atingido (200 prints ou 200 MB). Apague alguns.",
+            )
         return await self.repo.salvar_print(usuario_id, tipo, dados, self._relogio.agora_ms())
+
+    async def apagar_print(self, usuario_id: int, id_: int) -> None:
+        if not await self.repo.apagar_print(usuario_id, id_):
+            raise ErroConta(404, "nao_encontrado", "Print não encontrado.")
 
     async def obter_print(self, usuario_id: int, id_: int) -> tuple[Print, bytes]:
         item = await self.repo.obter_print(usuario_id, id_)
@@ -300,43 +345,65 @@ class ServicoDiario:
 
     # --------------------------------------------------------------- importação
     async def previa(
-        self, usuario_id: int, corretora: str, texto: str, m: Mapeamento
+        self,
+        usuario_id: int,
+        corretora: str,
+        texto: str,
+        m: Mapeamento,
+        confirmar: Collection[int] = (),
     ) -> list[LinhaPrevia]:
         if corretora not in CORRETORAS:
             raise _422("Corretora não suportada.", "corretora_invalida")
         prefs = await self.repo.preferencias(usuario_id)
         mapas = {**prefs.mapeamentos, corretora: _mapa_json(m)}
         await self.repo.salvar_preferencias(usuario_id, replace(prefs, mapeamentos=mapas))
-        return previa(texto, m, await self.repo.listar(usuario_id))
+        return previa(texto, m, await self.repo.listar(usuario_id), confirmar)
 
     async def importar(
-        self, usuario_id: int, corretora: str, texto: str, m: Mapeamento, print_id: int | None
+        self,
+        usuario_id: int,
+        corretora: str,
+        texto: str,
+        m: Mapeamento,
+        print_id: int | None,
+        confirmar: Collection[int] = (),
     ) -> ResultadoImportacao:
-        """Revalida tudo no servidor (a prévia do navegador não vale como prova) e grava só as
-        linhas válidas e não duplicadas."""
-        linhas = await self.previa(usuario_id, corretora, texto, m)
+        """Revalida tudo no servidor (a prévia do navegador não vale como prova) e grava, numa
+        transação com trava por usuário, só as linhas válidas, não duplicadas e as "possíveis
+        duplicadas" que o usuário confirmou."""
+        if corretora not in CORRETORAS:
+            raise _422("Corretora não suportada.", "corretora_invalida")
         await self._conferir_print(usuario_id, print_id)
         prefs = replace(await self.repo.preferencias(usuario_id), corretora=corretora)
         agora = self._relogio.agora_ms()
-        feitas = 0
-        for li in linhas:
-            d = li.dados
-            if not li.valida or d is None or d.entrada_t > agora + _FUTURO_TOLERADO_MS:
-                continue
-            payout = d.payout or await self._payout(prefs, d.simbolo, d.expiracao)
-            await self.repo.inserir(
-                NovaOperacao(
-                    usuario_id=usuario_id, simbolo=d.simbolo, direcao=d.direcao,
-                    expiracao=d.expiracao, corretora=corretora, entrada_t=d.entrada_t,
-                    vencimento_t=self._vencimento(corretora, d.expiracao, d.entrada_t),
-                    preco_entrada=d.preco_entrada, valor_centavos=d.valor_centavos,
-                    payout=payout, origem="importado", criado_em=agora, print_id=print_id,
-                    resultado=d.resultado,
-                    resultado_fonte="manual" if d.resultado is not None else None,
-                )
-            )  # fmt: skip
-            feitas += 1
-        return ResultadoImportacao(feitas, len(linhas) - feitas)
+        padrao = {(s, e): await self._payout(prefs, s, e) for s in SIMBOLOS for e in Expiracao}
+        _, excedentes = linhas_de_dados(texto, m.cabecalho)
+        total = [0]
+
+        def preparar(existentes: list[Operacao]) -> list[NovaOperacao]:
+            linhas = previa(texto, m, existentes, confirmar)
+            total[0] = len(linhas)
+            novas = []
+            for li in linhas:
+                d = li.dados
+                if not li.valida or d is None or d.entrada_t > agora + _FUTURO_TOLERADO_MS:
+                    continue
+                payout = d.payout or padrao[(d.simbolo, d.expiracao)]
+                novas.append(
+                    NovaOperacao(
+                        usuario_id=usuario_id, simbolo=d.simbolo, direcao=d.direcao,
+                        expiracao=d.expiracao, corretora=corretora, entrada_t=d.entrada_t,
+                        vencimento_t=self._vencimento(corretora, d.expiracao, d.entrada_t),
+                        preco_entrada=d.preco_entrada, valor_centavos=d.valor_centavos,
+                        payout=payout, origem="importado", criado_em=agora, print_id=print_id,
+                        resultado=d.resultado,
+                        resultado_fonte="manual" if d.resultado is not None else None,
+                    )
+                )  # fmt: skip
+            return novas
+
+        feitas = await self.repo.inserir_lote_exclusivo(usuario_id, preparar)
+        return ResultadoImportacao(len(feitas), total[0] - len(feitas) + excedentes)
 
     # ------------------------------------------------------------------ admin
     async def agregado_admin(self) -> Agregado:
@@ -367,7 +434,10 @@ class ServicoDiario:
                     sup,
                 )  # fmt: skip
             )
-        return Agregado(len({o.usuario_id for o in ops}), grupos, ocultos)
+        consentidos = len({o.usuario_id for o in ops})
+        return Agregado(
+            consentidos if consentidos >= MINIMO_USUARIOS_AGREGADO else None, grupos, ocultos
+        )
 
 
 def _mapa_json(m: Mapeamento) -> dict[str, Any]:
@@ -395,10 +465,12 @@ class LiquidadorDiario:
         agora = self._relogio.agora_ms()
         feitas = 0
         for o in await self._repo.pendentes_binance(agora - FOLGA_MS):
-            entrada = await preco_em(self._candles, o.simbolo, o.entrada_t)
-            final = await preco_em(self._candles, o.simbolo, o.vencimento_t)
-            if final is None and agora < o.vencimento_t + ESPERA_DADOS_MS:
+            final, definitivo = await preco_no_vencimento(
+                self._candles, o.simbolo, o.vencimento_t, agora
+            )
+            if not definitivo:
                 continue
+            entrada = await preco_1s(self._candles, o.simbolo, o.entrada_t)
             await self._repo.liquidar(
                 o.id, entrada, final, liquidar_operacao(o.direcao, entrada, final)
             )

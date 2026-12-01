@@ -102,6 +102,7 @@ class ServicoContas:
         self.totp = totp
         self.cifra = cifra
         self._contador = contador
+        self.contador = contador  # limites de outras rotas (diário, público)
         self.relogio = relogio
         self.params = params or ParametrosContas()
         self._semaforo_hash = asyncio.Semaphore(self.params.hash_paralelo)

@@ -1,5 +1,7 @@
-"""Resumo do modo sombra por estratégia × ativo × expiração × modo: taxa de acerto com Wilson
-95% (total e dos últimos 100 decididos) contra o equilíbrio p* do payout vigente."""
+"""Resumo do modo sombra por estratégia × ativo × expiração × modo a partir das contagens
+agregadas no banco: taxa de acerto com Wilson 95% (total e dos últimos 100 decididos) contra o
+equilíbrio p* do payout vigente. FORA_DA_JANELA, FORA_DA_TOLERANCIA, SEM_DADO e empates ficam
+fora da taxa (regras pré-registradas)."""
 
 from __future__ import annotations
 
@@ -9,11 +11,7 @@ from dataclasses import dataclass
 from sinais.backtest.metricas import wilson
 from sinais.core.dominio import ROTULOS_EXPIRACAO, Expiracao
 from sinais.corretoras.regras import ponto_equilibrio
-from sinais.operacoes.liquidacao import ResultadoOperacao
-from sinais.operacoes.modelos import Modo, SinalRegistrado
-
-R = ResultadoOperacao
-N_RECENTES = 100
+from sinais.operacoes.modelos import Contagem, Modo
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,6 +25,8 @@ class LinhaResumo:
     loss: int
     empate: int
     sem_dado: int
+    fora_da_janela: int
+    fora_da_tolerancia: int
     pendentes: int
     taxa: float | None  # WIN / (WIN + LOSS)
     wilson_inf: float | None
@@ -38,48 +38,44 @@ class LinhaResumo:
     p_estrela: float
 
 
-def _taxa(decididos: Sequence[R]) -> tuple[float | None, float | None, float | None]:
-    if not decididos:
+def _taxa(win: int, n: int) -> tuple[float | None, float | None, float | None]:
+    if n == 0:
         return None, None, None
-    w = sum(1 for r in decididos if r is R.WIN)
-    inf, sup = wilson(w, len(decididos))
-    return w / len(decididos), inf, sup
+    inf, sup = wilson(win, n)
+    return win / n, inf, sup
 
 
-def resumir_sinais(
-    sinais: Sequence[SinalRegistrado], payout: Callable[[str, Expiracao], float]
+def resumir_contagens(
+    contagens: Sequence[Contagem], payout: Callable[[str, Expiracao], float]
 ) -> list[LinhaResumo]:
-    grupos: dict[tuple[str, str, Expiracao, Modo], list[SinalRegistrado]] = {}
-    for s in sinais:
-        grupos.setdefault((s.estrategia, s.simbolo, s.expiracao, s.modo), []).append(s)
     linhas = []
-    for (estrategia, simbolo, expiracao, modo), lista in sorted(grupos.items()):
-        lista.sort(key=lambda s: (s.vencimento_t, s.id))
-        rs = [s.resultado for s in lista]
-        decididos = [r for r in rs if r in (R.WIN, R.LOSS)]
-        taxa, inf, sup = _taxa(decididos)
-        recentes = decididos[-N_RECENTES:]
-        taxa_r, inf_r, sup_r = _taxa(recentes)
+    for c in contagens:
+        p = c.por_resultado
+        win, loss, empate = p.get("WIN", 0), p.get("LOSS", 0), p.get("EMPATE", 0)
+        taxa, inf, sup = _taxa(win, win + loss)
+        taxa_r, inf_r, sup_r = _taxa(c.win_100, c.n_100)
         linhas.append(
             LinhaResumo(
-                estrategia=estrategia,
-                simbolo=simbolo,
-                expiracao=ROTULOS_EXPIRACAO[expiracao],
-                modo=modo,
-                n=sum(1 for r in rs if r in (R.WIN, R.LOSS, R.EMPATE)),
-                win=rs.count(R.WIN),
-                loss=rs.count(R.LOSS),
-                empate=rs.count(R.EMPATE),
-                sem_dado=rs.count(R.SEM_DADO),
-                pendentes=rs.count(None),
+                estrategia=c.estrategia,
+                simbolo=c.simbolo,
+                expiracao=ROTULOS_EXPIRACAO[c.expiracao],
+                modo=c.modo,
+                n=win + loss + empate,
+                win=win,
+                loss=loss,
+                empate=empate,
+                sem_dado=p.get("SEM_DADO", 0),
+                fora_da_janela=p.get("FORA_DA_JANELA", 0),
+                fora_da_tolerancia=p.get("FORA_DA_TOLERANCIA", 0),
+                pendentes=p.get("PENDENTE", 0),
                 taxa=taxa,
                 wilson_inf=inf,
                 wilson_sup=sup,
-                n_100=len(recentes),
+                n_100=c.n_100,
                 taxa_100=taxa_r,
                 wilson_inf_100=inf_r,
                 wilson_sup_100=sup_r,
-                p_estrela=ponto_equilibrio(payout(simbolo, expiracao)),
-            )
+                p_estrela=ponto_equilibrio(payout(c.simbolo, c.expiracao)),
+            )  # fmt: skip
         )
     return linhas

@@ -36,6 +36,7 @@ sinais_ao_vivo = Table(
     Column("tolerancia", PRECO),
     Column("vencimento_t", TS, nullable=False),
     Column("modo", String(8), nullable=False),
+    Column("entrada_t", TS, nullable=False),
     Column("preco_entrada", PRECO),
     Column("preco_final", PRECO),
     Column("resultado", String(10)),
@@ -52,6 +53,7 @@ estrategias_estado = Table(
     Column("motivo", Text, nullable=False),
     Column("alerta_ativo", Boolean, nullable=False),
     Column("atualizado_em", TS, nullable=False),
+    Column("rearmado_em", TS),
 )
 
 alertas_admin = Table(

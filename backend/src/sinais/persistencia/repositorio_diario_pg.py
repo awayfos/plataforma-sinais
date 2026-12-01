@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import asdict
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import and_, delete, select, update
+from sqlalchemy import and_, delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -67,23 +67,26 @@ def _prefs(dados: Mapping[str, Any]) -> Preferencias:
     return Preferencias(**{k: dados.get(k, v) for k, v in base.items()})
 
 
+def _valores(nova: NovaOperacao) -> dict[str, Any]:
+    return dict(
+        usuario_id=nova.usuario_id, simbolo=nova.simbolo, direcao=nova.direcao.value,
+        expiracao_s=int(nova.expiracao), corretora=nova.corretora,
+        entrada_t=para_datetime(nova.entrada_t), vencimento_t=para_datetime(nova.vencimento_t),
+        preco_entrada=nova.preco_entrada, valor_centavos=nova.valor_centavos,
+        payout=nova.payout, origem=nova.origem, nota=nova.nota, setup=nova.setup,
+        sinal_id=nova.sinal_id, print_id=nova.print_id,
+        resultado=None if nova.resultado is None else nova.resultado.value,
+        resultado_fonte=nova.resultado_fonte, criado_em=para_datetime(nova.criado_em),
+    )  # fmt: skip
+
+
 class RepositorioDiarioPg:
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
 
     async def inserir(self, nova: NovaOperacao) -> Operacao:
-        valores = dict(
-            usuario_id=nova.usuario_id, simbolo=nova.simbolo, direcao=nova.direcao.value,
-            expiracao_s=int(nova.expiracao), corretora=nova.corretora,
-            entrada_t=para_datetime(nova.entrada_t), vencimento_t=para_datetime(nova.vencimento_t),
-            preco_entrada=nova.preco_entrada, valor_centavos=nova.valor_centavos,
-            payout=nova.payout, origem=nova.origem, nota=nova.nota, setup=nova.setup,
-            sinal_id=nova.sinal_id, print_id=nova.print_id,
-            resultado=None if nova.resultado is None else nova.resultado.value,
-            resultado_fonte=nova.resultado_fonte, criado_em=para_datetime(nova.criado_em),
-        )  # fmt: skip
         async with self._engine.begin() as conn:
-            r = (await conn.execute(O.insert().values(**valores).returning(*O.c))).one()
+            r = (await conn.execute(O.insert().values(**_valores(nova)).returning(*O.c))).one()
         return _operacao(r)
 
     async def obter(self, usuario_id: int, id_: int) -> Operacao | None:
@@ -122,9 +125,58 @@ class RepositorioDiarioPg:
         return None if r is None else _operacao(r)
 
     async def apagar(self, usuario_id: int, id_: int) -> bool:
-        stmt = delete(O).where(O.c.id == id_, O.c.usuario_id == usuario_id).returning(O.c.id)
+        stmt = delete(O).where(O.c.id == id_, O.c.usuario_id == usuario_id).returning(O.c.print_id)
+        async with self._engine.begin() as conn:
+            r = (await conn.execute(stmt)).first()
+            if r is None:
+                return False
+            if r.print_id is not None:
+                usado = select(O.c.id).where(O.c.print_id == r.print_id).exists()
+                await conn.execute(
+                    delete(P).where(P.c.id == r.print_id, P.c.usuario_id == usuario_id, ~usado)
+                )
+        return True
+
+    async def inserir_lote_exclusivo(
+        self, usuario_id: int, preparar: Callable[[list[Operacao]], list[NovaOperacao]]
+    ) -> list[Operacao]:
+        async with self._engine.begin() as conn:
+            # Trava por usuário até o fim da transação: duas importações não leem o mesmo
+            # estado (a dedupe vale) e o lote entra inteiro ou nada.
+            await conn.execute(
+                text("SELECT pg_advisory_xact_lock(hashtext('diario:' || :u))"),
+                {"u": str(usuario_id)},
+            )
+            existentes = [
+                _operacao(r)
+                for r in (await conn.execute(select(O).where(O.c.usuario_id == usuario_id))).all()
+            ]
+            novas = preparar(existentes)
+            if not novas:
+                return []
+            linhas = (
+                await conn.execute(O.insert().returning(*O.c), [_valores(n) for n in novas])
+            ).all()
+        return [_operacao(r) for r in linhas]
+
+    async def apagar_print(self, usuario_id: int, id_: int) -> bool:
+        stmt = delete(P).where(P.c.id == id_, P.c.usuario_id == usuario_id).returning(P.c.id)
         async with self._engine.begin() as conn:
             return (await conn.execute(stmt)).first() is not None
+
+    async def uso_prints(self, usuario_id: int) -> tuple[int, int]:
+        stmt = select(func.count(), func.coalesce(func.sum(P.c.tamanho), 0)).where(
+            P.c.usuario_id == usuario_id
+        )
+        async with self._engine.connect() as conn:
+            n, total = (await conn.execute(stmt)).one()
+        return int(n), int(total)
+
+    async def apagar_prints_orfaos(self, antes_de: InstanteMs) -> int:
+        usado = select(O.c.id).where(O.c.print_id == P.c.id).exists()
+        stmt = delete(P).where(P.c.criado_em < para_datetime(antes_de), ~usado).returning(P.c.id)
+        async with self._engine.begin() as conn:
+            return len((await conn.execute(stmt)).all())
 
     async def apagar_tudo(self, usuario_id: int) -> int:
         async with self._engine.begin() as conn:
@@ -210,8 +262,6 @@ class RepositorioDiarioPg:
 
     async def salvar_preferencias(self, usuario_id: int, p: Preferencias) -> None:
         T = diario_preferencias  # noqa: N806
-        from sqlalchemy import func
-
         valores = {"dados": asdict(p), "consentimento_dados": p.consentimento_dados,
                    "atualizado_em": func.now()}  # fmt: skip
         stmt = (

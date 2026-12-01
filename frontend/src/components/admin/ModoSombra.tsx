@@ -41,16 +41,19 @@ export function ModoSombra() {
         equilíbrio.
       </p>
 
-      {(alertas.dados ?? []).length > 0 && (
-        <section aria-labelledby="t-alertas" className="space-y-1">
-          <h2 id="t-alertas" className={tituloPainel}>Alertas do monitor</h2>
-          {alertas.dados!.map((a) => (
-            <p key={a.id} role="alert" className={`text-xs ${a.nivel === "desligamento" ? "text-baixa" : "text-alerta"}`}>
-              {formatarDataHora(a.t)} · {a.mensagem}
-            </p>
-          ))}
-        </section>
-      )}
+      {/* Uma região viva só para os alertas (o leitor de tela não repete a lista inteira). */}
+      <section aria-labelledby="t-alertas" aria-live="polite" className="space-y-1">
+        {(alertas.dados ?? []).length > 0 && (
+          <>
+            <h2 id="t-alertas" className={tituloPainel}>Alertas do monitor</h2>
+            {alertas.dados!.map((a) => (
+              <p key={a.id} className={`text-xs ${a.nivel === "desligamento" ? "text-baixa" : "text-alerta"}`}>
+                {formatarDataHora(a.t)} · {a.mensagem}
+              </p>
+            ))}
+          </>
+        )}
+      </section>
 
       <section aria-labelledby="t-resumo" className={`${painel} p-3`}>
         <h2 id="t-resumo" className={`${tituloPainel} mb-2`}>Acerto por estratégia e expiração</h2>
@@ -91,6 +94,11 @@ export function ModoSombra() {
                       <td className={`${tabela.td} num`}>
                         <span>{`${l.win + l.loss} (${l.win}/${l.loss}/${l.empate})`}</span>
                         {l.pendentes > 0 && <span className="block text-[11px] text-apagado">{l.pendentes} em andamento</span>}
+                        {l.fora_da_janela + l.fora_da_tolerancia > 0 && (
+                          <span className="block text-[11px] text-apagado">
+                            {l.fora_da_janela} fora da janela · {l.fora_da_tolerancia} fora da tolerância
+                          </span>
+                        )}
                         {l.sem_dado > 0 && <span className="block text-[11px] text-apagado">{l.sem_dado} sem dado</span>}
                       </td>
                       <td className={`${tabela.td} num`}>
@@ -100,7 +108,23 @@ export function ModoSombra() {
                         {formatarPercentual(l.taxa_100)} · <Ic inf={l.wilson_inf_100} sup={l.wilson_sup_100} />
                       </td>
                       <td className={`${tabela.td} num`}>{formatarPercentual(l.p_estrela, 2)}</td>
-                      <td className={`${tabela.td} text-xs ${sit.classe}`}>{sit.texto}</td>
+                      <td className={`${tabela.td} text-xs ${sit.classe}`}>
+                        {sit.texto}
+                        {!l.ligada && (
+                          <button
+                            type="button"
+                            className="ml-2 underline underline-offset-2"
+                            aria-label={`Rearmar ${l.estrategia} ${l.simbolo} ${l.expiracao}`}
+                            onClick={async () => {
+                              if (!window.confirm("Rearmar a estratégia? A janela do monitor recomeça do zero.")) return;
+                              await api.admin.rearmar({ estrategia: l.estrategia, simbolo: l.simbolo, expiracao: l.expiracao });
+                              resumo.recarregar();
+                            }}
+                          >
+                            Rearmar
+                          </button>
+                        )}
+                      </td>
                     </tr>
                   );
                 })}

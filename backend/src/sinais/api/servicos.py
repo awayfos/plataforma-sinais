@@ -55,6 +55,8 @@ class Servicos:
     # Sinais ao vivo (modo sombra e públicos) e diário de operações.
     sinais: RepositorioSinais = field(default_factory=RepositorioSinaisMemoria)
     diario: ServicoDiario = field(default_factory=_diario_memoria)
+    # Respostas guardadas por pouco tempo (ex.: estatísticas públicas): chave → (instante, valor).
+    cache: dict[str, tuple[float, Any]] = field(default_factory=dict)
 
     @property
     def simbolos(self) -> tuple[str, ...]:

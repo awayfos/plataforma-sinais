@@ -54,19 +54,29 @@ export function Diario() {
       </div>
       <AlertaRisco revalidar={ciclo} />
       {semana.dados && <RelatorioSemanal r={semana.dados} />}
-      <nav aria-label="Seções do diário" className="flex gap-1 border-b border-borda">
+      <div role="tablist" aria-label="Seções do diário" className="flex gap-1 border-b border-borda">
         {ABAS.map((a) => (
           <button
             key={a.id}
             type="button"
-            aria-current={aba === a.id ? "page" : undefined}
+            role="tab"
+            id={`aba-${a.id}`}
+            aria-selected={aba === a.id}
+            aria-controls={`painel-${a.id}`}
+            tabIndex={aba === a.id ? 0 : -1}
             onClick={() => setAba(a.id)}
+            onKeyDown={(e) => {
+              const i = ABAS.findIndex((x) => x.id === aba);
+              if (e.key === "ArrowRight") setAba(ABAS[(i + 1) % ABAS.length]!.id);
+              if (e.key === "ArrowLeft") setAba(ABAS[(i + ABAS.length - 1) % ABAS.length]!.id);
+            }}
             className={`rounded-t px-3 py-1.5 text-[13px] font-medium ${aba === a.id ? "bg-painel-2 text-texto" : "text-apagado hover:text-suave"}`}
           >
             {a.rotulo}
           </button>
         ))}
-      </nav>
+      </div>
+      <div role="tabpanel" id={`painel-${aba}`} aria-labelledby={`aba-${aba}`}>
       {aba === "operacoes" && (
         <section className="space-y-3">
           <button type="button" className={botao.fantasma} onClick={() => setNovo(!novo)} aria-expanded={novo}>
@@ -112,6 +122,7 @@ export function Diario() {
           </div>
         </section>
       )}
+      </div>
     </main>
   );
 }

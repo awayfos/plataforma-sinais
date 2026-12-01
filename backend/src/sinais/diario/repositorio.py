@@ -7,7 +7,8 @@ operação de outro usuário se comporta como inexistente. ``pendentes_binance``
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import asyncio
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from decimal import Decimal
 from typing import Any, Protocol
@@ -39,7 +40,26 @@ class RepositorioDiario(Protocol):
         self, usuario_id: int, id_: int, campos: Mapping[str, Any]
     ) -> Operacao | None: ...
 
-    async def apagar(self, usuario_id: int, id_: int) -> bool: ...
+    async def apagar(self, usuario_id: int, id_: int) -> bool:
+        """Apaga a operação e o print dela quando nenhuma outra operação o usa."""
+        ...
+
+    async def inserir_lote_exclusivo(
+        self, usuario_id: int, preparar: Callable[[list[Operacao]], list[NovaOperacao]]
+    ) -> list[Operacao]:
+        """Numa transação, com trava exclusiva por usuário: lê as operações do usuário, chama
+        ``preparar`` (dedupe) e grava o lote inteiro (ou nada)."""
+        ...
+
+    async def apagar_print(self, usuario_id: int, id_: int) -> bool: ...
+
+    async def uso_prints(self, usuario_id: int) -> tuple[int, int]:
+        """(quantidade, bytes) dos prints do usuário."""
+        ...
+
+    async def apagar_prints_orfaos(self, antes_de: InstanteMs) -> int:
+        """Apaga prints criados antes de ``antes_de`` que nenhuma operação usa."""
+        ...
 
     async def apagar_tudo(self, usuario_id: int) -> int:
         """Apaga operações, prints e preferências do usuário (LGPD). Devolve as operações."""
@@ -81,6 +101,7 @@ class RepositorioDiarioMemoria:
         self._prefs: dict[int, Preferencias] = {}
         self._seq = 0
         self._seq_print = 0
+        self._travas: dict[int, asyncio.Lock] = {}
 
     async def inserir(self, nova: NovaOperacao) -> Operacao:
         self._seq += 1
@@ -118,10 +139,43 @@ class RepositorioDiarioMemoria:
         return novo
 
     async def apagar(self, usuario_id: int, id_: int) -> bool:
-        if await self.obter(usuario_id, id_) is None:
+        o = await self.obter(usuario_id, id_)
+        if o is None:
             return False
         del self._ops[id_]
+        if o.print_id is not None and not any(x.print_id == o.print_id for x in self._ops.values()):
+            self._prints.pop(o.print_id, None)
         return True
+
+    async def inserir_lote_exclusivo(
+        self, usuario_id: int, preparar: Callable[[list[Operacao]], list[NovaOperacao]]
+    ) -> list[Operacao]:
+        async with self._travas.setdefault(usuario_id, asyncio.Lock()):
+            existentes = await self.listar(usuario_id)
+            await asyncio.sleep(0)  # deixa outra importação tentar entrar (teste de corrida)
+            return [await self.inserir(n) for n in preparar(existentes)]
+
+    async def apagar_print(self, usuario_id: int, id_: int) -> bool:
+        if await self.obter_print(usuario_id, id_) is None:
+            return False
+        del self._prints[id_]
+        for i, o in list(self._ops.items()):
+            if o.print_id == id_:
+                self._ops[i] = replace(o, print_id=None)
+        return True
+
+    async def uso_prints(self, usuario_id: int) -> tuple[int, int]:
+        meus = [p for p, _ in self._prints.values() if p.usuario_id == usuario_id]
+        return len(meus), sum(p.tamanho for p in meus)
+
+    async def apagar_prints_orfaos(self, antes_de: InstanteMs) -> int:
+        usados = {o.print_id for o in self._ops.values()}
+        orfaos = [
+            i for i, (p, _) in self._prints.items() if p.criado_em < antes_de and i not in usados
+        ]
+        for i in orfaos:
+            del self._prints[i]
+        return len(orfaos)
 
     async def apagar_tudo(self, usuario_id: int) -> int:
         ids = [i for i, o in self._ops.items() if o.usuario_id == usuario_id]

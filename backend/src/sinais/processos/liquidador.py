@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import signal
 
+from sinais.diario.repositorio import RepositorioDiario
 from sinais.diario.servico import LiquidadorDiario
 from sinais.logs import obter_logger
 from sinais.operacoes.liquidador import Liquidador
@@ -30,6 +31,21 @@ async def rodada(sinais: Liquidador, diario: LiquidadorDiario) -> tuple[int, int
                 extra={"campos": {"lado": type(liq).__name__, "erro": type(erro).__name__}},
             )
     return feitos[0], feitos[1]
+
+
+GC_PRINTS_MS = 24 * 3_600_000
+
+
+async def limpar_prints(repo: RepositorioDiario, agora: int) -> int:
+    """Apaga prints sem operação há mais de 24 h (envio abandonado). Falha só registra."""
+    try:
+        n = await repo.apagar_prints_orfaos(agora - GC_PRINTS_MS)
+    except Exception as erro:
+        _log.error("liquidador.gc_prints_falhou", extra={"campos": {"erro": type(erro).__name__}})
+        return 0
+    if n:
+        _log.info("liquidador.gc_prints", extra={"campos": {"apagados": n}})
+    return n
 
 
 async def principal() -> None:  # pragma: no cover - ligação de I/O
@@ -62,7 +78,12 @@ async def principal() -> None:  # pragma: no cover - ligação de I/O
     for s in (signal.SIGTERM, signal.SIGINT):
         laco.add_signal_handler(s, parar.set)
     _log.info("liquidador.iniciado")
+    repo_diario = RepositorioDiarioPg(engine)
+    proxima_limpeza = 0.0
     while not parar.is_set():
+        if laco.time() >= proxima_limpeza:
+            await limpar_prints(repo_diario, relogio.agora_ms())
+            proxima_limpeza = laco.time() + 3600
         a, b = await rodada(sinais, diario)
         if a or b:
             _log.info("liquidador.liquidados", extra={"campos": {"sinais": a, "diario": b}})

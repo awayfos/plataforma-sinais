@@ -271,7 +271,13 @@ export function Terminal() {
                   {ativosSinal.map((s) => (
                     <div key={`${s.expiracao}:${s.janela_ate}`} className="space-y-1.5">
                       <CartaoSinal sinal={s} simbolo={simbolo} />
-                      <BotaoEntrei simbolo={simbolo} expiracao={s.expiracao} direcao={s.direcao === "COMPRA" ? "COMPRA" : "VENDA"} />
+                      <BotaoEntrei
+                        simbolo={simbolo}
+                        expiracao={s.expiracao}
+                        direcao={s.direcao === "COMPRA" ? "COMPRA" : "VENDA"}
+                        ate={s.janela_ate}
+                        agora={agora}
+                      />
                     </div>
                   ))}
                 </div>
@@ -299,7 +305,7 @@ export function Terminal() {
               vazio="Nenhum sinal publicado: nenhuma estratégia aprovada ainda."
               acao={(x) =>
                 x.modo === "publico" && agora <= x.janela_ate ? (
-                  <BotaoEntrei simbolo={x.simbolo} expiracao={x.expiracao} direcao={x.direcao} sinalId={x.id} />
+                  <BotaoEntrei simbolo={x.simbolo} expiracao={x.expiracao} direcao={x.direcao} sinalId={x.id} ate={x.janela_ate} agora={agora} />
                 ) : null
               }
             />

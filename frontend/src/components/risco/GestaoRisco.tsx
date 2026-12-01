@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { reaisTexto } from "@/lib/dinheiro";
 import { api } from "@/lib/api/endpoints";
 import { lerReais } from "@/lib/dinheiro";
 import { formatarMoeda, formatarPercentual } from "@/lib/formato";
@@ -16,19 +17,34 @@ function numeroPct(texto: string): number | null {
 }
 
 export function GestaoRisco() {
-  const [payout, setPayout] = useState("86");
-  const [taxa, setTaxa] = useState("55");
-  const [banca, setBanca] = useState("1.000,00");
-  const [risco, setRisco] = useState("1");
+  // Campos começam pelo seu diário (payout médio, taxa real, banca e risco salvos) ou vazios:
+  // nunca um número de exemplo que pareça seu.
+  const [editados, setEditados] = useState<Partial<Record<"payout" | "taxa" | "banca" | "risco", string>>>({});
   const [versao, setVersao] = useState(0);
   const prefs = useDados("diario:prefs", (s) => api.diario.preferencias(s), versao);
   const estado = useDados("risco", (s) => api.diario.risco(s), versao);
+  const est = useDados("diario:estatisticas", (s) => api.diario.estatisticas({}, s));
+  const doDiario = {
+    payout: est.dados?.payout_medio != null ? String(Math.round(est.dados.payout_medio * 1000) / 10).replace(".", ",") : "",
+    taxa: est.dados?.taxa != null ? String(Math.round(est.dados.taxa * 1000) / 10).replace(".", ",") : "",
+    banca: reaisTexto(prefs.dados?.banca_centavos ?? null),
+    risco: prefs.dados ? String(prefs.dados.risco_pct).replace(".", ",") : "",
+  };
+  const payout = editados.payout ?? doDiario.payout;
+  const taxa = editados.taxa ?? doDiario.taxa;
+  const banca = editados.banca ?? doDiario.banca;
+  const risco = editados.risco ?? doDiario.risco;
+  const setPayout = (v: string) => setEditados({ ...editados, payout: v });
+  const setTaxa = (v: string) => setEditados({ ...editados, taxa: v });
+  const setBanca = (v: string) => setEditados({ ...editados, banca: v });
+  const setRisco = (v: string) => setEditados({ ...editados, risco: v });
+  const riscoNum = Number(risco.replace(",", "."));
 
   const p = numeroPct(payout);
   const eq = p === null ? null : equilibrio(p);
   const t = numeroPct(taxa);
   const ev = p !== null && t !== null && eq !== null ? valorEsperado(t, p) : null;
-  const sugerido = tamanhoPosicao(lerReais(banca) ?? 0, Number(risco.replace(",", ".")));
+  const sugerido = tamanhoPosicao(lerReais(banca) ?? 0, riscoNum);
 
   return (
     <main className="mx-auto w-full max-w-5xl space-y-4 px-4 py-6">
@@ -75,6 +91,11 @@ export function GestaoRisco() {
           <p className="text-sm" data-testid="posicao">
             Valor por operação: <span className="num font-semibold text-texto">{formatarMoeda(sugerido)}</span>. Fixo: não aumente depois de perder.
           </p>
+          {riscoNum > 5 && (
+            <p role="alert" data-testid="aviso-risco-alto" className="text-xs font-semibold text-baixa">
+              Risco acima de 5% por operação: poucas perdas seguidas comprometem a banca.
+            </p>
+          )}
           <p className="text-[11px] text-apagado">Sugestão: entre 1% e 2% da banca. Recalcule só quando a banca mudar, nunca para “recuperar”.</p>
         </section>
       </div>

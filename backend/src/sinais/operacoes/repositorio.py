@@ -9,11 +9,13 @@ from typing import Protocol
 
 from sinais.core.dominio import Expiracao
 from sinais.core.tempo import InstanteMs
-from sinais.operacoes.liquidacao import ResultadoOperacao
+from sinais.operacoes.liquidacao import DECIDIDOS, ResultadoOperacao
 from sinais.operacoes.modelos import (
     PUBLICO,
     Alerta,
+    Contagem,
     EstadoEstrategia,
+    EstatisticaPublica,
     Modo,
     NivelAlerta,
     NovoSinal,
@@ -33,7 +35,9 @@ class RepositorioSinais(Protocol):
         """Existe sinal público não liquidado para o ativo × expiração (qualquer estratégia)."""
         ...
 
-    async def pendentes(self, vencidos_ate: InstanteMs) -> list[SinalRegistrado]: ...
+    async def pendentes(self, entrada_ate: InstanteMs) -> list[SinalRegistrado]:
+        """Não liquidados cuja entrada simulada já passou (``entrada_t <= entrada_ate``)."""
+        ...
 
     async def liquidar(
         self,
@@ -56,9 +60,24 @@ class RepositorioSinais(Protocol):
         ...
 
     async def resultados(
-        self, estrategia: str, simbolo: str, expiracao: Expiracao, modo: Modo, n: int
+        self,
+        estrategia: str,
+        simbolo: str,
+        expiracao: Expiracao,
+        modo: Modo,
+        n: int,
+        desde: InstanteMs | None = None,
     ) -> list[ResultadoOperacao]:
-        """Últimos ``n`` liquidados, em ordem cronológica."""
+        """Últimos ``n`` liquidados (decisão ``>= desde``), em ordem cronológica."""
+        ...
+
+    async def resumo(self) -> list[Contagem]:
+        """Contagens por estratégia × ativo × expiração × modo e os últimos 100 decididos
+        (agregado no banco: nada é truncado)."""
+        ...
+
+    async def estatisticas_publicas(self) -> list[EstatisticaPublica]:
+        """Por ativo × expiração: sinais públicos decididos (WIN + LOSS)."""
         ...
 
     async def estado(
@@ -90,12 +109,17 @@ class RepositorioSinaisMemoria:
 
     async def inserir(self, novo: NovoSinal) -> SinalRegistrado | None:
         for s in self._sinais.values():
-            if s.resultado is None and (s.estrategia, s.simbolo, s.expiracao) == (
+            if novo.resultado is not None or s.resultado is not None:
+                continue
+            if (s.estrategia, s.simbolo, s.expiracao) == (
                 novo.estrategia,
                 novo.simbolo,
                 novo.expiracao,
             ):
                 return None
+            if novo.modo == PUBLICO and s.modo == PUBLICO:
+                if (s.simbolo, s.expiracao) == (novo.simbolo, novo.expiracao):
+                    return None
         r = registrado(novo_id(novo.decisao_t), novo)
         self._sinais[r.id] = r
         return r
@@ -109,12 +133,12 @@ class RepositorioSinaisMemoria:
             for s in self._sinais.values()
         )
 
-    async def pendentes(self, vencidos_ate: InstanteMs) -> list[SinalRegistrado]:
+    async def pendentes(self, entrada_ate: InstanteMs) -> list[SinalRegistrado]:
         return sorted(
             (
                 s
                 for s in self._sinais.values()
-                if s.resultado is None and s.vencimento_t <= vencidos_ate
+                if s.resultado is None and s.entrada_t <= entrada_ate
             ),
             key=lambda s: (s.vencimento_t, s.id),
         )
@@ -157,19 +181,60 @@ class RepositorioSinaisMemoria:
         return lista[:limite]
 
     async def resultados(
-        self, estrategia: str, simbolo: str, expiracao: Expiracao, modo: Modo, n: int
+        self,
+        estrategia: str,
+        simbolo: str,
+        expiracao: Expiracao,
+        modo: Modo,
+        n: int,
+        desde: InstanteMs | None = None,
     ) -> list[ResultadoOperacao]:
         lista = sorted(
             (
                 s
                 for s in self._sinais.values()
                 if s.resultado is not None
+                and (desde is None or s.decisao_t >= desde)
                 and (s.estrategia, s.simbolo, s.expiracao, s.modo)
                 == (estrategia, simbolo, expiracao, modo)
             ),
             key=lambda s: (s.vencimento_t, s.id),
         )
         return [s.resultado for s in lista[-n:] if s.resultado is not None]
+
+    async def resumo(self) -> list[Contagem]:
+        grupos: dict[tuple[str, str, Expiracao, Modo], list[SinalRegistrado]] = {}
+        for s in self._sinais.values():
+            grupos.setdefault((s.estrategia, s.simbolo, s.expiracao, s.modo), []).append(s)
+        saida = []
+        for (estrategia, simbolo, expiracao, modo), lista in sorted(grupos.items()):
+            por: dict[str, int] = {}
+            for s in lista:
+                chave = s.resultado.value if s.resultado is not None else "PENDENTE"
+                por[chave] = por.get(chave, 0) + 1
+            decididos = sorted(
+                (s for s in lista if s.resultado in DECIDIDOS), key=lambda s: (s.vencimento_t, s.id)
+            )[-100:]
+            win = sum(1 for s in decididos if s.resultado is ResultadoOperacao.WIN)
+            saida.append(Contagem(estrategia, simbolo, expiracao, modo, por, len(decididos), win))
+        return saida
+
+    async def estatisticas_publicas(self) -> list[EstatisticaPublica]:
+        grupos: dict[tuple[str, Expiracao], list[SinalRegistrado]] = {}
+        for s in self._sinais.values():
+            if s.modo == PUBLICO and s.resultado in DECIDIDOS:
+                grupos.setdefault((s.simbolo, s.expiracao), []).append(s)
+        return [
+            EstatisticaPublica(
+                simbolo,
+                expiracao,
+                len(g),
+                sum(1 for s in g if s.resultado is ResultadoOperacao.WIN),
+                min(s.decisao_t for s in g),
+                max(s.decisao_t for s in g),
+            )  # fmt: skip
+            for (simbolo, expiracao), g in sorted(grupos.items())
+        ]
 
     async def estado(
         self, estrategia: str, simbolo: str, expiracao: Expiracao

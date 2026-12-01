@@ -125,7 +125,7 @@ export interface Sinal {
 }
 
 /** "TIE" só por compatibilidade com a primeira versão do contrato; o backend envia "EMPATE". */
-export type Resultado = "WIN" | "LOSS" | "EMPATE" | "TIE" | "SEM_DADO";
+export type Resultado = "WIN" | "LOSS" | "EMPATE" | "TIE" | "SEM_DADO" | "FORA_DA_JANELA" | "FORA_DA_TOLERANCIA";
 
 export interface SinalHistorico {
   id: Id;
@@ -250,6 +250,8 @@ export interface CorpoErro {
 // ---------------------------------------------------------------- sinais ao vivo
 export type DirecaoOperacao = "COMPRA" | "VENDA";
 export type ResultadoOperacao = "WIN" | "LOSS" | "EMPATE" | "SEM_DADO";
+/** Sinais ao vivo também podem ser recusados pelas regras pré-registradas (fora da taxa). */
+export type ResultadoSinal = ResultadoOperacao | "FORA_DA_JANELA" | "FORA_DA_TOLERANCIA";
 export type Corretora = "exnova" | "polarium";
 export const CORRETORAS: { id: Corretora; nome: string; hipotese: boolean }[] = [
   { id: "exnova", nome: "Exnova", hipotese: false },
@@ -269,9 +271,11 @@ export interface SinalAoVivo {
   preco_referencia: Decimal;
   tolerancia: Decimal | null;
   vencimento_t: Ms;
+  /** Entrada simulada (decisão + 2..10 s) usada na liquidação. */
+  entrada_t: Ms;
   preco_entrada: Decimal | null;
   preco_final: Decimal | null;
-  resultado: ResultadoOperacao | null;
+  resultado: ResultadoSinal | null;
   liquidado_em: Ms | null;
 }
 
@@ -285,6 +289,8 @@ export interface LinhaResumoSombra {
   loss: number;
   empate: number;
   sem_dado: number;
+  fora_da_janela: number;
+  fora_da_tolerancia: number;
   pendentes: number;
   taxa: number | null;
   wilson_inf: number | null;
@@ -409,6 +415,8 @@ export interface MapeamentoColunas {
   colunas: Partial<Record<CampoImportacao, number>>;
   cabecalho: boolean;
   expiracao_padrao: Expiracao | null;
+  /** Coluna de resultado numérica: lucro líquido ou retorno bruto (sem isso, só palavras). */
+  resultado_tipo?: "lucro_liquido" | "retorno_bruto" | null;
 }
 
 export const CAMPOS_IMPORTACAO = ["horario", "ativo", "direcao", "valor", "expiracao", "resultado", "payout", "preco_entrada"] as const;
@@ -434,6 +442,7 @@ export interface LinhaPrevia {
   valida: boolean;
   erros: string[];
   duplicada: boolean;
+  possivel_duplicada: boolean;
   dados: {
     simbolo: string;
     direcao: DirecaoOperacao;
@@ -451,6 +460,8 @@ export interface PreviaImportacao {
   validas: number;
   invalidas: number;
   duplicadas: number;
+  possiveis_duplicadas: number;
+  excedentes: number;
 }
 
 export interface PrintDiario {
@@ -461,7 +472,8 @@ export interface PrintDiario {
 }
 
 export interface AgregadoDiario {
-  usuarios_consentidos: number;
+  /** null com menos de 5 usuários (não revela um total pequeno). */
+  usuarios_consentidos: number | null;
   minimo_usuarios: number;
   grupos: { simbolo: string; expiracao: Expiracao; usuarios: number; n: number; win: number; loss: number; taxa: number | null; wilson_inf: number | null; wilson_sup: number | null }[];
   ocultos: number;

@@ -91,11 +91,12 @@ export const api = {
       requisicao<PreferenciasDiario>("/api/diario/preferencias", { metodo: "PUT", corpo: p }),
     previa: (dados: { corretora: Corretora; texto: string; mapeamento: MapeamentoColunas }) =>
       requisicao<PreviaImportacao>("/api/diario/importar/previa", { metodo: "POST", corpo: dados }),
-    importar: (dados: { corretora: Corretora; texto: string; mapeamento: MapeamentoColunas; print_id?: number | null }) =>
+    importar: (dados: { corretora: Corretora; texto: string; mapeamento: MapeamentoColunas; print_id?: number | null; confirmar?: number[] }) =>
       requisicao<{ importadas: number; ignoradas: number }>("/api/diario/importar", { metodo: "POST", corpo: dados }),
     enviarPrint: (arquivo: Blob, tipo: string) =>
       requisicao<PrintDiario>("/api/diario/prints", { metodo: "POST", binario: { dados: arquivo, tipo } }),
     prints: (sinal?: AbortSignal) => requisicao<PrintDiario[]>("/api/diario/prints", { sinal }),
+    apagarPrint: (id: number) => requisicao<void>(`/api/diario/prints/${id}`, { metodo: "DELETE" }),
     urlPrint: (id: number) => `/api/diario/prints/${id}`,
     urlCsv: "/api/diario/exportar.csv",
   },
@@ -105,6 +106,8 @@ export const api = {
       requisicao<SinalAoVivo[]>(`/api/admin/sombra/sinais${consulta(p)}`, { sinal }),
     sombraResumo: (sinal?: AbortSignal) => requisicao<LinhaResumoSombra[]>("/api/admin/sombra/resumo", { sinal }),
     alertas: (sinal?: AbortSignal) => requisicao<AlertaAdmin[]>("/api/admin/alertas", { sinal }),
+    rearmar: (dados: { estrategia: string; simbolo: string; expiracao: Expiracao }) =>
+      requisicao<void>("/api/admin/sombra/rearmar", { metodo: "POST", corpo: dados }),
     agregadoDiario: (sinal?: AbortSignal) => requisicao<AgregadoDiario>("/api/admin/diario/agregado", { sinal }),
     payoutCorretora: (corretora: Corretora, sinal?: AbortSignal) =>
       requisicao<PayoutExnova[]>(`/api/admin/corretoras/${corretora}/payout`, { sinal }),

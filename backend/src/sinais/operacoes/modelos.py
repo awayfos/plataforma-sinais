@@ -43,6 +43,9 @@ class NovoSinal:
     tolerancia: Decimal | None
     vencimento_t: InstanteMs
     modo: Modo
+    entrada_t: InstanteMs  # entrada simulada (decisão + 2..10 s, hash da decisão)
+    # Já liquidado na gravação (FORA_DA_JANELA: fora das regras pré-registradas).
+    resultado: ResultadoOperacao | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,6 +61,7 @@ class SinalRegistrado:
     tolerancia: Decimal | None
     vencimento_t: InstanteMs
     modo: Modo
+    entrada_t: InstanteMs
     preco_entrada: Decimal | None = None
     preco_final: Decimal | None = None
     resultado: ResultadoOperacao | None = None
@@ -69,7 +73,8 @@ def registrado(id_: str, n: NovoSinal) -> SinalRegistrado:
         id=id_, estrategia=n.estrategia, simbolo=n.simbolo, direcao=n.direcao,
         expiracao=n.expiracao, decisao_t=n.decisao_t, janela_ate=n.janela_ate,
         preco_referencia=n.preco_referencia, tolerancia=n.tolerancia,
-        vencimento_t=n.vencimento_t, modo=n.modo,
+        vencimento_t=n.vencimento_t, modo=n.modo, entrada_t=n.entrada_t,
+        resultado=n.resultado, liquidado_em=None if n.resultado is None else n.decisao_t,
     )  # fmt: skip
 
 
@@ -84,6 +89,31 @@ class EstadoEstrategia:
     motivo: str
     alerta_ativo: bool
     atualizado_em: InstanteMs
+    # Rearmada pelo admin: o monitor só conta sinais decididos a partir daqui (janela nova).
+    rearmado_em: InstanteMs | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Contagem:
+    """Agregado de uma estratégia × ativo × expiração × modo (calculado no banco)."""
+
+    estrategia: str
+    simbolo: str
+    expiracao: Expiracao
+    modo: Modo
+    por_resultado: dict[str, int]  # WIN, LOSS, EMPATE, SEM_DADO, FORA_DA_*, PENDENTE
+    n_100: int  # últimos 100 decididos (WIN/LOSS)
+    win_100: int
+
+
+@dataclass(frozen=True, slots=True)
+class EstatisticaPublica:
+    simbolo: str
+    expiracao: Expiracao
+    n: int  # WIN + LOSS
+    wins: int
+    inicio: InstanteMs
+    fim: InstanteMs
 
 
 @dataclass(frozen=True, slots=True)

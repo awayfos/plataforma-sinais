@@ -11,6 +11,10 @@ from sinais.api.esquemas import ExpiracaoRotulo
 
 type DirecaoOperacao = Literal["COMPRA", "VENDA"]
 type ResultadoRotulo = Literal["WIN", "LOSS", "EMPATE", "SEM_DADO"]
+type ResultadoSinal = Literal[
+    "WIN", "LOSS", "EMPATE", "SEM_DADO", "FORA_DA_JANELA", "FORA_DA_TOLERANCIA"
+]
+ID_MAXIMO = 2**63 - 1
 type CorretoraRotulo = Literal["exnova", "polarium"]
 
 
@@ -35,9 +39,10 @@ class SinalAoVivo(_Saida):
     preco_referencia: str
     tolerancia: str | None
     vencimento_t: int
+    entrada_t: int  # entrada simulada (decisão + 2..10 s) usada na liquidação
     preco_entrada: str | None
     preco_final: str | None
-    resultado: ResultadoRotulo | None
+    resultado: ResultadoSinal | None
     liquidado_em: int | None
 
 
@@ -51,6 +56,8 @@ class LinhaResumoSombra(_Saida):
     loss: int
     empate: int
     sem_dado: int
+    fora_da_janela: int
+    fora_da_tolerancia: int
     pendentes: int
     taxa: float | None
     wilson_inf: float | None
@@ -86,7 +93,7 @@ class GrupoAgregado(_Saida):
 
 
 class AgregadoDiario(_Saida):
-    usuarios_consentidos: int
+    usuarios_consentidos: int | None  # null com menos de 5
     minimo_usuarios: int
     grupos: list[GrupoAgregado]
     ocultos: int
@@ -125,6 +132,12 @@ class EntreiEntrada(_Entrada):
     sinal_id: str | None = Field(default=None, max_length=36)
 
 
+class Rearme(_Entrada):
+    estrategia: str = Field(min_length=1, max_length=80)
+    simbolo: str = Field(min_length=1, max_length=32)
+    expiracao: ExpiracaoRotulo
+
+
 class OperacaoEntrada(_Entrada):
     simbolo: str = Field(min_length=1, max_length=32)
     direcao: DirecaoOperacao
@@ -137,7 +150,7 @@ class OperacaoEntrada(_Entrada):
     resultado: ResultadoRotulo | None = None
     nota: str = Field(default="", max_length=500)
     setup: str = Field(default="", max_length=60)
-    print_id: int | None = None
+    print_id: int | None = Field(default=None, ge=1, le=ID_MAXIMO)
     sinal_id: str | None = Field(default=None, max_length=36)
 
 
@@ -155,7 +168,7 @@ class OperacaoEdicao(_Entrada):
     resultado: ResultadoRotulo | None = None
     nota: str | None = Field(default=None, max_length=500)
     setup: str | None = Field(default=None, max_length=60)
-    print_id: int | None = None
+    print_id: int | None = Field(default=None, ge=1, le=ID_MAXIMO)
 
 
 class Grupo(_Saida):
@@ -215,6 +228,8 @@ class MapeamentoColunas(_Entrada):
     colunas: dict[str, int] = Field(max_length=8)
     cabecalho: bool = False
     expiracao_padrao: ExpiracaoRotulo | None = None
+    # Coluna de resultado numérica: lucro líquido ou retorno bruto (sem isso, só palavras).
+    resultado_tipo: Literal["lucro_liquido", "retorno_bruto"] | None = None
 
 
 class Preferencias(_Saida):
@@ -247,7 +262,9 @@ class ImportacaoEntrada(_Entrada):
     corretora: CorretoraRotulo
     texto: str = Field(max_length=200_000)
     mapeamento: MapeamentoColunas
-    print_id: int | None = None
+    print_id: int | None = Field(default=None, ge=1, le=ID_MAXIMO)
+    # Linhas "possível duplicada" que o usuário confirmou.
+    confirmar: list[int] = Field(default_factory=list, max_length=2000)
 
 
 class OperacaoImportada(_Saida):
@@ -267,6 +284,7 @@ class LinhaPrevia(_Saida):
     valida: bool
     erros: list[str]
     duplicada: bool
+    possivel_duplicada: bool
     dados: OperacaoImportada | None
 
 
@@ -275,6 +293,8 @@ class Previa(_Saida):
     validas: int
     invalidas: int
     duplicadas: int
+    possiveis_duplicadas: int
+    excedentes: int  # linhas além do limite de 2.000 (ignoradas)
 
 
 class ResultadoImportacao(_Saida):
