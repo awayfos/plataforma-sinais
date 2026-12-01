@@ -9,7 +9,19 @@ from contextlib import asynccontextmanager, suppress
 from fastapi import FastAPI, Request, Response
 
 from sinais.api import erros
-from sinais.api.rotas import admin, auth, diario, eu, mercado, publico, sombra
+from sinais.api.rotas import (
+    admin,
+    auth,
+    cadastro,
+    diario,
+    eu,
+    mercado,
+    negocio_admin,
+    pagamentos,
+    publico,
+    site,
+    sombra,
+)
 from sinais.api.servicos import Servicos
 from sinais.api.supervisao import supervisionar
 from sinais.api.ws import rota_ws
@@ -60,5 +72,14 @@ def criar_app(servicos: Servicos) -> FastAPI:
 
     for modulo in (auth, eu, mercado, diario, admin, sombra, publico):
         app.include_router(modulo.rotas)
+    # Negócio (Fase 13): site público, cadastro, pagamentos, admin de negócio.
+    for router in (
+        site.rotas,
+        cadastro.rotas,
+        cadastro.rotas_eu,
+        pagamentos.rotas,
+        negocio_admin.rotas,
+    ):
+        app.include_router(router)
     app.add_api_websocket_route("/api/ws", rota_ws)
     return app
