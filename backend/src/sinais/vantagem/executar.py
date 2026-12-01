@@ -265,7 +265,7 @@ def _consolidar(a: argparse.Namespace) -> None:  # pragma: no cover - dados reai
     meta = pd.concat(metas, ignore_index=True)
     x = np.vstack(xs)
     fim_excl = int(pd.Timestamp(f"{a.fim}-01", tz="UTC").to_period("M").end_time.value // 10**6) + 1
-    dobras_ = dobras_fase(_ms(a.inicio), fim_excl)
+    dobras_ = [d for d in dobras_fase(_ms(a.inicio), fim_excl) if d.teste[0] >= _ms(a.testes_desde)]
     mes_de = {d.teste[0]: pd.Timestamp(d.teste[0], unit="ms").strftime("%Y-%m") for d in dobras_}
     sit = avaliar_familias(meta, x, dobras_, mes_de)
     if not sit.empty:

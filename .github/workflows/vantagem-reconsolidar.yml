@@ -12,18 +12,14 @@ on:
       argumentos:
         description: "Argumentos da consolidação"
         default: "--inicio 2024-11 --fim 2026-10"
-  # TEMPORÁRIO: arquiva a rodada rotulada 46542642746 a partir do ramo da Fase 6d.
-  push:
-    branches: [fase-06d-vantagem-15m]
-    paths: [.github/workflows/vantagem-reconsolidar.yml]
 
 permissions:
   contents: write
   actions: read
 
 env:
-  RUN_ID: ${{ inputs.run_id || '46542642746' }}
-  ARGUMENTOS: ${{ inputs.argumentos || '--inicio 2024-11 --fim 2026-10' }}
+  RUN_ID: ${{ inputs.run_id }}
+  ARGUMENTOS: ${{ inputs.argumentos }}
 
 jobs:
   reconsolidar:

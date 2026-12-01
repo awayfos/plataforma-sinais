@@ -1,6 +1,7 @@
 # Fase 6d — Vantagem honesta no 15m (derivativos, entrada na janela, meta-rotulagem, radar)
 
-- **Status:** concluída (descoberta). **Nada ligado.** Confirmatória pré-registrada para 2026-11..2027-04.
+- **Status:** concluída (descoberta + revisão do PR #22). **Nada ligado.** Confirmatória pré-registrada (v2)
+  para 2026-12..2027-11, presa à tag `fase-06d-congelada`.
 - **Plano:** `docs/superpowers/plans/2026-11-29-vantagem-15m.md`
 - **Pré-registro da descoberta:** `docs/laboratorio/2026-11-29-vantagem-15m-pre-registro.md` (+ emendas 1 e 2)
 - **Resultado:** `docs/laboratorio/2026-12-01-vantagem-15m-resultado.md` (run 46542642746; relatório
@@ -59,6 +60,16 @@ usados), fundingRate mensal, metrics diário (730/730 dias) e bookDepth diário 
 Não existem no período: liquidationSnapshot e bookTicker (404). Os mensais saem ~dia 15 do mês seguinte;
 os diários, no dia seguinte.
 
+## 4b. Revisão independente (PR #22)
+
+Nenhum problema crítico nem vazamento. Mudanças: atraso estrito de metrics (5 min + 1 s), descoberta
+refeita (as taxas mudam de 1 a 4 p.p. entre rodadas, que é ruído do modelo). Diagnósticos de
+transferência: o índice 1m da Binance custa 0,8–1,8 p.p. e entrar 30–120 s atrasado custa até 2,6 p.p. no
+15m. Protocolo confirmatório refeito: meses 2026-12..2027-11, início de carga fixo em 2026-01, limiares
+do mês-canário registrados e verificados (a rodada para se diferirem mais de 10⁻⁶), código preso à tag,
+`uv.lock` congelado, BH a 0,025 (Bonferroni com a emenda A da Fase 6b) e potência simulada sob a regra
+completa. As operações ficam arquivadas na release `fase-06d-dados`. Detalhes no resultado, §9.
+
 ## 5. Desvios
 
 Ver §8 do resultado: reconsolidação do relatório (bug na contagem do recuo e pareado enviesado), R8 sem
@@ -66,8 +77,9 @@ disparos, I como diagnóstico no 30m, escolha das candidatas confirmatórias.
 
 ## 6. Próximos passos (decisão do cliente)
 
-1. Rodar a confirmatória a partir de ~2027-05-16 (seção 4 do pré-registro). Leituras mensais só
-   descritivas.
+1. **No merge deste PR, criar a tag `fase-06d-congelada` no commit de merge** (o workflow da
+   confirmatória só aceita essa tag). Rodar a confirmatória a partir de ~2027-12-16 (pré-registro v2,
+   §6). Leituras intermediárias só descritivas: não mudam nada.
 2. Se não confirmar: o produto fica no painel de análise, sem sinais.
 3. Investigar o preço de referência da Exnova: com a faixa incerta de 5 USD, 2–7% das operações mudam de
    lado, o que vale ~1,3–1,8 p.p. de taxa — da mesma ordem da vantagem.

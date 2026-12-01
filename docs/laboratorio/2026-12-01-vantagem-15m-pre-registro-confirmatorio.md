@@ -1,76 +1,144 @@
-# Pré-registro confirmatório — Fase 6d (meses novos)
+# Pré-registro confirmatório — Fase 6d (meses novos), versão 2
 
-- **Data:** 2026-12-01, depois da descoberta (`2026-12-01-vantagem-15m-resultado.md`) e **antes** de
-  existir qualquer arquivo de 2026-11 na Binance (os mensais de futuros saem ~dia 15 do mês seguinte).
-- **Regra de ouro:** só contam meses que fecham depois deste commit: **2026-11, 2026-12, 2027-01,
-  2027-02, 2027-03 e 2027-04** (6 meses). Nada da descoberta (2024-11..2026-10) conta como prova.
-- Esta família é **separada** da confirmatória da Fase 6b (1m/5m e emenda A 15m/30m, entrada + 2..10 s
-  em todo minuto) e da Fase 6c. Cada uma tem o próprio BH.
+- **Histórico:** a versão 1 foi registrada no commit `a7b76e2` (2026-12-01 05:08 UTC). Esta versão 2 a
+  **substitui inteiramente** depois da revisão independente do PR #22. Ela foi escrita no mesmo dia,
+  antes de existir qualquer dado dos meses avaliados. A hora exata é a do commit que a contém (ver
+  `git log`).
+- **Por que mudou:** (1) a versão 1 foi registrada depois do fim de 2026-11; (2) os limiares não eram
+  reproduzíveis com outro início de carga; (3) o código não estava preso a uma versão; (4) a potência
+  declarada não considerava a regra completa de aprovação. Nenhuma mudança usa dados novos.
+- **Meses avaliados:** **2026-12 a 2027-11 (12 meses)**. A decisão sai depois da publicação de 2027-11
+  (a partir de ~2027-12-16).
+- **2026-11 não entra.** Declaração formal: nenhum preço, rótulo ou feature de 2026-11 foi carregado
+  ou inspecionado nesta fase. Todas as rodadas carregaram até 2026-10. A única exceção foi a sonda de
+  2026-11-29, que só pediu o código HTTP de três arquivos diários de 2026-11-27, sem ler o conteúdo. Os
+  arquivos mensais de 2026-11 nem tinham sido publicados. 2026-11 serve só de mês de
+  calibração do primeiro mês avaliado e de **mês-canário** de reprodução (§3).
+- **Leituras intermediárias** (com `fim` anterior a 2027-11) são só descritivas. **Nenhuma delas pode
+  mudar a configuração, os meses, os critérios nem a data da decisão.**
 
-## 1. Família (Benjamini-Hochberg q = 0,05 sobre 3 testes)
+## 1. Família (BH q = 0,025 sobre 3 testes)
 
-| Teste | Ativo | Exp. | Configuração | Nível | Ops/dia esperadas (descoberta / holdout visto) | Taxa esperada (descoberta / holdout visto) |
-|---|---|---|---|---|---|---|
-| T1 | ETHUSDT | 15m | B | 5% | 10,7 / 13,7 | 57,3% / 54,6% |
-| T2 | ETHUSDT | 15m | B | 10% | 19,7 / 23,5 | 56,4% / 55,0% |
-| T3 | ETHUSDT | 30m | B | 2% | 3,7 / 4,2 | 58,8% / 54,3% |
+| Teste | Ativo | Exp. | Config. | Nível | Ops/dia (descoberta) | Taxa (descoberta: rodada 1 / rodada 2) | Taxa (holdout já visto: rodada 1 / 2) |
+|---|---|---|---|---|---|---|---|
+| T1 | ETHUSDT | 15m | B | 5% | ~10,7 | 57,3% / 58,6% | 54,6% / 58,5% |
+| T2 | ETHUSDT | 15m | B | 10% | ~19,7 | 56,4% / 57,4% | 55,0% / 55,1% |
+| T3 | ETHUSDT | 30m | B | 2% | ~3,5 | 58,8% / 57,3% | 54,3% / 54,7% |
 
-Escolha: na família de 15m, as duas linhas do ETH com maior Wilson inferior entre as que sobreviveram ao
-BH com ≥ 4.000 operações e ≥ 90% dos meses acima (5% e 10%); no 30m, a sobrevivente com maior taxa
-(B ETH 2%). C, C2 e R não entram porque não superaram B; I não entra porque a regra muda a cada mês e o
-30m não a tinha na família. BTC não entra.
+Rodada 1 = run 46542642746. Rodada 2 = run 46669846088, com o atraso estrito de metrics (§2).
 
-## 2. Configuração congelada (código deste PR)
+**Regra de escolha (exata):** na família de 15m, linhas que sobreviveram ao BH na rodada 1, na
+configuração mais simples sem perda significativa (B: C, C2 e R não superaram B nos pareados), com
+n ≥ 4.000 e ≥ 90% dos meses acima do equilíbrio (B ETH 20%, 10% e 5%). Dessas ficam as duas de maior
+Wilson inferior (5% e 10%). No 30m, a sobrevivente de B com maior taxa (B ETH 2%). BTC não entra porque
+nenhuma linha B/C/C2/R de BTC sobreviveu no 15m. I não entra porque a regra escolhida muda a cada mês.
 
-- **Modelo B:** HGB com os hiperparâmetros da Fase 6, features `fs-2` + `fs-3` + janela (minutos até o
-  vencimento e retorno desde o início da janela em ATR); rótulo = alta/baixa do vencimento do slot contra a
-  entrada em decisão + 2..10 s; treino com metade das decisões de cada slot (15m) ou um quarto (30m).
-- **Walk-forward mensal:** para o mês de teste M, treino = M − 7 … M − 2 (6 meses), calibração = M − 1;
-  purga pelo vencimento real e embargo de 1 h.
-- **Pontuação** = |p − 0,5|. **Limiar** = quantil da pontuação sobre todas as linhas de decisão do mês de
-  calibração: 0,95 (nível 5%), 0,90 (nível 10%), 0,98 (nível 2%).
-- **Limiares numéricos do primeiro mês (2026-11)**, impressos pela rodada da descoberta (modelo congelado
-  treinado em 2026-04..09 e calibrado em 2026-10):
+**q = 0,025 (Bonferroni entre duas famílias):** a emenda A da Fase 6b também testa ETH (e BTC) 15m/30m
+em meses novos (2026-11..2027-01), com outro modelo e outra execução. Para qualquer decisão de produto
+sobre ETH 15m/30m vale esta regra: esta família só aprova com q = 0,025, e a emenda A, pelo próprio
+registro, com q = 0,05. Um resultado positivo numa família não aprova a outra.
 
-  | Teste | Limiar de \|p − 0,5\| em 2026-11 |
+## 2. Configuração congelada
+
+- **Código:** a tag git **`fase-06d-congelada`**, criada no commit de merge do PR #22 em `main` (o
+  coordenador cria a tag no merge). O workflow **"Vantagem 15m — confirmatória"**
+  (`.github/workflows/vantagem-confirmatoria.yml`) recebe `ref` e **recusa** qualquer valor diferente de
+  `fase-06d-congelada`. Ele faz checkout de `refs/tags/fase-06d-congelada` e instala as versões exatas
+  do `backend/uv.lock` (`uv sync --frozen`: numpy 2.5.5, pandas 3.1.2, scikit-learn 1.9.1,
+  scipy 1.18.1).
+- **Modelo B:** HGB com os hiperparâmetros da Fase 6. Features `fs-2` + `fs-3` + janela. No `fs-3`, os
+  metrics entram com **5 min + 1 s** de atraso estrito. Rótulo: alta/baixa no vencimento do slot contra a
+  entrada em decisão + 2..10 s. O treino usa metade das decisões de cada slot no 15m e um quarto no 30m.
+- **Walk-forward mensal:** para o mês M, treino = M − 7 … M − 2 e calibração = M − 1. Purga pelo
+  vencimento real, embargo de 1 h.
+- **Pontuação e limiar:** pontuação = |p − 0,5|. Limiar = quantil da pontuação em todas as decisões do
+  mês de calibração: 0,95 (5%), 0,90 (10%) ou 0,98 (2%).
+- **P1:** em cada slot, o primeiro minuto da janela com pontuação ≥ limiar. A janela vai de E − 15 a
+  E − 6 no 15m e de E − 30 a E − 11 no 30m. COMPRA se p > 0,5. Entrada em decisão + 2..10 s, recusada se
+  o preço andou mais de 0,5 × ATR14(1m); nesse caso a regra continua olhando os minutos seguintes. Uma
+  operação por slot.
+- **Liquidação:** vencimento da Exnova (corte de 5 min no 15m; 10 min no 30m, hipótese), preço de 1 s
+  da Binance, empate devolve, payout 0,86 (p* = 53,76%).
+
+## 3. Reprodução (canário que para a rodada)
+
+- **Início de carga fixo: `--inicio 2026-01`.** A revisão mediu que os limiares **dependem do início
+  da carga**. Os indicadores recursivos (EMA/RMA) e os blocos do snapshot mudam na 6ª–8ª casa decimal,
+  e o HGB amplifica isso. Limiar de B ETH 15m 5% no modelo de 2026-11:
+
+  | Início da carga | Limiar |
   |---|---|
-  | T1 (15m, 5%) | 0,151937 |
-  | T2 (15m, 10%) | 0,128089 |
-  | T3 (30m, 2%) | 0,236137 |
+  | 2024-11 | 0,152580 |
+  | 2025-10 | 0,151802 |
+  | 2026-01 | 0,150629 |
 
-  Os meses seguintes recalculam o limiar com a mesma regra (o modelo é retreinado todo mês).
-- **Política P1:** em cada slot, o primeiro minuto da janela (15m: E − 15 … E − 6; 30m: E − 30 … E − 11)
-  com pontuação ≥ limiar; lado = COMPRA se p > 0,5. Entrada em decisão + 2..10 s; recusa se o preço andou
-  > 0,5 × ATR14(1m) (continua olhando os minutos seguintes); uma operação por slot.
-- **Execução e liquidação:** vencimento alinhado ao relógio da Exnova (15m: corte 5 min; 30m: corte
-  10 min, hipótese), preço = fechamento do candle de 1 s da Binance, empate devolve, payout 0,86
-  (equilíbrio 53,76%).
+  Logo, nenhum aquecimento "longo o bastante" dá igualdade a 10⁻⁶. O que a garante é **usar sempre o
+  mesmo início**. Os dados posteriores não mudam as linhas anteriores (testes de causalidade de `fs-2`
+  e `fs-3`), então a rodada com `--fim 2027-11` reproduz o canário.
+- **Valores registrados** (`backend/src/sinais/vantagem/protocolo.py`, `LIMIARES_REGISTRADOS`), do
+  modelo de 2026-11 (treino 2026-04..09, calibração 2026-10). São idênticos bit a bit em três rodadas
+  (46669846088, e as duas repetições com o lock na run 46726563986):
 
-## 3. Critérios (os do projeto, §13.3, sobre os 6 meses somados)
+  | Teste | Limiar registrado |
+  |---|---|
+  | T1 (ETH 15m, 5%) | 0,15062910043843114 |
+  | T2 (ETH 15m, 10%) | 0,12467596911801172 |
+  | T3 (ETH 30m, 2%) | 0,22954276644966662 |
 
-Uma linha **passa** se: n ≥ 300; Wilson inferior > 54,76% (equilíbrio + 1 p.p.); ≥ 70% dos meses (com ≥ 10
-operações) acima de 53,76%; sobrevive ao BH das 3. Leitura obrigatória ao lado, sem mudar a decisão: taxa
-pessimista com a faixa incerta de 5 USD (Emenda 2 da descoberta) e valor esperado por operação.
+  Os valores da versão 1 (0,151937 / 0,128089 / 0,236137) vinham do código antigo (atraso não estrito)
+  com início 2024-11 e **ficam revogados**.
+- A rodada confirmatória recalcula esse modelo (`--congelar 2026-11 --verificar-limiares`) e **termina
+  com erro** se algum limiar diferir mais de 10⁻⁶ do registrado. Os testes começam em 2026-12
+  (`--testes-desde 2026-12`), então 2026-11 nunca é avaliado.
 
-**Poder declarado** (probabilidade de Wilson inferior > equilíbrio em 6 meses): T1 87% se a taxa real for
-a da descoberta, 12% se for a do holdout visto; T2 88% / 35%; T3 76% / 5%. Com o critério do projeto
-(equilíbrio + 1 p.p.), e a taxa da descoberta: T1 61%, T2 49%, T3 56%. **Não passar não prova que não há vantagem; passar não prova 57%.**
+## 4. Critérios (§13.3 do projeto, nos 12 meses somados)
 
-## 4. Execução
+Uma linha passa se: n ≥ 300; Wilson inferior > 54,76% (p* + 1 p.p.); ≥ 70% dos meses com ≥ 10 operações
+acima de p*; e sobrevive ao BH (q = 0,025).
 
-Depois da publicação de 2027-04 (a partir de ~2027-05-16), no `main`, workflow **"Vantagem 15m"**:
+**Potência simulada sob a regra completa** (`vantagem/protocolo.py::poder`; meses com número fixo de
+operações, testes independentes):
 
-- `argumentos`: `--inicio 2026-04 --fim 2027-04 --novos-desde 2026-11`
-- `extra_ativo`: `--congelar=`
+| Taxa real suposta | 6 meses: T1 / T2 / T3 | 12 meses: T1 / T2 / T3 | 12 meses: ≥ 1 passa |
+|---|---|---|---|
+| Descoberta (57,3 / 56,4 / 58,8%) | 61% / 49% / 53% | **88% / 78% / 82%** | 99,6% |
+| Holdout visto (54,6 / 55,0 / 54,3%) | 1,4% / 4,2% / 1,3% | 1,2% / 5,7% / 1,1% | 7,7% |
+| Realista (55,5 / 55,0 / 55,5%) | 9% / 4,5% / 4,7% | 15% / 6% / 7% | 26% |
+| 56,5 / 56 / 56,5% | 33% / 32% / 13% | 60% / 56% / 23% | 86% |
 
-O relatório imprime a seção "CONFIRMATÓRIA em meses novos" com as 3 linhas, o BH e os critérios. Leituras
-mensais intermediárias (com `--fim` no último mês publicado) são **só descritivas**: a decisão é a dos 6
-meses.
+**Decisão (tomada antes de qualquer dado novo):**
 
-## 5. Implicação de produto, se passar
+- **12 meses em vez de 6.** É o que mais aumenta a potência sem mudar o critério.
+- **Os 3 testes continuam.** Juntar T1 e T2 num teste só não ajuda: no teste único, T2 dá 78%, menos que
+  "≥ 1 passa".
+- **A regra de aprovação do projeto não muda.** Isso tem uma consequência declarada: **uma vantagem
+  real de ~55% é praticamente inconfirmável com esta regra** (potência ≤ 15%). Só uma taxa real ≥ ~56,5%
+  tem chance razoável.
 
-Cartão no primeiro minuto da janela, nos campos pedidos pelo cliente, com a taxa medida na confirmatória:
-`COMPRAR · 15 min · faixa de preço de compra X–Y · Z% de chance (n = …, IC 95% a–b)` — faixa = preço da
-decisão ± 0,5 × ATR14(1m), válida até o prazo de compra (vencimento − 5 min).
+## 5. Leituras secundárias obrigatórias (sem poder de decisão)
 
-Se qualquer item mudar, a rodada deixa de ser confirmatória e precisa de outros meses novos.
+- Taxa pessimista com a faixa incerta de 5 USD (BTC; equivalente no ETH).
+- Mesma operação liquidada com o índice 1m da Binance (`indexPriceKlines`) e com entrada em
+  +30/+60/+120 s. Na descoberta isso custou 0,8–1,8 p.p. (índice) e 0,5–2,6 p.p. (atraso, 15m); ver
+  o resultado, §9.2.
+- **Cotações reais da Exnova:** a partir de 2026-12 são gravadas ao lado das da Binance (o gravador é
+  de outra frente). Antes de qualquer lançamento público, a fração de operações que muda de lado com o
+  preço da Exnova é analisada sobre as operações da confirmatória. Se a vantagem não sobreviver ao preço
+  da corretora, nada é lançado, mesmo com a confirmatória aprovada.
+
+## 6. Execução
+
+Depois de ~2027-12-16, workflow **"Vantagem 15m — confirmatória"** em `main`, com `ref` =
+`fase-06d-congelada` e `fim` = `2027-11`. Ele executa:
+
+```
+python -m sinais.vantagem.executar ativo --ativo ETHUSDT --inicio 2026-01 --fim 2027-11 \
+  --novos-desde 2026-12 --testes-desde 2026-12 --holdout-desde 2026-08 \
+  --congelar 2026-11 --verificar-limiares --saida saida-ETHUSDT
+python -m sinais.vantagem.executar consolidar --entrada entradas/vantagem-ETHUSDT \
+  --inicio 2026-01 --fim 2027-11 --novos-desde 2026-12 --testes-desde 2026-12 \
+  --holdout-desde 2026-08 --saida relatorio
+```
+
+O relatório imprime a seção "CONFIRMATÓRIA em meses novos" com as 3 linhas, o BH e os critérios. Se
+qualquer item mudar, a rodada deixa de ser confirmatória e precisa de outros meses novos.

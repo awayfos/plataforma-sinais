@@ -22,7 +22,12 @@ INICIO_CONFIRMATORIA = "2026-01"
 MES_CANARIO = "2026-11"
 TOLERANCIA = 1e-6
 # (ativo, expiração, configuração, nível) → limiar; vem da rodada-canário (ver o pré-registro)
-LIMIARES_REGISTRADOS: dict[tuple[str, str, str, str], float] = {}
+# (runs 46669846088 e 46726563986: três rodadas com início 2026-01, valores idênticos bit a bit)
+LIMIARES_REGISTRADOS: dict[tuple[str, str, str, str], float] = {
+    ("ETHUSDT", "15m", "B", "5%"): 0.15062910043843114,
+    ("ETHUSDT", "15m", "B", "10%"): 0.12467596911801172,
+    ("ETHUSDT", "30m", "B", "2%"): 0.22954276644966662,
+}
 
 
 def verificar_limiares(

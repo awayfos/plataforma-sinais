@@ -123,10 +123,10 @@ pesa menos no 30m (1–3%).
 
 ## 7. Recomendação
 
-1. **Pré-registrar para meses novos** (2026-11 em diante) três configurações do ETH: B 15m 5%, B 15m 10% e
-   B 30m 2% (documento confirmatório). Com a taxa da descoberta, 6 meses dariam ~87% de poder; com a taxa
-   do holdout já visto (~54,5–55%), o poder cai para 12–35%. É honesto esperar algo entre "confirma por
-   pouco" e "não confirma".
+1. **Pré-registrar para meses novos** três configurações do ETH: B 15m 5%, B 15m 10% e B 30m 2%. O
+   documento confirmatório v2 usa os meses 2026-12..2027-11. A potência sob a regra completa está no §4
+   dele: 78–88% com as taxas da descoberta e ≤ 6% com as do holdout. É honesto esperar algo entre
+   "confirma por pouco" e "não confirma".
 2. Não vender sinais de BTC. Não prometer mais que ~55–57% em nenhum caso.
 3. Se confirmar: o sinal deve sair **no primeiro minuto da janela** (E − 15 min) e o cartão mostra a
    faixa de preço e a taxa medida com n (exemplos abaixo, NÃO validados):
@@ -150,6 +150,81 @@ pesa menos no 30m (1–3%).
 - O livro de ofertas de 2026-10-08 está ausente na Binance (lacuna; as features ficam NaN nesse dia).
 - Atrasos de publicação: arquivos mensais de futuros saem ~dia 15 do mês seguinte; metrics e bookDepth,
   no dia seguinte. Metrics usado com 5 min de atraso (o carimbo não diz se é início ou fim do período).
+
+## 9. Revisão independente do PR #22 (2026-12-01)
+
+A revisão não achou problema crítico nem vazamento. Veredito: a vantagem do ETH 15m existe na direção,
+com preços da Binance, mas o tamanho provavelmente está exagerado (realista: ~54–56%). O maior risco é a
+transferência para o preço da corretora. Mudanças e diagnósticos desta passada (**todos sem direito a
+aprovação**):
+
+### 9.1 Atraso estrito de metrics e sensibilidade entre rodadas
+
+Os metrics passaram a entrar só depois de `create_time` + 5 min + 1 s (antes: ≤ 5 min, no limite). A
+descoberta foi refeita com isso (run 46669846088). Mais nada mudou.
+
+| Linha | Rodada 1 (46542642746) | Rodada 2 (46669846088) | Holdout visto: rodada 1 / 2 |
+|---|---|---|---|
+| B ETH 15m 20% | 55,50% (n = 15.221) | 55,42% (15.157) | 53,96% / 53,42% |
+| B ETH 15m 10% | 56,38% (8.393) | 57,37% (8.396) | 54,96% / 55,10% |
+| B ETH 15m 5% | 57,28% (4.553) | 58,57% (4.562) | 54,55% / 58,48% |
+| B ETH 15m 2% | 57,50% (2.019) | 59,31% (2.020) | 55,94% / 58,06% |
+| B ETH 30m 2% | 58,82% (1.576) | 57,29% (1.482) | 54,29% / 54,65% |
+| C BTC 30m 2% (sobrevivia ao BH) | 57,50% | 54,98% (não sobrevive) | — |
+
+**Leitura:** uma mudança mínima nas features move as taxas de 1 a 4 p.p. (no holdout, até 4 p.p. no
+mesmo nível). Isso é ruído do próprio modelo (HGB retreinado, limiares por quantil), da mesma ordem da
+vantagem. Os números de uma rodada só **não** medem o tamanho da vantagem com precisão de 1 p.p. A
+direção é estável: ETH 15m B fica acima do equilíbrio nas duas rodadas, em todos os níveis de 2% a 20%,
+na descoberta e no holdout visto, exceto o 20% do holdout. BTC continua sem vantagem; nada do radar
+sobrevive ao BH.
+
+### 9.2 Transferência para o preço da corretora (rodada 2, configuração B)
+
+Mesmas operações, liquidadas de outros modos: spot 1m e índice 1m usam o fechamento de 1m na decisão e no
+vencimento; nos atrasos, a entrada é no 1 s, sem tolerância.
+
+| Linha | Conjunto | n | Oficial (1 s) | Spot 1m | **Índice 1m** | Lado muda (índice) | +30 s | +60 s | +120 s |
+|---|---|---|---|---|---|---|---|---|---|
+| ETH 15m 5% | descoberta | 4.562 | 58,57% | 58,42% | **57,62%** | 3,5% | 57,44% | 57,76% | 57,29% |
+| ETH 15m 10% | descoberta | 8.396 | 57,37% | 57,52% | **56,58%** | 3,5% | 56,87% | 56,41% | 56,49% |
+| ETH 30m 2% | descoberta | 1.482 | 57,29% | 57,22% | **56,52%** | 2,4% | 57,50% | 57,12% | 55,97% |
+| ETH 15m 5% | holdout visto | 1.233 | 58,48% | 58,52% | **56,65%** | 4,3% | 57,79% | 56,52% | 55,86% |
+| ETH 15m 10% | holdout visto | 2.129 | 55,10% | 55,31% | **53,75%** | 3,4% | 54,61% | 54,79% | 54,61% |
+| ETH 30m 2% | holdout visto | 430 | 54,65% | 55,12% | 55,12% | 2,3% | 56,41% | 55,56% | 55,10% |
+| BTC 15m 5% | descoberta | 4.449 | 54,26% | 54,22% | 53,93% | 3,4% | 53,35% | 53,51% | 53,24% |
+
+- **Fonte de preço:** trocar o spot pelo índice da Binance (cesta de corretoras) custa **0,8 a 1,8 p.p.**
+  no 15m (no 30m do holdout visto, nada),
+  e 2–4% das operações mudam de lado. É um teto otimista do custo da Exnova, cuja cotação pode diferir
+  mais. Por isso a confirmatória exige gravar a cotação real (§5 do pré-registro).
+- **Atraso na entrada:** no 15m, +30 s custam 0,5–1,1 p.p. e +120 s custam 0,5–2,6 p.p. No 30m, +30 s
+  não custam nada e +120 s custam 1,3 p.p. na descoberta. Um sinal de 15m que chega 1–2 min atrasado
+  perde boa parte da margem sobre o equilíbrio.
+- **Preço de reserva:** 0,00% das entradas e dos vencimentos usam o candle de reserva (o 1 s exato existe
+  sempre nas operações avaliadas).
+
+### 9.3 O que os p-valores significam
+
+- O BH da §3 cobre **só os 34 testes desta fase**. O ETH 15m, o conjunto `fs-2` e os hiperparâmetros
+  foram escolhidos nos **mesmos meses** em fases anteriores (6, 6b, 6c). Os p-valores são **condicionais
+  a essas escolhas**, não uma descoberta independente. Só os meses novos dão evidência limpa.
+- **Sobreposição com a emenda A da Fase 6b**, que testa ETH 15m/30m em 2026-11..2027-01 com outro
+  modelo: a confirmatória desta fase usa BH a **q = 0,025** (Bonferroni entre as duas famílias). Nenhuma
+  das duas aprova a outra.
+
+### 9.4 Menores
+
+- **Hora real dos registros:** pré-registro da descoberta `bf92c4e` em 2026-11-30 23:40 UTC; emendas
+  `0d7db33` (23:42 UTC) e `68d2768` (23:45 UTC); rodada rotulada iniciada em 2026-12-01 00:08 UTC;
+  pré-registro confirmatório v1 `a7b76e2` em 2026-12-01 05:08 UTC (substituído pela v2).
+- **Arquivo das operações:** release
+  [`fase-06d-dados`](https://github.com/awayfos/plataforma-sinais/releases/tag/fase-06d-dados), com as
+  operações uma a uma, as tabelas de situações, `info.json` e o relatório da rodada 46542642746. As
+  rodadas novas são acrescentadas pelo workflow de reconsolidação. Também contém o `uv.lock` usado.
+- **Caminho de reconsolidação:** workflow "Vantagem 15m — reconsolidar e arquivar" (disparo manual com o
+  id da rodada). Ele refaz só o relatório a partir dos artefatos e arquiva na release.
+- **Regra de escolha das candidatas:** escrita por extenso no pré-registro confirmatório v2, §1.
 
 ## Apêndice — relatório completo (log da run 46579365814)
 

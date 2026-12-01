@@ -47,7 +47,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.13"
-      - run: uv sync
+      - run: uv sync --frozen
       - name: Walk-forward com verificação dos limiares do mês-canário
         run: |
           # shellcheck disable=SC2086
@@ -76,7 +76,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.13"
-      - run: uv sync
+      - run: uv sync --frozen
       - uses: actions/download-artifact@v4
         with:
           pattern: vantagem-*

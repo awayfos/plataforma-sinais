@@ -19,3 +19,10 @@ def test_poder_cresce_com_a_taxa_e_o_prazo() -> None:
     curto = poder([Teste("t", 0.57, 10.0)], 6, p_eq, simulacoes=400)
     assert fraco["t"] < 0.1 < 0.9 < forte["t"]
     assert longo["t"] > curto["t"]
+
+
+def test_registro_cobre_exatamente_a_familia_confirmatoria() -> None:
+    from sinais.vantagem.protocolo import LIMIARES_REGISTRADOS
+    from sinais.vantagem.relatorio import REGISTRADAS
+
+    assert {(a, e, c, n) for e, c, a, n in REGISTRADAS} == set(LIMIARES_REGISTRADOS)
