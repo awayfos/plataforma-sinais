@@ -145,12 +145,12 @@ def test_estrategias_padrao() -> None:
 
 # ------------------------------------------------------------------- liquidador
 def _preparar(
-    modo_aprovada: bool = True,
-) -> tuple[RepositorioSinaisMemoria, RepositorioCandlesMemoria, RelogioFixo, MotorSinais]:  # noqa: E501
+    aprovada: bool = True,
+) -> tuple[RepositorioSinaisMemoria, RepositorioCandlesMemoria, RelogioFixo, MotorSinais]:
     repo = RepositorioSinaisMemoria()
     candles = RepositorioCandlesMemoria()
     relogio = RelogioFixo(T0 + 30 * M)
-    motor = MotorSinais([EstrategiaFalsa()], repo, aprovada=lambda *_: modo_aprovada)
+    motor = MotorSinais([EstrategiaFalsa()], repo, aprovada=lambda *_: aprovada)
     return repo, candles, relogio, motor
 
 
@@ -158,19 +158,87 @@ async def _payout(simbolo: str, expiracao: Expiracao) -> float:
     return 0.86
 
 
-def test_liquidador_win_com_entrada_simulada_2s_depois_da_decisao() -> None:
+def test_motor_grava_a_entrada_simulada_pre_registrada() -> None:
+    from sinais.corretoras.regras import EXNOVA
+    from sinais.operacoes.janela import plano_entrada
+
+    repo, _, _, motor = _preparar()
+    [s] = asyncio.run(motor.processar("BTCUSDT", janela_1m()))
+    assert s.entrada_t == plano_entrada(s.decisao_t, EXNOVA.regras[Expiracao.M1]).entrada_t
+    assert s.decisao_t + 2000 <= s.entrada_t <= s.decisao_t + 10_000
+
+
+class Quinze(EstrategiaFalsa):
+    """SIMULAÇÃO DE TESTE: sempre 15 min."""
+
+    def avaliar(self, simbolo: str, velas: Sequence[Candle]) -> list[Candidato]:
+        return [Candidato(self.nome, simbolo, Expiracao.M15, Direcao.VENDA)]
+
+
+def test_15_min_decidido_aos_41_vira_fora_da_janela_e_nao_ocupa() -> None:
+    """Revisão #1: a decisão de :41 mira 01:00 (19 min) e a simulação marca FORA_DA_JANELA."""
+    repo = RepositorioSinaisMemoria()
+    motor = MotorSinais([Quinze()], repo, aprovada=lambda *_: True)
+    [s] = asyncio.run(motor.processar("BTCUSDT", janela_1m(fim=T0 + 41 * M)))
+    assert s.resultado is R.FORA_DA_JANELA and s.modo == SOMBRA
+    assert asyncio.run(repo.pendentes(T0 + 999 * M)) == []
+    [v] = asyncio.run(motor.processar("BTCUSDT", janela_1m(fim=T0 + 45 * M)))
+    assert v.resultado is None and v.modo == PUBLICO and v.vencimento_t == T0 + 60 * M
+
+
+def _liquidar_ate_o_fim(liq: Liquidador, relogio: RelogioFixo, venc: int) -> None:
+    relogio.definir(venc + 3000)
+    asyncio.run(liq.rodar_uma_vez())
+
+
+def test_liquidador_win_com_entrada_e_vencimento_de_1s() -> None:
     repo, candles, relogio, motor = _preparar()
     [s] = asyncio.run(motor.processar("BTCUSDT", janela_1m()))
-    asyncio.run(candles.inserir([vela(s.decisao_t + S, "100.5"), vela(s.vencimento_t - S, "99")]))
+    asyncio.run(
+        candles.inserir(
+            [
+                vela(s.decisao_t - S, "100.4"),
+                vela(s.entrada_t - S, "100.5"),
+                vela(s.vencimento_t - S, "99"),
+            ]  # fmt: skip
+        )
+    )
     liq = Liquidador(repo, candles, _payout, relogio)
-    assert asyncio.run(liq.rodar_uma_vez()) == 0  # ainda não venceu
+    assert asyncio.run(liq.rodar_uma_vez()) == 0  # ainda não venceu e a entrada passou no teste
     relogio.definir(s.vencimento_t + 3000)
     assert asyncio.run(liq.rodar_uma_vez()) == 1
     [r] = asyncio.run(repo.listar(None, None, None, None, 5))
     assert (r.resultado, r.preco_entrada, r.preco_final) == (R.WIN, Decimal("100.5"), Decimal("99"))
 
 
-def test_liquidador_espera_dados_atrasados_e_depois_marca_sem_dado() -> None:
+def test_recusa_por_tolerancia_sai_logo_depois_da_entrada_e_libera_a_combinacao() -> None:
+    repo, candles, relogio, motor = _preparar()
+    [s] = asyncio.run(motor.processar("BTCUSDT", janela_1m()))
+    assert s.tolerancia is not None
+    longe = str(Decimal("100.4") + 2 * s.tolerancia)
+    asyncio.run(candles.inserir([vela(s.decisao_t - S, "100.4"), vela(s.entrada_t - S, longe)]))
+    liq = Liquidador(repo, candles, _payout, relogio)
+    relogio.definir(s.entrada_t + 3000)
+    assert asyncio.run(liq.rodar_uma_vez()) == 1
+    [r] = asyncio.run(repo.listar(None, None, None, None, 5))
+    assert r.resultado is R.FORA_DA_TOLERANCIA and r.preco_final is None
+
+
+def test_liquidador_espera_o_1s_exato_mesmo_com_um_1s_defasado() -> None:
+    """Revisão #8: um 1 s de 2 s antes não serve enquanto o exato pode chegar (60 s)."""
+    repo, candles, relogio, motor = _preparar()
+    [s] = asyncio.run(motor.processar("BTCUSDT", janela_1m()))
+    asyncio.run(candles.inserir([vela(s.entrada_t - S, "100"), vela(s.vencimento_t - 2 * S, "90")]))
+    liq = Liquidador(repo, candles, _payout, relogio)
+    relogio.definir(s.vencimento_t + 5000)
+    assert asyncio.run(liq.rodar_uma_vez()) == 0
+    asyncio.run(candles.inserir([vela(s.vencimento_t - S, "101")]))
+    assert asyncio.run(liq.rodar_uma_vez()) == 1
+    [r] = asyncio.run(repo.listar(None, None, None, None, 5))
+    assert r.preco_final == Decimal("101") and r.resultado is R.LOSS
+
+
+def test_liquidador_sem_dado_depois_de_60s() -> None:
     repo, candles, relogio, motor = _preparar()
     [s] = asyncio.run(motor.processar("BTCUSDT", janela_1m()))
     liq = Liquidador(repo, candles, _payout, relogio)
@@ -182,22 +250,45 @@ def test_liquidador_espera_dados_atrasados_e_depois_marca_sem_dado() -> None:
     assert r.resultado is R.SEM_DADO and r.preco_final is None
 
 
-def test_liquidador_desliga_publica_ruim_e_alerta_uma_vez() -> None:
-    repo, candles, relogio, motor = _preparar()
-    liq = Liquidador(repo, candles, _payout, relogio)
-    for k in range(101):
-        fim = T0 + (30 + 2 * k) * M
+def _ruins(
+    repo: RepositorioSinaisMemoria,
+    candles: RepositorioCandlesMemoria,
+    relogio: RelogioFixo,
+    motor: MotorSinais,
+    liq: Liquidador,
+    inicio: int,
+    n: int,
+) -> None:
+    for k in range(n):
+        fim = T0 + (inicio + 2 * k) * M
         [s] = asyncio.run(motor.processar("BTCUSDT", janela_1m(fim=fim)))
         preco_final = "99" if k % 5 == 0 else "101"  # VENDA: 20% de acerto
         asyncio.run(
-            candles.inserir([vela(s.decisao_t + S, "100"), vela(s.vencimento_t - S, preco_final)])
+            candles.inserir([vela(s.entrada_t - S, "100"), vela(s.vencimento_t - S, preco_final)])
         )
         relogio.definir(s.vencimento_t + 3000)
         asyncio.run(liq.rodar_uma_vez())
+
+
+def test_liquidador_desliga_publica_ruim_alerta_uma_vez_e_o_rearme_zera_a_janela() -> None:
+    repo, candles, relogio, motor = _preparar()
+    liq = Liquidador(repo, candles, _payout, relogio)
+    _ruins(repo, candles, relogio, motor, liq, 30, 101)
     estado = asyncio.run(repo.estado("teste", "BTCUSDT", Expiracao.M1))
     assert estado is not None and not estado.ligada
-    alertas = asyncio.run(repo.alertas(10))
-    assert [a.nivel for a in alertas] == ["desligamento"]
-    # desligada: os próximos voltam ao modo sombra
+    assert [a.nivel for a in asyncio.run(repo.alertas(10))] == ["desligamento"]
     [s] = asyncio.run(motor.processar("BTCUSDT", janela_1m(fim=T0 + 400 * M)))
     assert s.modo == SOMBRA
+    relogio.definir(s.vencimento_t + 61_000)
+    asyncio.run(liq.rodar_uma_vez())  # SEM_DADO: libera a combinação
+    # Rearme (admin): a janela recomeça; os 100 antigos não desligam de novo
+    from dataclasses import replace
+
+    asyncio.run(
+        repo.definir_estado(
+            replace(estado, ligada=True, alerta_ativo=False, rearmado_em=T0 + 500 * M)
+        )
+    )
+    _ruins(repo, candles, relogio, motor, liq, 500, 10)
+    estado2 = asyncio.run(repo.estado("teste", "BTCUSDT", Expiracao.M1))
+    assert estado2 is not None and estado2.ligada

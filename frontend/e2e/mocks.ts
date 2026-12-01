@@ -179,14 +179,14 @@ export async function simularBackend(page: Page, opcoes: OpcoesBackend = {}) {
         return json(route, 200, prefs);
       case "/api/diario/importar/previa":
         return json(route, 200, {
-          validas: 1, invalidas: 0, duplicadas: 0,
-          linhas: [{ numero: 2, colunas: [], valida: true, erros: [], duplicada: false, dados: { simbolo: "BTCUSDT", direcao: "COMPRA", expiracao: "5m", entrada_t: Date.now() - 3_600_000, valor_centavos: 1000, resultado: "LOSS", payout: null, preco_entrada: null } }],
+          validas: 1, invalidas: 0, duplicadas: 0, possiveis_duplicadas: 0, excedentes: 0,
+          linhas: [{ numero: 2, colunas: [], valida: true, erros: [], duplicada: false, possivel_duplicada: false, dados: { simbolo: "BTCUSDT", direcao: "COMPRA", expiracao: "5m", entrada_t: Date.now() - 3_600_000, valor_centavos: 1000, resultado: "LOSS", payout: null, preco_entrada: null } }],
         });
       case "/api/diario/importar":
         return json(route, 200, { importadas: 1, ignoradas: 0 });
       case "/api/admin/sombra/resumo":
         return json(route, 200, [
-          { estrategia: "situacao:S6a:topo", simbolo: "BTCUSDT", expiracao: "15m", modo: "sombra", n: 12, win: 5, loss: 6, empate: 1, sem_dado: 0, pendentes: 1, taxa: 5 / 11, wilson_inf: 0.21, wilson_sup: 0.72, n_100: 11, taxa_100: 5 / 11, wilson_inf_100: 0.21, wilson_sup_100: 0.72, p_estrela: 1 / 1.86, ligada: true },
+          { estrategia: "situacao:S6a:topo", simbolo: "BTCUSDT", expiracao: "15m", modo: "sombra", n: 12, win: 5, loss: 6, empate: 1, sem_dado: 0, fora_da_janela: 2, fora_da_tolerancia: 0, pendentes: 1, taxa: 5 / 11, wilson_inf: 0.21, wilson_sup: 0.72, n_100: 11, taxa_100: 5 / 11, wilson_inf_100: 0.21, wilson_sup_100: 0.72, p_estrela: 1 / 1.86, ligada: true },
         ]);
       case "/api/admin/sombra/sinais":
         return json(route, 200, (opcoes.sinaisArea ?? sinaisPublicosTeste()).map((x) => ({ ...(x as object), modo: "sombra" })));

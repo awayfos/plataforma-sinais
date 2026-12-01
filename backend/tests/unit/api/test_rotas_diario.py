@@ -146,5 +146,5 @@ def test_admin_ve_so_o_agregado_e_cliente_nao() -> None:
     adm = app.cliente()
     entrar_admin(app, adm)
     r = adm.get("/api/admin/diario/agregado").json()
-    assert r == {"usuarios_consentidos": 0, "minimo_usuarios": 5, "grupos": [], "ocultos": 0}
+    assert r == {"usuarios_consentidos": None, "minimo_usuarios": 5, "grupos": [], "ocultos": 0}
     assert a.get("/api/admin/diario/agregado").status_code == 403

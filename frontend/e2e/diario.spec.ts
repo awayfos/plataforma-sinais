@@ -18,7 +18,7 @@ test("Entrei no terminal registra no diário, com resultado pela Binance e relat
   await expect(page.getByTestId("relatorio-semanal")).toContainText("Seu acerto real nesta semana");
   await page.screenshot({ path: "capturas/diario.jpg", type: "jpeg", quality: 70, fullPage: true });
 
-  await page.getByRole("button", { name: "Importar histórico" }).click();
+  await page.getByRole("tab", { name: "Importar histórico" }).click();
   await page.getByLabel("Tabela copiada da corretora").fill("Data\tAtivo\tDireção\tValor\n30/11/2026 11:00\tBTC\tCompra\t10");
   await page.getByRole("button", { name: "Pré-visualizar" }).click();
   await expect(page.getByTestId("resumo-previa")).toContainText("1 válida(s)");
@@ -31,6 +31,9 @@ test("gestão de risco: equilíbrio, posição fixa e aviso contra martingale", 
   await simularBackend(page);
   await page.goto("/risco");
   await expect(page.getByTestId("aviso-martingale")).toContainText("Não use martingale");
+  await page.getByLabel("Payout (%)").fill("86");
+  await page.getByLabel("Banca (R$)").fill("1.000,00");
+  await page.getByLabel("Risco por operação (%)").fill("1");
   await expect(page.getByTestId("equilibrio")).toContainText("53,76%");
   await expect(page.getByTestId("posicao")).toContainText("R$ 10,00");
   await page.screenshot({ path: "capturas/risco.jpg", type: "jpeg", quality: 70, fullPage: true });

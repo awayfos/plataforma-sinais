@@ -7,7 +7,7 @@ const T = Date.UTC(2026, 10, 30, 15, 0, 0); // 12:00 em Brasília
 const base: SinalAoVivo = {
   id: "s1", estrategia: "modelo_v2:v1", simbolo: "BTCUSDT", expiracao: "15m", direcao: "VENDA",
   modo: "publico", decisao_t: T, janela_ate: T + 5 * 60_000, preco_referencia: "43120.55",
-  tolerancia: "12.5", vencimento_t: T + 15 * 60_000, preco_entrada: null, preco_final: null,
+  tolerancia: "12.5", vencimento_t: T + 15 * 60_000, entrada_t: T + 5_000, preco_entrada: null, preco_final: null,
   resultado: null, liquidado_em: null,
 };
 

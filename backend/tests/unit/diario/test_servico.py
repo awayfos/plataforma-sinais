@@ -63,7 +63,8 @@ def test_toque_editavel_por_5_minutos() -> None:
     e = asyncio.run(s.editar(A, o.id, {"direcao": Direcao.COMPRA, "expiracao": Expiracao.M5}))
     assert e.direcao is Direcao.COMPRA and e.vencimento_t == SEG_12H + 5 * 60_000
     rel.avancar(5 * 60_000 + 1)
-    assert erro(s.editar(A, o.id, {"nota": "x"})).codigo == "edicao_encerrada"
+    assert erro(s.editar(A, o.id, {"direcao": Direcao.VENDA})).codigo == "edicao_encerrada"
+    assert asyncio.run(s.editar(A, o.id, {"nota": "x"})).nota == "x"
 
 
 def test_outro_usuario_recebe_404() -> None:

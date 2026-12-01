@@ -72,3 +72,40 @@ def test_rodada_do_liquidador_isola_falhas() -> None:
     sinais = Liquidador(RepositorioSinaisMemoria(), RepositorioCandlesMemoria(), payout, rel)
     assert asyncio.run(rodada(sinais, diario)) == (0, 0)
     assert asyncio.run(rodada(Quebra(), diario)) == (0, 0)  # type: ignore[arg-type]
+
+
+def test_janela_so_avanca_depois_de_processar_com_sucesso() -> None:
+    """Revisão: falha no motor não avança a janela (a nova tentativa recalcula o minuto)."""
+    candles = RepositorioCandlesMemoria()
+    asyncio.run(candles.inserir([vela(T0 + i * M, "100", M) for i in range(31)]))
+    relogio = RelogioFixo(T0 + 31 * M + 1500)
+    repo = RepositorioSinaisMemoria()
+    motor = MotorSinais([Falsa()], repo, lambda *_: False)
+    falhas = [1]
+    original = motor.processar
+
+    async def instavel(simbolo, velas):  # type: ignore[no-untyped-def]
+        if falhas:
+            falhas.pop()
+            raise RuntimeError("banco caiu")
+        return await original(simbolo, velas)
+
+    motor.processar = instavel  # type: ignore[method-assign]
+    c = ConsumidorSinais(["BTCUSDT"], candles, motor, RelogioFixo(T0 + 30 * M))
+    asyncio.run(c.carregar())  # até o minuto 29
+    c._relogio = relogio
+    import pytest
+
+    with pytest.raises(RuntimeError):
+        asyncio.run(c.processar([evento(30)]))
+    [s] = asyncio.run(c.processar([evento(30)]))  # a nova tentativa processa o mesmo minuto
+    assert s.decisao_t == T0 + 31 * M
+
+
+def test_gc_de_prints_orfaos_no_liquidador() -> None:
+    from sinais.processos.liquidador import GC_PRINTS_MS, limpar_prints
+
+    repo = RepositorioDiarioMemoria()
+    asyncio.run(repo.salvar_print(1, "image/png", b"x", T0))
+    assert asyncio.run(limpar_prints(repo, T0 + GC_PRINTS_MS)) == 0
+    assert asyncio.run(limpar_prints(repo, T0 + GC_PRINTS_MS + 1)) == 1

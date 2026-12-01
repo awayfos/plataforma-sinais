@@ -139,6 +139,7 @@ def _valores(a: Analise) -> set[float]:
         {"est_tendencia": -1.0, "m5_est_tendencia": -1.0, "m15_est_tendencia": 0.0},
         {"ind_rsi": 25.0, "vol_relativo": 0.4, "vol_pressao": -0.5, "pa_lateral": 1.0},
         {"ind_adx": 12.0, "reg_res_toques": 1.0, "est_choch": 1.0},
+        {"ind_adx": 15.0, "pa_lateral": 1.0, "est_bos": 1.0, "est_choch": 0.0},
         {
             f: 0.0
             for f in ("est_tendencia", "m5_est_tendencia", "m15_est_tendencia", "h1_est_tendencia")
@@ -161,6 +162,25 @@ def test_resumo_frases_do_contrato() -> None:
     assert "Preço a 0,4 ATR de uma resistência tocada 5 vezes" in a.resumo
     assert "Preço a 1,25 ATR de um suporte tocado 1 vez" in a.resumo
     assert "RSI em 72,35: região de sobrecompra" in a.resumo
+
+
+def test_lateral_com_tendencia_ou_bos_nao_diz_mercado_lateral() -> None:
+    """Pedido do cliente: alta em 1m/5m/15m + BOS de alta + "Mercado lateral" (ADX 15) se
+    contradizia. Com BOS ou tendência em ≥ 2 tempos, a frase vira força de tendência baixa."""
+    base = {"est_tendencia": 1.0, "m5_est_tendencia": 1.0, "m15_est_tendencia": 1.0,
+            "ind_adx": 15.0, "pa_lateral": 1.0, "est_bos": 1.0, "est_choch": 0.0}  # fmt: skip
+    a = montar_analise("BTCUSDT", linha(**base), "50000.10")
+    assert "Mercado lateral" not in a.resumo
+    assert "Força de tendência baixa (ADX 15) — movimento ainda sem confirmação" in a.resumo
+    assert not any(f.startswith("Tendência fraca") for f in a.resumo)  # sem repetir o ADX
+    # só BOS, sem tendência alinhada
+    so_bos = {**base, "est_tendencia": 0.0, "m5_est_tendencia": 0.0, "m15_est_tendencia": 0.0,
+              "h1_est_tendencia": 0.0}  # fmt: skip
+    assert "Mercado lateral" not in montar_analise("BTCUSDT", linha(**so_bos), "50000.10").resumo
+    # sem BOS e sem tendência alinhada: lateral de verdade
+    lateral = {**so_bos, "est_bos": 0.0}
+    r = montar_analise("BTCUSDT", linha(**lateral), "50000.10").resumo
+    assert "Mercado lateral" in r and not any("sem confirmação" in f for f in r)
 
 
 # ----------------------------------------------------------------- motor ao vivo

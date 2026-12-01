@@ -35,6 +35,7 @@ def gravar(app: App, modo: Modo, i: int = 0, estrategia: str = "situacao:S1:topo
                 Decimal("12.5"),
                 T0 + 30 * M,
                 modo,
+                d + 5000,
             )  # fmt: skip
         )
     )

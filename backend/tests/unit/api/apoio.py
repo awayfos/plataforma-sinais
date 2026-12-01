@@ -63,7 +63,9 @@ def montar(
 
     servicos = Servicos(
         sinais=sinais,
-        diario=ServicoDiario(repo_diario, amb.relogio, precos.get, payout),
+        diario=ServicoDiario(
+            repo_diario, amb.relogio, precos.get, payout, limitar=amb.contador.incrementar
+        ),
         contas=amb.servico,
         admin=ServicoAdmin(amb.servico, ("BTCUSDT", "ETHUSDT")),
         mercado=mercado if mercado is not None else ConsultasMercadoMemoria(candles),

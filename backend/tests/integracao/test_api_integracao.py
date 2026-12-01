@@ -196,7 +196,7 @@ def test_diario_de_a_nunca_aparece_para_b_com_banco_real(amb: Ambiente) -> None:
     assert amb.pedir("so_btc", "GET", "/api/diario/estatisticas").json()["pendentes"] == 1
     # o admin não lê o diário de ninguém, só o agregado (sem consentimento: vazio)
     ag = amb.pedir("admin", "GET", "/api/admin/diario/agregado").json()
-    assert ag["usuarios_consentidos"] == 0 and ag["grupos"] == []
+    assert ag["usuarios_consentidos"] is None and ag["grupos"] == []
     # print gravado no banco, servido só ao dono
     amb.c.cookies.clear()
     png = b"\x89PNG\r\n\x1a\n" + b"\x01" * 100

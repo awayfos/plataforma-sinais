@@ -21,6 +21,12 @@ describe("Gestão de risco", () => {
     });
     const user = userEvent.setup();
     render(<GestaoRisco />);
+    // sem estatísticas no diário: campos vazios (nenhum número de exemplo)
+    expect(screen.getByLabelText("Payout (%)")).toHaveValue("");
+    await user.type(screen.getByLabelText("Payout (%)"), "86");
+    await user.type(screen.getByLabelText("Sua taxa de acerto (%)"), "55");
+    await user.type(screen.getByLabelText("Banca (R$)"), "1.000,00");
+    expect(await screen.findByDisplayValue("1")).toBeInTheDocument(); // risco salvo nas preferências
     expect(screen.getByTestId("equilibrio")).toHaveTextContent("53,76%");
     expect(screen.getByTestId("valor-esperado")).toHaveTextContent("2,3%");
     expect(screen.getByTestId("posicao")).toHaveTextContent("R$ 10,00");

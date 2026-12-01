@@ -7,7 +7,7 @@ import { caminho, simularFetch } from "../apoio/fetch";
 
 const linha: LinhaResumoSombra = {
   estrategia: "situacao:S1:topo", simbolo: "BTCUSDT", expiracao: "15m", modo: "sombra", n: 121, win: 50, loss: 70,
-  empate: 1, sem_dado: 2, pendentes: 1, taxa: 50 / 120, wilson_inf: 0.33, wilson_sup: 0.5, n_100: 100, taxa_100: 0.4,
+  empate: 1, sem_dado: 2, fora_da_janela: 0, fora_da_tolerancia: 0, pendentes: 1, taxa: 50 / 120, wilson_inf: 0.33, wilson_sup: 0.5, n_100: 100, taxa_100: 0.4,
   wilson_inf_100: 0.31, wilson_sup_100: 0.5, p_estrela: 1 / 1.86, ligada: true,
 };
 

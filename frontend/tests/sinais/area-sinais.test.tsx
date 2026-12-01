@@ -8,7 +8,7 @@ const T = Date.UTC(2026, 10, 30, 15, 0, 0);
 const ativo: SinalAoVivo = {
   id: "a", estrategia: "modelo_v2:v1", simbolo: "BTCUSDT", expiracao: "15m", direcao: "VENDA", modo: "publico",
   decisao_t: T, janela_ate: T + 5 * 60_000, preco_referencia: "43120.55", tolerancia: "12.5",
-  vencimento_t: T + 15 * 60_000, preco_entrada: null, preco_final: null, resultado: null, liquidado_em: null,
+  vencimento_t: T + 15 * 60_000, entrada_t: T + 5_000, preco_entrada: null, preco_final: null, resultado: null, liquidado_em: null,
 };
 const liquidados: SinalAoVivo[] = [
   { ...ativo, id: "w", direcao: "COMPRA", decisao_t: T - 3_600_000, resultado: "WIN", preco_final: "43200.1" },

@@ -51,8 +51,9 @@ describe("Lista do diário", () => {
     expect(within(linha).getByText("R$ 17,60")).toBeInTheDocument();
     expect(within(linha).getByRole("button", { name: "Marcar LOSS na operação 7" })).toBeInTheDocument();
     rerender(<ListaOperacoes operacoes={[op]} agora={T + 301_000} aoMudar={() => {}} />);
-    expect(screen.queryByRole("button", { name: "Marcar LOSS na operação 7" })).toBeNull();
-    expect(screen.getByText("Registro fechado (5 min)")).toBeInTheDocument();
+    // revisão #3: o resultado continua corrigível; só horário/preço do toque travam
+    expect(screen.getByRole("button", { name: "Marcar LOSS na operação 7" })).toBeInTheDocument();
+    expect(screen.getByText(/horário e preço travados/)).toBeInTheDocument();
   });
 
   it("marcar resultado manual envia PATCH", async () => {

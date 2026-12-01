@@ -23,6 +23,7 @@ R = ResultadoOperacao
 MAP = Mapeamento(
     colunas={"horario": 0, "ativo": 1, "direcao": 2, "valor": 3, "expiracao": 4, "resultado": 5},
     cabecalho=True,
+    resultado_tipo="lucro_liquido",
 )
 
 
@@ -59,8 +60,9 @@ def test_direcao_expiracao_e_resultado() -> None:
     assert ler_expiracao("5 min") is Expiracao.M5 and ler_expiracao("00:15:00") is Expiracao.M15
     assert ler_expiracao("M1") is Expiracao.M1 and ler_expiracao("1 h") is Expiracao.H1
     assert ler_expiracao("7 min") is None
-    assert ler_resultado("+8,60") is R.WIN and ler_resultado("-10") is R.LOSS
-    assert ler_resultado("0") is R.EMPATE and ler_resultado("Ganho") is R.WIN
+    assert ler_resultado("+8,60", "lucro_liquido") is R.WIN
+    assert ler_resultado("-10", "lucro_liquido") is R.LOSS
+    assert ler_resultado("0", "lucro_liquido") is R.EMPATE and ler_resultado("Ganho") is R.WIN
     assert ler_resultado("devolvido") is R.EMPATE and ler_resultado("?") is None
 
 

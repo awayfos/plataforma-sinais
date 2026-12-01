@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable, Coroutine
+from dataclasses import replace
 from decimal import Decimal
 from typing import Any
 
@@ -35,6 +36,7 @@ def novo(
         tolerancia=Decimal("12.5"),
         vencimento_t=d + 15 * M,
         modo=modo,
+        entrada_t=d + 5000,
     )
 
 
@@ -62,7 +64,9 @@ def pendentes_e_liquidacao(fabrica: Fabrica) -> None:
         a = await repo.inserir(novo(0))
         b = await repo.inserir(novo(10, estrategia="outra"))
         assert a and b
-        assert [s.id for s in await repo.pendentes(T0 + 15 * M)] == [a.id]
+        # pendentes = não liquidados cuja entrada já passou (a recusa por tolerância sai cedo)
+        assert [s.id for s in await repo.pendentes(T0 + 5000)] == [a.id]
+        assert [s.entrada_t for s in await repo.pendentes(T0 + 5000)] == [T0 + 5000]
         assert {s.id for s in await repo.pendentes(T0 + 60 * M)} == {a.id, b.id}
         await repo.liquidar(a.id, Decimal("10.5"), Decimal("10.25"), R.WIN, T0 + 15 * M + 3000)
         [s] = await repo.listar(None, None, T0, T0 + 1, 10)
@@ -129,7 +133,70 @@ def resultados_em_ordem_e_estado_e_alertas(fabrica: Fabrica) -> None:
     _rodar(caso)
 
 
+def fora_da_janela_nasce_liquidado_e_um_publico_por_ativo_e_expiracao(fabrica: Fabrica) -> None:
+    async def caso() -> None:
+        repo = await fabrica()
+        f = await repo.inserir(replace(novo(0), resultado=R.FORA_DA_JANELA))
+        assert f is not None and f.resultado is R.FORA_DA_JANELA and f.liquidado_em == T0
+        assert await repo.pendentes(T0 + 99 * M) == []
+        assert await repo.inserir(novo(1)) is not None  # não ocupa a combinação
+        p = await repo.inserir(novo(2, estrategia="p1", modo=PUBLICO))
+        assert p is not None
+        # outro público no mesmo ativo × expiração (outra estratégia) é recusado pelo banco
+        assert await repo.inserir(novo(3, estrategia="p2", modo=PUBLICO)) is None
+        assert await repo.inserir(novo(3, estrategia="p2", modo=PUBLICO, simbolo="ETHUSDT"))
+
+    _rodar(caso)
+
+
+def resumo_agregado_no_banco_e_estatisticas_publicas(fabrica: Fabrica) -> None:
+    async def caso() -> None:
+        repo = await fabrica()
+        sequencia = [R.LOSS] * 30 + [R.WIN] * 100 + [R.EMPATE, R.SEM_DADO, R.FORA_DA_TOLERANCIA]
+        for i, r in enumerate(sequencia):
+            s = await repo.inserir(novo(i * 20, modo=PUBLICO))
+            assert s
+            await repo.liquidar(s.id, Decimal(1), Decimal(2), r, T0 + i * 20 * M + 16 * M)
+        await repo.inserir(replace(novo(5000), resultado=R.FORA_DA_JANELA))
+        await repo.inserir(novo(6000, modo=PUBLICO))  # pendente
+        [c, j] = sorted(await repo.resumo(), key=lambda x: x.modo)
+        assert (c.modo, j.modo) == (PUBLICO, SOMBRA)
+        assert c.por_resultado == {
+            "LOSS": 30, "WIN": 100, "EMPATE": 1, "SEM_DADO": 1, "FORA_DA_TOLERANCIA": 1,
+            "PENDENTE": 1,
+        }  # fmt: skip
+        assert (c.n_100, c.win_100) == (100, 100)  # só os últimos 100 decididos
+        assert j.por_resultado == {"FORA_DA_JANELA": 1} and j.n_100 == 0
+        [e] = await repo.estatisticas_publicas()
+        assert (e.simbolo, e.expiracao, e.n, e.wins) == ("BTCUSDT", Expiracao.M15, 130, 100)
+        assert e.inicio == T0 and e.fim == T0 + 129 * 20 * M
+
+    _rodar(caso)
+
+
+def resultados_desde_o_rearme(fabrica: Fabrica) -> None:
+    async def caso() -> None:
+        repo = await fabrica()
+        for i, r in enumerate([R.LOSS, R.LOSS, R.WIN]):
+            s = await repo.inserir(novo(i * 20, modo=PUBLICO))
+            assert s
+            await repo.liquidar(s.id, Decimal(1), Decimal(1), r, T0 + i * 20 * M + 16 * M)
+        todos = await repo.resultados("situacao:S1:topo", "BTCUSDT", Expiracao.M15, PUBLICO, 10)
+        assert todos == [R.LOSS, R.LOSS, R.WIN]
+        assert await repo.resultados(
+            "situacao:S1:topo", "BTCUSDT", Expiracao.M15, PUBLICO, 10, desde=T0 + 40 * M
+        ) == [R.WIN]
+        e = EstadoEstrategia("x", "BTCUSDT", Expiracao.M1, True, "rearmada", False, T0, T0)
+        await repo.definir_estado(e)
+        assert await repo.estado("x", "BTCUSDT", Expiracao.M1) == e
+
+    _rodar(caso)
+
+
 CASOS = [
+    fora_da_janela_nasce_liquidado_e_um_publico_por_ativo_e_expiracao,
+    resumo_agregado_no_banco_e_estatisticas_publicas,
+    resultados_desde_o_rearme,
     um_ativo_por_combinacao,
     pendentes_e_liquidacao,
     listar_filtra_por_modo_simbolo_e_periodo,

@@ -107,16 +107,19 @@ def test_restricoes_do_diario_e_do_sinal_no_banco() -> None:
                         ),
                         {"t": tipo, "n": tamanho},
                     )
-        with pytest.raises(IntegrityError):
-            async with engine.begin() as conn:
-                await conn.execute(
-                    text(
-                        "INSERT INTO sinais_ao_vivo (id, estrategia, simbolo, direcao, "
-                        "expiracao_s, decisao_t, janela_ate, preco_referencia, vencimento_t, modo)"
-                        " VALUES ('x', 'e', 'BTCUSDT', 'BUY', 60, now(), now(), 1, "
-                        "now() + interval '1 min', 'vitrine')"
-                    )
-                )
+        sinal = text(
+            "INSERT INTO sinais_ao_vivo (id, estrategia, simbolo, direcao, expiracao_s, "
+            "decisao_t, janela_ate, preco_referencia, vencimento_t, modo, entrada_t) VALUES "
+            "('x', 'e', 'BTCUSDT', 'BUY', 60, now(), now() + make_interval(secs => :j), 1, "
+            "now() + interval '1 min', :modo, now() + interval '5 s')"
+        )
+        # modo desconhecido e janela que passa do vencimento são recusados pelo banco
+        for j, modo in ((0, "vitrine"), (60, "sombra"), (61, "sombra")):
+            with pytest.raises(IntegrityError):
+                async with engine.begin() as conn:
+                    await conn.execute(sinal, {"j": j, "modo": modo})
+        async with engine.begin() as conn:
+            await conn.execute(sinal, {"j": 30, "modo": "sombra"})
         await limpar_contas(engine)
         await engine.dispose()
 
