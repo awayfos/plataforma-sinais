@@ -63,6 +63,83 @@
         "title": "Acesso",
         "type": "object"
       },
+      "AgregadoDiario": {
+        "properties": {
+          "grupos": {
+            "items": {
+              "$ref": "#/components/schemas/GrupoAgregado"
+            },
+            "title": "Grupos",
+            "type": "array"
+          },
+          "minimo_usuarios": {
+            "title": "Minimo Usuarios",
+            "type": "integer"
+          },
+          "ocultos": {
+            "title": "Ocultos",
+            "type": "integer"
+          },
+          "usuarios_consentidos": {
+            "title": "Usuarios Consentidos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "usuarios_consentidos",
+          "minimo_usuarios",
+          "grupos",
+          "ocultos"
+        ],
+        "title": "AgregadoDiario",
+        "type": "object"
+      },
+      "AlertaAdmin": {
+        "properties": {
+          "estrategia": {
+            "title": "Estrategia",
+            "type": "string"
+          },
+          "expiracao": {
+            "$ref": "#/components/schemas/ExpiracaoRotulo"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "mensagem": {
+            "title": "Mensagem",
+            "type": "string"
+          },
+          "nivel": {
+            "enum": [
+              "aviso",
+              "desligamento"
+            ],
+            "title": "Nivel",
+            "type": "string"
+          },
+          "simbolo": {
+            "title": "Simbolo",
+            "type": "string"
+          },
+          "t": {
+            "title": "T",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "t",
+          "nivel",
+          "estrategia",
+          "simbolo",
+          "expiracao",
+          "mensagem"
+        ],
+        "title": "AlertaAdmin",
+        "type": "object"
+      },
       "Analise": {
         "properties": {
           "estrutura": {
@@ -140,6 +217,19 @@
           "resumo"
         ],
         "title": "Analise",
+        "type": "object"
+      },
+      "Apagadas": {
+        "properties": {
+          "apagadas": {
+            "title": "Apagadas",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "apagadas"
+        ],
+        "title": "Apagadas",
         "type": "object"
       },
       "Assinatura": {
@@ -337,6 +427,20 @@
         "title": "CorpoErro",
         "type": "object"
       },
+      "CorretoraRotulo": {
+        "enum": [
+          "exnova",
+          "polarium"
+        ],
+        "type": "string"
+      },
+      "DirecaoOperacao": {
+        "enum": [
+          "COMPRA",
+          "VENDA"
+        ],
+        "type": "string"
+      },
       "EdicaoUsuarioEntrada": {
         "additionalProperties": false,
         "properties": {
@@ -396,6 +500,93 @@
           }
         },
         "title": "EdicaoUsuarioEntrada",
+        "type": "object"
+      },
+      "EntreiEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "direcao": {
+            "$ref": "#/components/schemas/DirecaoOperacao"
+          },
+          "expiracao": {
+            "$ref": "#/components/schemas/ExpiracaoRotulo"
+          },
+          "simbolo": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Simbolo",
+            "type": "string"
+          },
+          "sinal_id": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sinal Id"
+          }
+        },
+        "required": [
+          "simbolo",
+          "direcao",
+          "expiracao"
+        ],
+        "title": "EntreiEntrada",
+        "type": "object"
+      },
+      "EstadoRisco": {
+        "properties": {
+          "dia_inicio": {
+            "title": "Dia Inicio",
+            "type": "integer"
+          },
+          "mensagens": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Mensagens",
+            "type": "array"
+          },
+          "operacoes_dia": {
+            "title": "Operacoes Dia",
+            "type": "integer"
+          },
+          "pare_por_hoje": {
+            "title": "Pare Por Hoje",
+            "type": "boolean"
+          },
+          "perdas_seguidas": {
+            "title": "Perdas Seguidas",
+            "type": "integer"
+          },
+          "resultado_dia_centavos": {
+            "title": "Resultado Dia Centavos",
+            "type": "integer"
+          },
+          "stop_ganho_atingido": {
+            "title": "Stop Ganho Atingido",
+            "type": "boolean"
+          },
+          "stop_perda_atingido": {
+            "title": "Stop Perda Atingido",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "dia_inicio",
+          "operacoes_dia",
+          "resultado_dia_centavos",
+          "perdas_seguidas",
+          "stop_perda_atingido",
+          "stop_ganho_atingido",
+          "pare_por_hoje",
+          "mensagens"
+        ],
+        "title": "EstadoRisco",
         "type": "object"
       },
       "EstatisticaPublica": {
@@ -563,6 +754,182 @@
         ],
         "type": "string"
       },
+      "Grupo": {
+        "properties": {
+          "chave": {
+            "title": "Chave",
+            "type": "string"
+          },
+          "loss": {
+            "title": "Loss",
+            "type": "integer"
+          },
+          "lucro_centavos": {
+            "title": "Lucro Centavos",
+            "type": "integer"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "taxa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxa"
+          },
+          "wilson_inf": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wilson Inf"
+          },
+          "wilson_sup": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wilson Sup"
+          },
+          "win": {
+            "title": "Win",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "chave",
+          "n",
+          "win",
+          "loss",
+          "taxa",
+          "wilson_inf",
+          "wilson_sup",
+          "lucro_centavos"
+        ],
+        "title": "Grupo",
+        "type": "object"
+      },
+      "GrupoAgregado": {
+        "properties": {
+          "expiracao": {
+            "$ref": "#/components/schemas/ExpiracaoRotulo"
+          },
+          "loss": {
+            "title": "Loss",
+            "type": "integer"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "simbolo": {
+            "title": "Simbolo",
+            "type": "string"
+          },
+          "taxa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxa"
+          },
+          "usuarios": {
+            "title": "Usuarios",
+            "type": "integer"
+          },
+          "wilson_inf": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wilson Inf"
+          },
+          "wilson_sup": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wilson Sup"
+          },
+          "win": {
+            "title": "Win",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "simbolo",
+          "expiracao",
+          "usuarios",
+          "n",
+          "win",
+          "loss",
+          "taxa",
+          "wilson_inf",
+          "wilson_sup"
+        ],
+        "title": "GrupoAgregado",
+        "type": "object"
+      },
+      "ImportacaoEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "corretora": {
+            "$ref": "#/components/schemas/CorretoraRotulo"
+          },
+          "mapeamento": {
+            "$ref": "#/components/schemas/MapeamentoColunas"
+          },
+          "print_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Print Id"
+          },
+          "texto": {
+            "maxLength": 200000,
+            "title": "Texto",
+            "type": "string"
+          }
+        },
+        "required": [
+          "corretora",
+          "texto",
+          "mapeamento"
+        ],
+        "title": "ImportacaoEntrada",
+        "type": "object"
+      },
       "Indicadores": {
         "properties": {
           "atr": {
@@ -631,6 +998,204 @@
         "title": "Indicadores",
         "type": "object"
       },
+      "LinhaPrevia": {
+        "properties": {
+          "colunas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Colunas",
+            "type": "array"
+          },
+          "dados": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperacaoImportada"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duplicada": {
+            "title": "Duplicada",
+            "type": "boolean"
+          },
+          "erros": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Erros",
+            "type": "array"
+          },
+          "numero": {
+            "title": "Numero",
+            "type": "integer"
+          },
+          "valida": {
+            "title": "Valida",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "numero",
+          "colunas",
+          "valida",
+          "erros",
+          "duplicada",
+          "dados"
+        ],
+        "title": "LinhaPrevia",
+        "type": "object"
+      },
+      "LinhaResumoSombra": {
+        "properties": {
+          "empate": {
+            "title": "Empate",
+            "type": "integer"
+          },
+          "estrategia": {
+            "title": "Estrategia",
+            "type": "string"
+          },
+          "expiracao": {
+            "$ref": "#/components/schemas/ExpiracaoRotulo"
+          },
+          "ligada": {
+            "title": "Ligada",
+            "type": "boolean"
+          },
+          "loss": {
+            "title": "Loss",
+            "type": "integer"
+          },
+          "modo": {
+            "enum": [
+              "sombra",
+              "publico"
+            ],
+            "title": "Modo",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "n_100": {
+            "title": "N 100",
+            "type": "integer"
+          },
+          "p_estrela": {
+            "title": "P Estrela",
+            "type": "number"
+          },
+          "pendentes": {
+            "title": "Pendentes",
+            "type": "integer"
+          },
+          "sem_dado": {
+            "title": "Sem Dado",
+            "type": "integer"
+          },
+          "simbolo": {
+            "title": "Simbolo",
+            "type": "string"
+          },
+          "taxa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxa"
+          },
+          "taxa_100": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxa 100"
+          },
+          "wilson_inf": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wilson Inf"
+          },
+          "wilson_inf_100": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wilson Inf 100"
+          },
+          "wilson_sup": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wilson Sup"
+          },
+          "wilson_sup_100": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wilson Sup 100"
+          },
+          "win": {
+            "title": "Win",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "estrategia",
+          "simbolo",
+          "expiracao",
+          "modo",
+          "n",
+          "win",
+          "loss",
+          "empate",
+          "sem_dado",
+          "pendentes",
+          "taxa",
+          "wilson_inf",
+          "wilson_sup",
+          "n_100",
+          "taxa_100",
+          "wilson_inf_100",
+          "wilson_sup_100",
+          "p_estrela",
+          "ligada"
+        ],
+        "title": "LinhaResumoSombra",
+        "type": "object"
+      },
       "LoginEntrada": {
         "additionalProperties": false,
         "properties": {
@@ -662,6 +1227,39 @@
           "senha"
         ],
         "title": "LoginEntrada",
+        "type": "object"
+      },
+      "MapeamentoColunas": {
+        "additionalProperties": false,
+        "properties": {
+          "cabecalho": {
+            "default": false,
+            "title": "Cabecalho",
+            "type": "boolean"
+          },
+          "colunas": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "maxProperties": 8,
+            "title": "Colunas",
+            "type": "object"
+          },
+          "expiracao_padrao": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExpiracaoRotulo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "colunas"
+        ],
+        "title": "MapeamentoColunas",
         "type": "object"
       },
       "NovoUsuarioEntrada": {
@@ -715,6 +1313,502 @@
           "plano"
         ],
         "title": "NovoUsuarioEntrada",
+        "type": "object"
+      },
+      "Operacao": {
+        "properties": {
+          "corretora": {
+            "$ref": "#/components/schemas/CorretoraRotulo"
+          },
+          "criado_em": {
+            "title": "Criado Em",
+            "type": "integer"
+          },
+          "direcao": {
+            "$ref": "#/components/schemas/DirecaoOperacao"
+          },
+          "editavel_ate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Editavel Ate"
+          },
+          "entrada_t": {
+            "title": "Entrada T",
+            "type": "integer"
+          },
+          "expiracao": {
+            "$ref": "#/components/schemas/ExpiracaoRotulo"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "lucro_centavos": {
+            "title": "Lucro Centavos",
+            "type": "integer"
+          },
+          "nota": {
+            "title": "Nota",
+            "type": "string"
+          },
+          "origem": {
+            "enum": [
+              "toque",
+              "manual",
+              "importado"
+            ],
+            "title": "Origem",
+            "type": "string"
+          },
+          "payout": {
+            "title": "Payout",
+            "type": "number"
+          },
+          "preco_entrada": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preco Entrada"
+          },
+          "preco_entrada_binance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preco Entrada Binance"
+          },
+          "preco_final": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preco Final"
+          },
+          "print_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Print Id"
+          },
+          "resultado": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResultadoRotulo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resultado_fonte": {
+            "anyOf": [
+              {
+                "enum": [
+                  "binance",
+                  "manual"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resultado Fonte"
+          },
+          "setup": {
+            "title": "Setup",
+            "type": "string"
+          },
+          "simbolo": {
+            "title": "Simbolo",
+            "type": "string"
+          },
+          "sinal_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sinal Id"
+          },
+          "valor_centavos": {
+            "title": "Valor Centavos",
+            "type": "integer"
+          },
+          "vencimento_t": {
+            "title": "Vencimento T",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "simbolo",
+          "direcao",
+          "expiracao",
+          "corretora",
+          "entrada_t",
+          "vencimento_t",
+          "preco_entrada",
+          "valor_centavos",
+          "payout",
+          "origem",
+          "nota",
+          "setup",
+          "sinal_id",
+          "print_id",
+          "resultado",
+          "resultado_fonte",
+          "preco_entrada_binance",
+          "preco_final",
+          "lucro_centavos",
+          "criado_em",
+          "editavel_ate"
+        ],
+        "title": "Operacao",
+        "type": "object"
+      },
+      "OperacaoEdicao": {
+        "additionalProperties": false,
+        "description": "Só os campos enviados mudam. ``resultado: null`` devolve à liquidação automática.",
+        "properties": {
+          "corretora": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CorretoraRotulo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "direcao": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DirecaoOperacao"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "entrada_t": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrada T"
+          },
+          "expiracao": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExpiracaoRotulo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nota": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota"
+          },
+          "payout": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payout"
+          },
+          "preco_entrada": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "pattern": "^\\d+(\\.\\d+)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preco Entrada"
+          },
+          "print_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Print Id"
+          },
+          "resultado": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResultadoRotulo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "setup": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup"
+          },
+          "simbolo": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Simbolo"
+          },
+          "valor_centavos": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valor Centavos"
+          }
+        },
+        "title": "OperacaoEdicao",
+        "type": "object"
+      },
+      "OperacaoEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "corretora": {
+            "$ref": "#/components/schemas/CorretoraRotulo"
+          },
+          "direcao": {
+            "$ref": "#/components/schemas/DirecaoOperacao"
+          },
+          "entrada_t": {
+            "minimum": 0.0,
+            "title": "Entrada T",
+            "type": "integer"
+          },
+          "expiracao": {
+            "$ref": "#/components/schemas/ExpiracaoRotulo"
+          },
+          "nota": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Nota",
+            "type": "string"
+          },
+          "payout": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1.0,
+            "title": "Payout",
+            "type": "number"
+          },
+          "preco_entrada": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "pattern": "^\\d+(\\.\\d+)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preco Entrada"
+          },
+          "print_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Print Id"
+          },
+          "resultado": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResultadoRotulo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "setup": {
+            "default": "",
+            "maxLength": 60,
+            "title": "Setup",
+            "type": "string"
+          },
+          "simbolo": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Simbolo",
+            "type": "string"
+          },
+          "sinal_id": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sinal Id"
+          },
+          "valor_centavos": {
+            "minimum": 0.0,
+            "title": "Valor Centavos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "simbolo",
+          "direcao",
+          "expiracao",
+          "corretora",
+          "entrada_t",
+          "valor_centavos",
+          "payout"
+        ],
+        "title": "OperacaoEntrada",
+        "type": "object"
+      },
+      "OperacaoImportada": {
+        "properties": {
+          "direcao": {
+            "$ref": "#/components/schemas/DirecaoOperacao"
+          },
+          "entrada_t": {
+            "title": "Entrada T",
+            "type": "integer"
+          },
+          "expiracao": {
+            "$ref": "#/components/schemas/ExpiracaoRotulo"
+          },
+          "payout": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payout"
+          },
+          "preco_entrada": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preco Entrada"
+          },
+          "resultado": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResultadoRotulo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "simbolo": {
+            "title": "Simbolo",
+            "type": "string"
+          },
+          "valor_centavos": {
+            "title": "Valor Centavos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "simbolo",
+          "direcao",
+          "expiracao",
+          "entrada_t",
+          "valor_centavos",
+          "resultado",
+          "payout",
+          "preco_entrada"
+        ],
+        "title": "OperacaoImportada",
         "type": "object"
       },
       "Payout": {
@@ -894,38 +1988,140 @@
         "title": "PlanoEntrada",
         "type": "object"
       },
-      "PreferenciasEntrada": {
-        "additionalProperties": false,
+      "Preferencias": {
         "properties": {
-          "layout": {
+          "banca_centavos": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Layout"
+            "title": "Banca Centavos"
           },
-          "modo": {
+          "consentimento_dados": {
+            "title": "Consentimento Dados",
+            "type": "boolean"
+          },
+          "consentimento_em": {
             "anyOf": [
               {
-                "enum": [
-                  "essencial",
-                  "avancado"
-                ],
-                "type": "string"
+                "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Modo"
+            "title": "Consentimento Em"
+          },
+          "corretora": {
+            "$ref": "#/components/schemas/CorretoraRotulo"
+          },
+          "mapeamentos": {
+            "additionalProperties": true,
+            "title": "Mapeamentos",
+            "type": "object"
+          },
+          "max_perdas_seguidas": {
+            "title": "Max Perdas Seguidas",
+            "type": "integer"
+          },
+          "payout": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payout"
+          },
+          "risco_pct": {
+            "title": "Risco Pct",
+            "type": "number"
+          },
+          "stop_ganho_centavos": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Ganho Centavos"
+          },
+          "stop_perda_centavos": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Perda Centavos"
+          },
+          "valor_centavos": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valor Centavos"
           }
         },
-        "title": "PreferenciasEntrada",
+        "required": [
+          "corretora",
+          "payout",
+          "valor_centavos",
+          "banca_centavos",
+          "risco_pct",
+          "stop_perda_centavos",
+          "stop_ganho_centavos",
+          "max_perdas_seguidas",
+          "consentimento_dados",
+          "consentimento_em",
+          "mapeamentos"
+        ],
+        "title": "Preferencias",
+        "type": "object"
+      },
+      "Previa": {
+        "properties": {
+          "duplicadas": {
+            "title": "Duplicadas",
+            "type": "integer"
+          },
+          "invalidas": {
+            "title": "Invalidas",
+            "type": "integer"
+          },
+          "linhas": {
+            "items": {
+              "$ref": "#/components/schemas/LinhaPrevia"
+            },
+            "title": "Linhas",
+            "type": "array"
+          },
+          "validas": {
+            "title": "Validas",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "linhas",
+          "validas",
+          "invalidas",
+          "duplicadas"
+        ],
+        "title": "Previa",
         "type": "object"
       },
       "PriceAction": {
@@ -963,6 +2159,38 @@
           "lateral"
         ],
         "title": "PriceAction",
+        "type": "object"
+      },
+      "Print": {
+        "properties": {
+          "criado_em": {
+            "title": "Criado Em",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "tamanho": {
+            "title": "Tamanho",
+            "type": "integer"
+          },
+          "tipo": {
+            "enum": [
+              "image/png",
+              "image/jpeg"
+            ],
+            "title": "Tipo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tipo",
+          "tamanho",
+          "criado_em"
+        ],
+        "title": "Print",
         "type": "object"
       },
       "RecursosPlano": {
@@ -1129,6 +2357,32 @@
         "title": "RegistroAuditoria",
         "type": "object"
       },
+      "RelatorioSemanal": {
+        "properties": {
+          "anterior": {
+            "$ref": "#/components/schemas/ResumoDiario"
+          },
+          "fim": {
+            "title": "Fim",
+            "type": "integer"
+          },
+          "inicio": {
+            "title": "Inicio",
+            "type": "integer"
+          },
+          "resumo": {
+            "$ref": "#/components/schemas/ResumoDiario"
+          }
+        },
+        "required": [
+          "inicio",
+          "fim",
+          "resumo",
+          "anterior"
+        ],
+        "title": "RelatorioSemanal",
+        "type": "object"
+      },
       "RespostaErro": {
         "properties": {
           "erro": {
@@ -1151,6 +2405,200 @@
           "usuario"
         ],
         "title": "RespostaLogin",
+        "type": "object"
+      },
+      "ResultadoImportacao": {
+        "properties": {
+          "ignoradas": {
+            "title": "Ignoradas",
+            "type": "integer"
+          },
+          "importadas": {
+            "title": "Importadas",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "importadas",
+          "ignoradas"
+        ],
+        "title": "ResultadoImportacao",
+        "type": "object"
+      },
+      "ResultadoRotulo": {
+        "enum": [
+          "WIN",
+          "LOSS",
+          "EMPATE",
+          "SEM_DADO"
+        ],
+        "type": "string"
+      },
+      "ResumoDiario": {
+        "properties": {
+          "acima_do_equilibrio": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acima Do Equilibrio"
+          },
+          "apostado_centavos": {
+            "title": "Apostado Centavos",
+            "type": "integer"
+          },
+          "empate": {
+            "title": "Empate",
+            "type": "integer"
+          },
+          "equilibrio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Equilibrio"
+          },
+          "loss": {
+            "title": "Loss",
+            "type": "integer"
+          },
+          "lucro_centavos": {
+            "title": "Lucro Centavos",
+            "type": "integer"
+          },
+          "maior_seq_loss": {
+            "title": "Maior Seq Loss",
+            "type": "integer"
+          },
+          "maior_seq_win": {
+            "title": "Maior Seq Win",
+            "type": "integer"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "payout_medio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payout Medio"
+          },
+          "pendentes": {
+            "title": "Pendentes",
+            "type": "integer"
+          },
+          "por_dia_semana": {
+            "items": {
+              "$ref": "#/components/schemas/Grupo"
+            },
+            "title": "Por Dia Semana",
+            "type": "array"
+          },
+          "por_expiracao": {
+            "items": {
+              "$ref": "#/components/schemas/Grupo"
+            },
+            "title": "Por Expiracao",
+            "type": "array"
+          },
+          "por_hora": {
+            "items": {
+              "$ref": "#/components/schemas/Grupo"
+            },
+            "title": "Por Hora",
+            "type": "array"
+          },
+          "por_setup": {
+            "items": {
+              "$ref": "#/components/schemas/Grupo"
+            },
+            "title": "Por Setup",
+            "type": "array"
+          },
+          "sem_dado": {
+            "title": "Sem Dado",
+            "type": "integer"
+          },
+          "seq_atual": {
+            "title": "Seq Atual",
+            "type": "integer"
+          },
+          "taxa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxa"
+          },
+          "wilson_inf": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wilson Inf"
+          },
+          "wilson_sup": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wilson Sup"
+          },
+          "win": {
+            "title": "Win",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n",
+          "win",
+          "loss",
+          "empate",
+          "sem_dado",
+          "pendentes",
+          "taxa",
+          "wilson_inf",
+          "wilson_sup",
+          "lucro_centavos",
+          "apostado_centavos",
+          "payout_medio",
+          "equilibrio",
+          "acima_do_equilibrio",
+          "maior_seq_win",
+          "maior_seq_loss",
+          "seq_atual",
+          "por_expiracao",
+          "por_hora",
+          "por_dia_semana",
+          "por_setup"
+        ],
+        "title": "ResumoDiario",
         "type": "object"
       },
       "SenhaEntrada": {
@@ -1284,6 +2732,125 @@
         "title": "Sinal",
         "type": "object"
       },
+      "SinalAoVivo": {
+        "properties": {
+          "decisao_t": {
+            "title": "Decisao T",
+            "type": "integer"
+          },
+          "direcao": {
+            "$ref": "#/components/schemas/DirecaoOperacao"
+          },
+          "estrategia": {
+            "title": "Estrategia",
+            "type": "string"
+          },
+          "expiracao": {
+            "$ref": "#/components/schemas/ExpiracaoRotulo"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "janela_ate": {
+            "title": "Janela Ate",
+            "type": "integer"
+          },
+          "liquidado_em": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Liquidado Em"
+          },
+          "modo": {
+            "enum": [
+              "sombra",
+              "publico"
+            ],
+            "title": "Modo",
+            "type": "string"
+          },
+          "preco_entrada": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preco Entrada"
+          },
+          "preco_final": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preco Final"
+          },
+          "preco_referencia": {
+            "title": "Preco Referencia",
+            "type": "string"
+          },
+          "resultado": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResultadoRotulo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "simbolo": {
+            "title": "Simbolo",
+            "type": "string"
+          },
+          "tolerancia": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tolerancia"
+          },
+          "vencimento_t": {
+            "title": "Vencimento T",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "estrategia",
+          "simbolo",
+          "expiracao",
+          "direcao",
+          "modo",
+          "decisao_t",
+          "janela_ate",
+          "preco_referencia",
+          "tolerancia",
+          "vencimento_t",
+          "preco_entrada",
+          "preco_final",
+          "resultado",
+          "liquidado_em"
+        ],
+        "title": "SinalAoVivo",
+        "type": "object"
+      },
       "SinalHistorico": {
         "properties": {
           "apertado": {
@@ -1306,6 +2873,17 @@
             "title": "Direcao",
             "type": "string"
           },
+          "estrategia": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estrategia"
+          },
           "expiracao": {
             "$ref": "#/components/schemas/ExpiracaoRotulo"
           },
@@ -1317,6 +2895,39 @@
             "title": "Id",
             "type": "string"
           },
+          "janela_ate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Janela Ate"
+          },
+          "preco_entrada": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preco Entrada"
+          },
+          "preco_final": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preco Final"
+          },
           "preco_referencia": {
             "title": "Preco Referencia",
             "type": "string"
@@ -1327,7 +2938,7 @@
                 "enum": [
                   "WIN",
                   "LOSS",
-                  "TIE",
+                  "EMPATE",
                   "SEM_DADO"
                 ],
                 "type": "string"
@@ -1341,6 +2952,17 @@
           "simbolo": {
             "title": "Simbolo",
             "type": "string"
+          },
+          "vencimento_t": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vencimento T"
           }
         },
         "required": [
@@ -1522,6 +3144,131 @@
         ],
         "title": "VolumeAnalise",
         "type": "object"
+      },
+      "sinais__api__esquemas__PreferenciasEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "layout": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layout"
+          },
+          "modo": {
+            "anyOf": [
+              {
+                "enum": [
+                  "essencial",
+                  "avancado"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modo"
+          }
+        },
+        "title": "PreferenciasEntrada",
+        "type": "object"
+      },
+      "sinais__api__esquemas_operacoes__PreferenciasEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "banca_centavos": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Banca Centavos"
+          },
+          "consentimento_dados": {
+            "default": false,
+            "title": "Consentimento Dados",
+            "type": "boolean"
+          },
+          "corretora": {
+            "$ref": "#/components/schemas/CorretoraRotulo",
+            "default": "exnova"
+          },
+          "max_perdas_seguidas": {
+            "default": 3,
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Max Perdas Seguidas",
+            "type": "integer"
+          },
+          "payout": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payout"
+          },
+          "risco_pct": {
+            "default": 1.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 10.0,
+            "title": "Risco Pct",
+            "type": "number"
+          },
+          "stop_ganho_centavos": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Ganho Centavos"
+          },
+          "stop_perda_centavos": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Perda Centavos"
+          },
+          "valor_centavos": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valor Centavos"
+          }
+        },
+        "title": "PreferenciasEntrada",
+        "type": "object"
       }
     }
   },
@@ -1619,6 +3366,81 @@
           }
         },
         "summary": "Acessos",
+        "tags": [
+          "administração"
+        ]
+      }
+    },
+    "/api/admin/alertas": {
+      "get": {
+        "operationId": "alertas_api_admin_alertas_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AlertaAdmin"
+                  },
+                  "title": "Response Alertas Api Admin Alertas Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Alertas",
         "tags": [
           "administração"
         ]
@@ -2035,6 +3857,271 @@
         ]
       }
     },
+    "/api/admin/corretoras/{corretora}/payout": {
+      "get": {
+        "description": "Payout vigente por corretora (a Polarium usa as regras da Exnova como hipótese).",
+        "operationId": "payout_corretora_api_admin_corretoras__corretora__payout_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "corretora",
+            "required": true,
+            "schema": {
+              "enum": [
+                "exnova",
+                "polarium"
+              ],
+              "title": "Corretora",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Payout"
+                  },
+                  "title": "Response Payout Corretora Api Admin Corretoras  Corretora  Payout Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Payout Corretora",
+        "tags": [
+          "administração"
+        ]
+      },
+      "put": {
+        "operationId": "substituir_payout_corretora_api_admin_corretoras__corretora__payout_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "corretora",
+            "required": true,
+            "schema": {
+              "enum": [
+                "exnova",
+                "polarium"
+              ],
+              "title": "Corretora",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/Payout"
+                },
+                "title": "Corpo",
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Payout"
+                  },
+                  "title": "Response Substituir Payout Corretora Api Admin Corretoras  Corretora  Payout Put",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Substituir Payout Corretora",
+        "tags": [
+          "administração"
+        ]
+      }
+    },
+    "/api/admin/diario/agregado": {
+      "get": {
+        "description": "Só quem consentiu, sem nenhum dado individual; grupos com menos de 5 usuários ocultos.",
+        "operationId": "agregado_diario_api_admin_diario_agregado_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgregadoDiario"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Agregado Diario",
+        "tags": [
+          "administração"
+        ]
+      }
+    },
     "/api/admin/planos": {
       "get": {
         "operationId": "listar_planos_api_admin_planos_get",
@@ -2431,6 +4518,209 @@
           }
         },
         "summary": "Qualidade",
+        "tags": [
+          "administração"
+        ]
+      }
+    },
+    "/api/admin/sombra/resumo": {
+      "get": {
+        "description": "Taxa de acerto por estratégia × ativo × expiração × modo, com Wilson 95% (total e dos\núltimos 100 decididos) contra o equilíbrio do payout vigente da Exnova.",
+        "operationId": "resumo_api_admin_sombra_resumo_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LinhaResumoSombra"
+                  },
+                  "title": "Response Resumo Api Admin Sombra Resumo Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Resumo",
+        "tags": [
+          "administração"
+        ]
+      }
+    },
+    "/api/admin/sombra/sinais": {
+      "get": {
+        "operationId": "sinais_sombra_api_admin_sombra_sinais_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "simbolo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Simbolo"
+            }
+          },
+          {
+            "in": "query",
+            "name": "modo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "sombra",
+                    "publico"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Modo"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limite",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limite",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SinalAoVivo"
+                  },
+                  "title": "Response Sinais Sombra Api Admin Sombra Sinais Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Sinais Sombra",
         "tags": [
           "administração"
         ]
@@ -3184,6 +5474,1385 @@
         ]
       }
     },
+    "/api/diario": {
+      "delete": {
+        "description": "Apaga o diário inteiro do usuário (operações, prints e preferências; LGPD).",
+        "operationId": "apagar_tudo_api_diario_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Apagadas"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Apagar Tudo",
+        "tags": [
+          "diário"
+        ]
+      }
+    },
+    "/api/diario/entrei": {
+      "post": {
+        "description": "Um toque: horário do servidor, preço ao vivo, corretora/payout/valor das preferências.",
+        "operationId": "entrei_api_diario_entrei_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntreiEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operacao"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Entrei",
+        "tags": [
+          "diário"
+        ]
+      }
+    },
+    "/api/diario/estatisticas": {
+      "get": {
+        "operationId": "estatisticas_api_diario_estatisticas_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "inicio",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Inicio"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fim",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fim"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumoDiario"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Estatisticas",
+        "tags": [
+          "diário"
+        ]
+      }
+    },
+    "/api/diario/exportar.csv": {
+      "get": {
+        "operationId": "exportar_api_diario_exportar_csv_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {}
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Exportar",
+        "tags": [
+          "diário"
+        ]
+      }
+    },
+    "/api/diario/importar": {
+      "post": {
+        "operationId": "importar_api_diario_importar_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportacaoEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoImportacao"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Importar",
+        "tags": [
+          "diário"
+        ]
+      }
+    },
+    "/api/diario/importar/previa": {
+      "post": {
+        "description": "Prévia linha a linha (nada é gravado além do mapeamento, salvo por corretora).",
+        "operationId": "previa_api_diario_importar_previa_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportacaoEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Previa"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Previa",
+        "tags": [
+          "diário"
+        ]
+      }
+    },
+    "/api/diario/operacoes": {
+      "get": {
+        "operationId": "listar_api_diario_operacoes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "inicio",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Inicio"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fim",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fim"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Operacao"
+                  },
+                  "title": "Response Listar Api Diario Operacoes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Listar",
+        "tags": [
+          "diário"
+        ]
+      },
+      "post": {
+        "operationId": "criar_api_diario_operacoes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperacaoEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operacao"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Criar",
+        "tags": [
+          "diário"
+        ]
+      }
+    },
+    "/api/diario/operacoes/{operacao_id}": {
+      "delete": {
+        "operationId": "apagar_api_diario_operacoes__operacao_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "operacao_id",
+            "required": true,
+            "schema": {
+              "title": "Operacao Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Apagar",
+        "tags": [
+          "diário"
+        ]
+      },
+      "patch": {
+        "operationId": "editar_api_diario_operacoes__operacao_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "operacao_id",
+            "required": true,
+            "schema": {
+              "title": "Operacao Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperacaoEdicao"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operacao"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Editar",
+        "tags": [
+          "diário"
+        ]
+      }
+    },
+    "/api/diario/preferencias": {
+      "get": {
+        "operationId": "preferencias_api_diario_preferencias_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preferencias"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Preferencias",
+        "tags": [
+          "diário"
+        ]
+      },
+      "put": {
+        "operationId": "salvar_preferencias_api_diario_preferencias_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/sinais__api__esquemas_operacoes__PreferenciasEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preferencias"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Salvar Preferencias",
+        "tags": [
+          "diário"
+        ]
+      }
+    },
+    "/api/diario/prints": {
+      "get": {
+        "operationId": "listar_prints_api_diario_prints_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Print"
+                  },
+                  "title": "Response Listar Prints Api Diario Prints Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Listar Prints",
+        "tags": [
+          "diário"
+        ]
+      },
+      "post": {
+        "description": "Corpo = os bytes da imagem (PNG ou JPEG, até 2 MB), conferidos pelos bytes mágicos.",
+        "operationId": "enviar_print_api_diario_prints_post",
+        "requestBody": {
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Print"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Enviar Print",
+        "tags": [
+          "diário"
+        ]
+      }
+    },
+    "/api/diario/prints/{print_id}": {
+      "get": {
+        "operationId": "obter_print_api_diario_prints__print_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "print_id",
+            "required": true,
+            "schema": {
+              "title": "Print Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {},
+              "image/png": {}
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Obter Print",
+        "tags": [
+          "diário"
+        ]
+      }
+    },
+    "/api/diario/relatorio-semanal": {
+      "get": {
+        "operationId": "relatorio_api_diario_relatorio_semanal_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelatorioSemanal"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Relatorio",
+        "tags": [
+          "diário"
+        ]
+      }
+    },
+    "/api/diario/risco": {
+      "get": {
+        "operationId": "risco_api_diario_risco_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadoRisco"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Risco",
+        "tags": [
+          "diário"
+        ]
+      }
+    },
     "/api/eu": {
       "get": {
         "operationId": "eu_api_eu_get",
@@ -3262,7 +6931,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PreferenciasEntrada"
+                "$ref": "#/components/schemas/sinais__api__esquemas__PreferenciasEntrada"
               }
             }
           },
@@ -3412,7 +7081,7 @@
     },
     "/api/publico/estatisticas": {
       "get": {
-        "description": "Por ativo e expiração (n, taxa, período). Vazio até existirem sinais liquidados.",
+        "description": "Por ativo e expiração: ``n`` = sinais públicos decididos (WIN + LOSS), ``taxa``\n= WIN / n e o período. Só sinais públicos liquidados; vazio até existirem.",
         "operationId": "estatisticas_api_publico_estatisticas_get",
         "responses": {
           "200": {
@@ -3438,6 +7107,7 @@
     },
     "/api/sinais": {
       "get": {
+        "description": "AGUARDAR em toda expiração até existir sinal **público** (estratégia aprovada) ativo.\nSinais em modo sombra nunca aparecem aqui.",
         "operationId": "sinais_api_sinais_get",
         "parameters": [
           {
@@ -3524,9 +7194,117 @@
         ]
       }
     },
+    "/api/sinais/area": {
+      "get": {
+        "description": "Área de sinais: sinais **públicos** (ativos e liquidados), do mais novo para o mais\nantigo, com entrada, vencimento, preço final e resultado. Vazio até haver estratégia\naprovada.",
+        "operationId": "area_sinais_api_sinais_area_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "simbolo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Simbolo"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limite",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limite",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SinalAoVivo"
+                  },
+                  "title": "Response Area Sinais Api Sinais Area Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Area Sinais",
+        "tags": [
+          "mercado"
+        ]
+      }
+    },
     "/api/sinais/historico": {
       "get": {
-        "description": "Sinais emitidos e liquidados. Sem ``simbolo``: todos os ativos do plano do usuário.\nVazio até o motor de sinais ao vivo gravar o primeiro.",
+        "description": "Sinais públicos emitidos (os em modo sombra ficam só no admin). Sem ``simbolo``: todos\nos ativos do plano do usuário. Vazio até haver estratégia aprovada.",
         "operationId": "historico_api_sinais_historico_get",
         "parameters": [
           {
