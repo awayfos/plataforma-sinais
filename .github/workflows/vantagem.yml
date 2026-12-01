@@ -3,7 +3,8 @@ name: Vantagem 15m
 # Fase 6d: walk-forward de 15m/30m com derivativos, entrada na janela, meta-rotulagem, radar e busca
 # de indicadores (pré-registro: docs/laboratorio/2026-11-29-vantagem-15m-pre-registro.md). Um job por
 # ativo grava as operações como artefato interno; o job de consolidação junta os dois e imprime o
-# relatório no log. Disparo manual.
+# relatório no log. Disparo manual. Confirmatória (a partir de ~2027-05-16): argumentos
+# "--inicio 2026-04 --fim 2027-04 --novos-desde 2026-11" e extra_ativo "--congelar=".
 on:
   workflow_dispatch:
     inputs:
@@ -13,14 +14,10 @@ on:
       extra_ativo:
         description: "Argumentos só do job de ativo (ex.: --congelar 2026-11)"
         default: "--congelar 2026-11"
-  # TEMPORÁRIO: roda a partir do ramo da Fase 6d (workflow_dispatch só vale para a main).
-  push:
-    branches: [fase-06d-vantagem-15m]
-    paths: [.github/workflows/vantagem.yml]
 
 env:
-  ARGUMENTOS: ${{ inputs.argumentos || '--inicio 2024-11 --fim 2026-10' }}
-  EXTRA_ATIVO: ${{ inputs.extra_ativo || '--congelar 2026-11' }}
+  ARGUMENTOS: ${{ inputs.argumentos }}
+  EXTRA_ATIVO: ${{ inputs.extra_ativo }}
 
 jobs:
   ativo:

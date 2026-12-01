@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import Any
 
 import pandas as pd
@@ -20,6 +21,7 @@ from sinais.vantagem.curva import (
     dias_dos_meses,
     melhor_celula,
     pareado,
+    resumo,
 )
 
 ATIVOS = ("BTCUSDT", "ETHUSDT")
@@ -123,6 +125,54 @@ def cartao_exemplo(ops: pd.DataFrame, x: Linha, exp_min: int, corte_min: int) ->
         float(u["prob"]) if "prob" in u and pd.notna(u["prob"]) else math.nan,
     )
     return c.texto()
+
+
+# Pré-registro confirmatório:
+# docs/laboratorio/2026-12-01-vantagem-15m-pre-registro-confirmatorio.md
+REGISTRADAS = (
+    ("15m", "B", "ETHUSDT", "5%"),
+    ("15m", "B", "ETHUSDT", "10%"),
+    ("30m", "B", "ETHUSDT", "2%"),
+)
+
+
+def secao_confirmatoria(conf: pd.DataFrame, payout: float) -> list[str]:
+    """Família confirmatória em meses novos: as 3 linhas registradas, BH sobre as 3 e os critérios
+    do projeto (§13.3)."""
+    if conf.empty:
+        return []
+    p_eq = ponto_equilibrio(payout)
+    meses = sorted(conf["mes"].unique().tolist())
+    dias = dias_dos_meses(meses)
+    linhas = []
+    for exp, cfg, ativo, nivel in REGISTRADAS:
+        sel = conf[(conf["exp"] == exp) & (conf["config"] == cfg) & (conf["ativo"] == ativo)]
+        sel = sel[sel["nivel"] == nivel]
+        linhas.append(replace(resumo(sel, payout, dias, cfg, ativo, nivel), familia=exp))
+    linhas = aplicar_bh(linhas, "confirmatória")
+    s = [
+        "",
+        f"## CONFIRMATÓRIA em meses novos ({', '.join(meses)}; {dias:.0f} dias)",
+        "",
+        *tabela(linhas),
+        "",
+        "| Linha | n ≥ 300 | Wilson inf. > equilíbrio + 1 p.p. | ≥ 70% dos meses acima | BH "
+        "| Passa |",
+        "|---|---|---|---|---|---|",
+    ]
+    for (exp, cfg, ativo, nivel), x in zip(REGISTRADAS, linhas, strict=True):
+        c = [
+            x.n >= N_MIN_SIGNIFICATIVO,
+            x.wilson_inf > p_eq + 0.01,
+            not math.isnan(x.meses_acima) and x.meses_acima >= 0.7,
+            x.bh,
+        ]
+        s.append(
+            f"| {cfg} {ativo} {exp} {nivel} | "
+            + " | ".join("sim" if v else "não" for v in c)
+            + f" | **{'sim' if all(c) else 'não'}** |"
+        )
+    return s
 
 
 def tabela_recuo(d: pd.DataFrame, payout: float) -> list[str]:
@@ -262,6 +312,7 @@ def gerar(
             ]
             cf = [c for c in ("B", "C", "C2", "R", "I") if c in set(v["config"])]
             s += tabela([x for x in _ordenar(curva(v, payout, dv, cf, ATIVOS)) if x.nivel != "50%"])
+    s += secao_confirmatoria(ops[ops["conjunto"] == "confirmatoria"], payout)
     todas = [x for k in ("15m", "30m") for x in secoes.get(k, [])]
     s += [
         "",

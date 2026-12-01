@@ -104,3 +104,17 @@ def test_relatorio_a_partir_das_operacoes() -> None:
     assert "Radar dos últimos 15 minutos" in texto
     assert "recuo (C2) vs imediata (C)" in texto
     assert "Cartão" in texto and "% de chance" in texto
+
+
+def test_secao_confirmatoria() -> None:
+    from sinais.vantagem.relatorio import secao_confirmatoria
+
+    regra = EXNOVA.regras[Expiracao.M15]
+    r = avaliar(
+        _dados(True), regra, "15m", 0.86, _dobras(), None, T0, log=lambda _: None, novos_desde=T0
+    )
+    ops = pd.concat(r.operacoes).assign(ativo="ETHUSDT")
+    assert set(ops["conjunto"]) == {"confirmatoria"}
+    texto = "\n".join(secao_confirmatoria(ops, 0.86))
+    assert "CONFIRMATÓRIA em meses novos" in texto
+    assert "| B ETHUSDT 15m 5% |" in texto and "| B ETHUSDT 30m 2% |" in texto
