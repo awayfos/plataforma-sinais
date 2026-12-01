@@ -1,0 +1,93 @@
+name: Deploy (produção)
+
+# Publica a versão escolhida na VM de produção por SSH. Rodar à mão: Actions → "Deploy
+# (produção)" → Run workflow. O código vai do GitHub para a VM pelo próprio workflow (a VM não
+# precisa de acesso ao repositório). Segredos do repositório (Settings → Secrets and variables →
+# Actions), explicados em docs/PRODUCAO.md:
+#   SINAIS_SSH_HOST         IP público ou domínio da VM
+#   SINAIS_SSH_USUARIO      usuário do SSH (Oracle Ubuntu: ubuntu)
+#   SINAIS_SSH_CHAVE        chave privada SSH (conteúdo inteiro do arquivo)
+#   SINAIS_SSH_KNOWN_HOSTS  (recomendado) linha do known_hosts da VM; sem ela, confia na 1ª vez
+#   SINAIS_SSH_PORTA        (opcional) porta do SSH, padrão 22
+# Nenhum segredo da aplicação passa por aqui: eles ficam só no .env.producao da VM.
+on:
+  workflow_dispatch:
+    inputs:
+      acao:
+        description: "instalar (primeira vez) ou atualizar"
+        type: choice
+        options: [atualizar, instalar]
+        default: atualizar
+      dominio:
+        description: "Só para instalar: domínio já apontado para a VM (vazio = endereço grátis <ip>.sslip.io)"
+        required: false
+        default: ""
+      email:
+        description: "Só para instalar: e-mail para o certificado HTTPS"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-producao
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: producao
+    timeout-minutes: 60
+    env:
+      HOST: ${{ secrets.SINAIS_SSH_HOST }}
+      USUARIO: ${{ secrets.SINAIS_SSH_USUARIO }}
+      PORTA: ${{ secrets.SINAIS_SSH_PORTA || '22' }}
+      DESTINO: /opt/plataforma-sinais
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Chave SSH
+        env:
+          CHAVE: ${{ secrets.SINAIS_SSH_CHAVE }}
+          CONHECIDOS: ${{ secrets.SINAIS_SSH_KNOWN_HOSTS }}
+        run: |
+          [ -n "$HOST" ] && [ -n "$USUARIO" ] && [ -n "$CHAVE" ] || { echo "Faltam segredos SINAIS_SSH_* (docs/PRODUCAO.md)"; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$CHAVE" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          if [ -n "$CONHECIDOS" ]; then
+            printf '%s\n' "$CONHECIDOS" > ~/.ssh/known_hosts
+          else
+            echo "::warning::SINAIS_SSH_KNOWN_HOSTS não definido: confiando na chave do servidor nesta conexão."
+            ssh-keyscan -p "$PORTA" "$HOST" > ~/.ssh/known_hosts 2>/dev/null
+          fi
+          printf 'Host vm\n  HostName %s\n  User %s\n  Port %s\n  IdentityFile ~/.ssh/id_deploy\n  ServerAliveInterval 30\n' \
+            "$HOST" "$USUARIO" "$PORTA" > ~/.ssh/config
+      - name: Copia o código para a VM
+        run: |
+          ssh vm "command -v rsync >/dev/null || sudo apt-get install -y -qq rsync; sudo mkdir -p $DESTINO"
+          rsync -az --delete --rsync-path="sudo rsync" \
+            --exclude .env.producao --exclude infra/producao/rclone/rclone.conf \
+            --exclude node_modules --exclude .next --exclude .venv \
+            ./ "vm:$DESTINO/"
+      - name: Instala ou atualiza
+        env:
+          ACAO: ${{ inputs.acao }}
+          DOMINIO: ${{ inputs.dominio }}
+          EMAIL: ${{ inputs.email }}
+        run: |
+          if [ "$ACAO" = instalar ]; then
+            args=""
+            [ -n "$DOMINIO" ] && args="$args --dominio $(printf '%q' "$DOMINIO")"
+            [ -n "$EMAIL" ] && args="$args --email $(printf '%q' "$EMAIL")"
+            ssh vm "sudo $DESTINO/infra/producao/instalar.sh $args"
+          else
+            ssh vm "sudo $DESTINO/infra/producao/atualizar.sh --sem-git"
+          fi
+      - name: Confere o site
+        run: |
+          dominio=$(ssh vm "sudo grep -E '^SINAIS_DOMINIO=' $DESTINO/.env.producao | cut -d= -f2")
+          curl -fsS --retry 10 --retry-delay 6 --retry-all-errors "https://$dominio/api/saude"
+          echo
+          echo "## Produção no ar: https://$dominio" >> "$GITHUB_STEP_SUMMARY"

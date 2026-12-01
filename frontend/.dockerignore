@@ -1,0 +1,8 @@
+node_modules
+.next
+capturas
+playwright-report*
+test-results
+e2e
+e2e-real
+tests
