@@ -164,6 +164,7 @@ async def _ativo(a: argparse.Namespace) -> None:  # pragma: no cover - rede e da
     dobras_ = dobras_fase(inicio_ms, fim_excl)
     congelar = dobra_congelada(_ms(a.congelar)) if a.congelar else None
     holdout = _ms(a.holdout_desde)
+    novos = _ms(a.novos_desde) if a.novos_desde else None
     log(f"{len(dobras_)} dobras: testes de {pd.Timestamp(dobras_[0].teste[0], unit='ms'):%Y-%m} "
         f"a {pd.Timestamp(dobras_[-1].teste[0], unit='ms'):%Y-%m}")  # fmt: skip
     del fim_ms
@@ -171,7 +172,9 @@ async def _ativo(a: argparse.Namespace) -> None:  # pragma: no cover - rede e da
     for nome, exp in (("15m", Expiracao.M15), ("30m", Expiracao.M30)):
         if nome not in a.expiracoes:
             continue
-        r = avaliar(dados, EXNOVA.regras[exp], nome, a.payout, dobras_, congelar, holdout, log)
+        r = avaliar(
+            dados, EXNOVA.regras[exp], nome, a.payout, dobras_, congelar, holdout, log, novos
+        )
         todas_ops += r.operacoes
         escolhas += r.escolhas
         if r.congelado:
@@ -213,7 +216,7 @@ async def _ativo(a: argparse.Namespace) -> None:  # pragma: no cover - rede e da
 
 
 def _consolidar(a: argparse.Namespace) -> None:  # pragma: no cover - dados reais
-    from sinais.vantagem.avaliacao import dobras_fase
+    from sinais.vantagem.avaliacao import dobras_fase, rotulo_conjunto
     from sinais.vantagem.relatorio import gerar
     from sinais.vantagem.situacoes_meta import avaliar_familias
 
@@ -236,8 +239,11 @@ def _consolidar(a: argparse.Namespace) -> None:  # pragma: no cover - dados reai
     mes_de = {d.teste[0]: pd.Timestamp(d.teste[0], unit="ms").strftime("%Y-%m") for d in dobras_}
     sit = avaliar_familias(meta, x, dobras_, mes_de)
     if not sit.empty:
-        sit["conjunto"] = np.where(sit["decisao"] >= _ms(a.holdout_desde), "holdout_visto",
-                                   "descoberta")  # fmt: skip
+        novos = _ms(a.novos_desde) if a.novos_desde else None
+        sit["conjunto"] = [
+            rotulo_conjunto(int(t), _ms(a.holdout_desde), novos)
+            for t in sit["mes"].map(lambda m: _ms(str(m)))
+        ]
         todas = pd.concat([todas, sit], ignore_index=True)
     log(f"consolidação: {len(todas)} registros")
     if a.fumaca:
@@ -272,6 +278,7 @@ def main() -> None:  # pragma: no cover
         q.add_argument("--inicio", default=INICIO_PADRAO)
         q.add_argument("--fim", default=FIM_PADRAO)
         q.add_argument("--holdout-desde", default="2026-08")
+        q.add_argument("--novos-desde", default="2026-11", help="meses novos (confirmatória)")
         q.add_argument("--payout", type=float, default=0.86)
         q.add_argument("--saida", type=Path, default=Path("saida"))
         q.add_argument("--fumaca", action="store_true")

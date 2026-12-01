@@ -19,8 +19,8 @@ on:
     paths: [.github/workflows/vantagem.yml]
 
 env:
-  ARGUMENTOS: ${{ inputs.argumentos || '--inicio 2024-11 --fim 2025-07 --fumaca' }}
-  EXTRA_ATIVO: ${{ inputs.extra_ativo || '--congelar=' }}
+  ARGUMENTOS: ${{ inputs.argumentos || '--inicio 2024-11 --fim 2026-10' }}
+  EXTRA_ATIVO: ${{ inputs.extra_ativo || '--congelar 2026-11' }}
 
 jobs:
   ativo:

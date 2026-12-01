@@ -266,6 +266,7 @@ def avaliar(
     congelar: Dobra | None,
     holdout_desde: int,
     log: Log = print,
+    novos_desde: int | None = None,
 ) -> SaidaAtivo:
     p_eq = ponto_equilibrio(payout)
     linhas = preparar_linhas(dados, regra)
@@ -335,7 +336,7 @@ def avaliar(
             continue
         pt = _pontuar(dados, linhas, ite, modelos)
         qt = q.iloc[ite].reset_index(drop=True)
-        conjunto = "holdout_visto" if d.teste[0] >= holdout_desde else "descoberta"
+        conjunto = rotulo_conjunto(d.teste[0], holdout_desde, novos_desde)
         extra = {"ativo": dados.ativo, "exp": expiracao, "mes": mes, "conjunto": conjunto}
         lado_b = np.where(pt["pb"] > 0.5, 1, -1)
         lado_a = np.where(pt["pa"] > 0.5, 1, -1)
@@ -402,6 +403,14 @@ def avaliar(
             f"regime={len(regime)} células; I={regra_i}"
         )
     return saida
+
+
+def rotulo_conjunto(teste: int, holdout_desde: int, novos_desde: int | None) -> str:
+    """Conjunto do mês de teste: descoberta (2025-06..2026-07), holdout já visto (2026-08..10) ou
+    confirmatória (meses novos, a partir de 2026-11, só pelo pré-registro confirmatório)."""
+    if novos_desde is not None and teste >= novos_desde:
+        return "confirmatoria"
+    return "holdout_visto" if teste >= holdout_desde else "descoberta"
 
 
 def dobras_fase(inicio: int, fim: int, treino: int = 6, calib: int = 1) -> list[Dobra]:

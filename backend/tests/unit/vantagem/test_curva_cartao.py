@@ -66,3 +66,12 @@ def test_cartao_venda() -> None:
         -1, 15, 5, 60_000.0, 40.0, 1_748_737_800_000, 0.6, 10, (0.3, 0.8), recuo_k=0.5
     )
     assert (r.faixa_min, r.faixa_max) == (60_020.0, 60_040.0)
+
+
+def test_rotulo_conjunto() -> None:
+    from sinais.vantagem.avaliacao import rotulo_conjunto
+
+    assert rotulo_conjunto(1, 5, 9) == "descoberta"
+    assert rotulo_conjunto(5, 5, 9) == "holdout_visto"
+    assert rotulo_conjunto(9, 5, 9) == "confirmatoria"
+    assert rotulo_conjunto(9, 5, None) == "holdout_visto"
