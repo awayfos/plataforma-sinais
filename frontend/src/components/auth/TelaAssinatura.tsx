@@ -45,8 +45,8 @@ export function TelaAssinatura() {
           <Marca />
           <h1 className="mt-8 text-xl font-semibold tracking-tight">Sua assinatura não está ativa</h1>
           <p className="mt-2 text-sm leading-relaxed text-suave">
-            O acesso ao terminal, às análises e aos sinais exige uma assinatura ativa. Para renovar, fale com o suporte
-            ou com quem administra sua conta.
+            O acesso ao terminal, às análises e aos sinais exige uma assinatura ativa. Escolha um plano e pague com
+            Pix: o acesso volta na hora.
           </p>
 
           {situacao.tipo === "carregando" && <p className="mt-6 text-sm text-apagado" role="status">Verificando sua conta…</p>}
@@ -62,6 +62,11 @@ export function TelaAssinatura() {
           )}
 
           <div className="mt-8 flex flex-wrap gap-3">
+            {situacao.tipo === "usuario" && assinatura?.status !== "ativa" && (
+              <Link href="/precos" className={botao.primario}>
+                Ver planos e assinar
+              </Link>
+            )}
             {situacao.tipo === "usuario" && assinatura?.status === "ativa" ? (
               <Link href="/terminal" className={botao.primario}>
                 Ir para o terminal
