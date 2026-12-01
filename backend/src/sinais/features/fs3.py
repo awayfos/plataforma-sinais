@@ -5,8 +5,8 @@ que estava **disponível** em ``D`` (``disponibilidade``):
 
 - klines de futuros e do índice de prêmio: velas com abertura ≤ ``t`` (fechadas em ``D``);
 - funding: liquidações com ``calc_time`` ≤ ``D``; o próximo funding = último + intervalo;
-- metrics (5 min): só a partir de ``create_time`` + ``ATRASO_METRICS_MS`` (5 min). O arquivo não diz
-  se o carimbo é início ou fim do período; o atraso cobre o pior caso;
+- metrics (5 min): só a partir de ``create_time`` + ``ATRASO_METRICS_MS`` (5 min + 1 s). O arquivo
+  não diz se o carimbo é início ou fim do período; o atraso cobre o pior caso;
 - livro (bookDepth): último instantâneo com ``timestamp`` ≤ ``D``, descartado se tiver mais de 5
   min.
 
@@ -23,7 +23,8 @@ import pandas as pd
 FEATURE_SET_VERSION_FS3 = "fs-3"
 MINUTO_MS = 60_000
 CINCO_MIN_MS = 5 * MINUTO_MS
-ATRASO_METRICS_MS = CINCO_MIN_MS
+# estrito: o carimbo c só vale para decisões depois de c + 5 min (5 min + 1 s, revisão do PR #22)
+ATRASO_METRICS_MS = CINCO_MIN_MS + 1000
 LIVRO_VALIDADE_MS = 5 * MINUTO_MS
 
 

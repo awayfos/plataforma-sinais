@@ -42,14 +42,17 @@ def test_funding_usa_ultima_liquidacao_ate_a_decisao() -> None:
         assert np.isclose(FS3["d_min_ate_funding"].iloc[i], (ft[j] + 8 * 3_600_000 - d) / M)
 
 
-def test_metrics_com_atraso_de_5_minutos() -> None:
+def test_metrics_com_atraso_estrito_de_5_minutos_e_1_s() -> None:
     assert F.metrics is not None
-    # decisão às T0 + 20 min: último create_time utilizável = T0 + 15 min
+    # decisão às T0 + 20 min: o carimbo T0 + 15 min só vale depois de T0 + 20 min + 1 s (estrito);
+    # o último utilizável é T0 + 10 min
     i = 19
     oi = F.metrics["oi"]
-    esperado = np.log(oi.loc[T0 + 15 * M] / oi.loc[T0 + 10 * M])
+    esperado = np.log(oi.loc[T0 + 10 * M] / oi.loc[T0 + 5 * M])
     assert np.isclose(FS3["d_oi_var_5"].iloc[i], esperado)
-    assert np.isclose(FS3["d_ls_top"].iloc[i], np.log(F.metrics["ls_top_pos"].loc[T0 + 15 * M]))
+    assert np.isclose(FS3["d_ls_top"].iloc[i], np.log(F.metrics["ls_top_pos"].loc[T0 + 10 * M]))
+    # decisão às T0 + 21 min: T0 + 15 min já vale
+    assert np.isclose(FS3["d_ls_top"].iloc[20], np.log(F.metrics["ls_top_pos"].loc[T0 + 15 * M]))
 
 
 def test_livro_ultimo_instantaneo() -> None:

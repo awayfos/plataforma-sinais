@@ -1,0 +1,88 @@
+name: Vantagem 15m — confirmatória
+
+# Fase 6d: rodada confirmatória pré-registrada
+# (docs/laboratorio/2026-12-01-vantagem-15m-pre-registro-confirmatorio.md). Só roda o código da tag
+# "fase-06d-congelada" e para se os limiares do mês-canário (2026-11) não forem reproduzidos.
+# Decisiva só com fim = 2027-11 (depois de ~2027-12-16); qualquer outro fim é leitura descritiva.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Tag do código congelado (só fase-06d-congelada é aceita)"
+        required: true
+      fim:
+        description: "Último mês carregado (2027-11 = decisiva)"
+        default: "2027-11"
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  ARGUMENTOS: >-
+    --inicio 2026-01 --fim ${{ inputs.fim }} --novos-desde 2026-12 --testes-desde 2026-12
+    --holdout-desde 2026-08
+
+jobs:
+  ativo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend
+    steps:
+      - name: Recusa qualquer código que não seja a tag congelada
+        working-directory: .
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          if [ "$REF" != "fase-06d-congelada" ]; then
+            echo "ref '$REF' recusada: a confirmatória só roda a tag fase-06d-congelada"; exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/fase-06d-congelada
+      - run: git rev-parse HEAD && git describe --tags --exact-match
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - run: uv sync
+      - name: Walk-forward com verificação dos limiares do mês-canário
+        run: |
+          # shellcheck disable=SC2086
+          /usr/bin/time -v uv run python -m sinais.vantagem.executar ativo --ativo ETHUSDT \
+            $ARGUMENTOS --congelar 2026-11 --verificar-limiares --saida saida-ETHUSDT 2>&1 \
+            | tee execucao.log
+          test "${PIPESTATUS[0]}" -eq 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vantagem-ETHUSDT
+          path: backend/saida-ETHUSDT/
+          retention-days: 90
+
+  consolidar:
+    needs: ativo
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/fase-06d-congelada
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - run: uv sync
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: vantagem-*
+          path: backend/entradas
+      - name: Relatório
+        run: |
+          # shellcheck disable=SC2086
+          uv run python -m sinais.vantagem.executar consolidar --entrada entradas/vantagem-ETHUSDT \
+            $ARGUMENTOS --saida relatorio 2>&1 | tee relatorio.log

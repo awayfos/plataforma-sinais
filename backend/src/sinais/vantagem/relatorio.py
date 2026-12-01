@@ -129,6 +129,8 @@ def cartao_exemplo(ops: pd.DataFrame, x: Linha, exp_min: int, corte_min: int) ->
 
 # Pré-registro confirmatório:
 # docs/laboratorio/2026-12-01-vantagem-15m-pre-registro-confirmatorio.md
+# BH a 0,025: Bonferroni entre esta família e a emenda A da Fase 6b, que também testa ETH 15m/30m
+Q_CONFIRMATORIA = 0.025
 REGISTRADAS = (
     ("15m", "B", "ETHUSDT", "5%"),
     ("15m", "B", "ETHUSDT", "10%"),
@@ -149,7 +151,7 @@ def secao_confirmatoria(conf: pd.DataFrame, payout: float) -> list[str]:
         sel = conf[(conf["exp"] == exp) & (conf["config"] == cfg) & (conf["ativo"] == ativo)]
         sel = sel[sel["nivel"] == nivel]
         linhas.append(replace(resumo(sel, payout, dias, cfg, ativo, nivel), familia=exp))
-    linhas = aplicar_bh(linhas, "confirmatória")
+    linhas = aplicar_bh(linhas, "confirmatória", q=Q_CONFIRMATORIA)
     s = [
         "",
         f"## CONFIRMATÓRIA em meses novos ({', '.join(meses)}; {dias:.0f} dias)",
@@ -171,6 +173,43 @@ def secao_confirmatoria(conf: pd.DataFrame, payout: float) -> list[str]:
             f"| {cfg} {ativo} {exp} {nivel} | "
             + " | ".join("sim" if v else "não" for v in c)
             + f" | **{'sim' if all(c) else 'não'}** |"
+        )
+    return s
+
+
+def secao_transferencia(t: pd.DataFrame | None) -> list[str]:
+    """Diagnóstico (sem direito a aprovação): mesma operação liquidada com o spot 1m, o índice 1m da
+    Binance e entrada atrasada; fração de preços de reserva."""
+    if t is None or t.empty:
+        return []
+    s = [
+        "",
+        "## Transferência para o preço da corretora (DIAGNÓSTICO, sem direito a aprovação)",
+        "",
+        "Configuração B. Spot 1m e índice 1m: preço na decisão e no vencimento = fechamento do "
+        "candle de 1m que termina no instante (aproximação de minuto). Atraso: entrada em decisão "
+        "+ 30/60/120 s no 1 s, sem tolerância. Reserva = preço de 1 s tirado do candle de até 2 s "
+        "antes.",
+        "",
+        "| Ativo | Exp. | Nível | Conjunto | n | Oficial (1 s) | Spot 1m | Índice 1m "
+        "| Lado diferente (índice) | +30 s | +60 s | +120 s | Reserva entrada "
+        "| Reserva vencimento |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    ordem = {n: i for i, n in enumerate(ORDEM_NIVEIS)}
+    t = t.assign(_o=t["nivel"].map(ordem)).sort_values(["exp", "ativo", "conjunto", "_o"])
+
+    def g(linha: pd.Series, col: str) -> float:
+        return float(linha[col]) if col in linha and pd.notna(linha[col]) else math.nan
+
+    for _, x in t.iterrows():
+        s.append(
+            f"| {x['ativo']} | {x['exp']} | {x['nivel']} | {x['conjunto']} | {int(x['n_oficial'])} "
+            f"| {_pct(g(x, 'taxa_oficial'))} | {_pct(g(x, 'taxa_spot_1m'))} "
+            f"| {_pct(g(x, 'taxa_indice_1m'))} | {_pct(g(x, 'frac_lado_diferente_indice'))} "
+            f"| {_pct(g(x, 'taxa_atraso_30s'))} | {_pct(g(x, 'taxa_atraso_60s'))} "
+            f"| {_pct(g(x, 'taxa_atraso_120s'))} | {_pct(g(x, 'frac_reserva_entrada'))} "
+            f"| {_pct(g(x, 'frac_reserva_vencimento'))} |"
         )
     return s
 
@@ -215,6 +254,7 @@ def gerar(
     congelados: list[dict[str, Any]],
     payout: float,
     hipoteses: dict[str, str],
+    transferencia: pd.DataFrame | None = None,
 ) -> str:
     p_eq = ponto_equilibrio(payout)
     s: list[str] = ["# Fase 6d — vantagem no 15m: resultado da descoberta", ""]
@@ -312,6 +352,7 @@ def gerar(
             ]
             cf = [c for c in ("B", "C", "C2", "R", "I") if c in set(v["config"])]
             s += tabela([x for x in _ordenar(curva(v, payout, dv, cf, ATIVOS)) if x.nivel != "50%"])
+    s += secao_transferencia(transferencia)
     s += secao_confirmatoria(ops[ops["conjunto"] == "confirmatoria"], payout)
     todas = [x for k in ("15m", "30m") for x in secoes.get(k, [])]
     s += [

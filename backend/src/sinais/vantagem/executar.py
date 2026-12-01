@@ -123,8 +123,11 @@ async def _ativo(a: argparse.Namespace) -> None:  # pragma: no cover - rede e da
         fund, l3 = await dv.baixar_mensal(http, "fundingRate", a.ativo, periodo, dv.ler_funding)
         met, l4 = await dv.baixar_diario(http, "metrics", a.ativo, periodo, dv.ler_metrics)
         livro, l5 = await dv.baixar_diario(http, "bookDepth", a.ativo, periodo, dv.ler_book_depth)
-        lacunas += l1 + l2 + l3 + l4 + l5
-        log(f"{a.ativo}: derivativos lidos; lacunas: {l1 + l2 + l3 + l4 + l5 or 'nenhuma'}")
+        indice, l6 = await dv.baixar_mensal(
+            http, "indexPriceKlines", a.ativo, periodo, dv.ler_klines_futuros, "1m"
+        )
+        lacunas += l1 + l2 + l3 + l4 + l5 + l6
+        log(f"{a.ativo}: derivativos lidos; lacunas: {l1 + l2 + l3 + l4 + l5 + l6 or 'nenhuma'}")
         fs3 = montar_fs3(df_1m, FontesDerivativos(fut, prem, fund, met, livro))
         del fut, prem, fund, met, livro
         x_fs3 = fs3.to_numpy(dtype="float32")
@@ -161,12 +164,12 @@ async def _ativo(a: argparse.Namespace) -> None:  # pragma: no cover - rede e da
     )  # fmt: skip
     inicio_ms, fim_ms = _ms(a.inicio), _ms(a.fim) + 0
     fim_excl = int(pd.Timestamp(f"{a.fim}-01", tz="UTC").to_period("M").end_time.value // 10**6) + 1
-    dobras_ = dobras_fase(inicio_ms, fim_excl)
+    dobras_ = [d for d in dobras_fase(inicio_ms, fim_excl) if d.teste[0] >= _ms(a.testes_desde)]
     congelar = dobra_congelada(_ms(a.congelar)) if a.congelar else None
     holdout = _ms(a.holdout_desde)
     novos = _ms(a.novos_desde) if a.novos_desde else None
-    log(f"{len(dobras_)} dobras: testes de {pd.Timestamp(dobras_[0].teste[0], unit='ms'):%Y-%m} "
-        f"a {pd.Timestamp(dobras_[-1].teste[0], unit='ms'):%Y-%m}")  # fmt: skip
+    meses_teste = [pd.Timestamp(d.teste[0], unit="ms").strftime("%Y-%m") for d in dobras_]
+    log(f"{len(dobras_)} dobras de teste: {meses_teste}; congelada: {a.congelar or 'nenhuma'}")
     del fim_ms
     todas_ops, escolhas, congelados = [], [], []
     for nome, exp in (("15m", Expiracao.M15), ("30m", Expiracao.M30)):
@@ -180,6 +183,18 @@ async def _ativo(a: argparse.Namespace) -> None:  # pragma: no cover - rede e da
         if r.congelado:
             congelados.append(r.congelado)
         gc.collect()
+    if a.verificar_limiares:
+        from sinais.vantagem.protocolo import LIMIARES_REGISTRADOS, verificar_limiares
+
+        registrados = {k: v for k, v in LIMIARES_REGISTRADOS.items() if k[0] == a.ativo}
+        if not LIMIARES_REGISTRADOS:
+            problemas = ["nenhum limiar registrado no código"]
+        else:
+            problemas = verificar_limiares(congelados, registrados) if registrados else []
+        if problemas:
+            print("REPRODUÇÃO FALHOU: limiares diferentes dos registrados:", *problemas, sep="\n")
+            raise SystemExit(2)
+        log(f"{a.ativo}: limiares do mês-canário reproduzidos ({len(registrados)} valores)")
     # situações (15m): tabela de eventos para a meta-rotulagem na consolidação
     regra15 = EXNOVA.regras[Expiracao.M15]
     linhas = preparar_linhas(dados, regra15)
@@ -202,6 +217,18 @@ async def _ativo(a: argparse.Namespace) -> None:  # pragma: no cover - rede e da
     np.savez_compressed(saida / "situacoes_x.npz", x=x_ev)
     ops = pd.concat(todas_ops, ignore_index=True) if todas_ops else pd.DataFrame()
     ops.to_csv(saida / "operacoes.csv.gz", index=False)
+    if len(ops):
+        from sinais.vantagem.transferencia import fechamento_no_fim
+        from sinais.vantagem.transferencia import tabela as tabela_transferencia
+
+        cortes = {n: EXNOVA.regras[e].corte_ms for n, e in (("15m", Expiracao.M15),
+                                                           ("30m", Expiracao.M30))}  # fmt: skip
+        transf = tabela_transferencia(
+            ops, dados.precos, fechamento_no_fim(df_1m),
+            None if indice is None else fechamento_no_fim(indice), cortes,
+        )  # fmt: skip
+        transf.to_csv(saida / "transferencia.csv", index=False)
+        log(f"{a.ativo}: diagnóstico de transferência com {len(transf)} linhas")
     info: dict[str, Any] = {
         "ativo": a.ativo, "lacunas": lacunas, "colunas_fs2": n_fs2, "colunas_fs3": n_fs3,
         "cobertura_fs3": cobertura_fs3, "eventos_situacoes": int(len(meta)),
@@ -222,6 +249,7 @@ def _consolidar(a: argparse.Namespace) -> None:  # pragma: no cover - dados reai
 
     log = _Relogio()
     ops, metas, xs, escolhas, congelados, infos = [], [], [], [], [], []
+    transf: list[pd.DataFrame] = []
     for pasta in a.entrada:
         p = Path(pasta)
         ops.append(pd.read_csv(p / "operacoes.csv.gz"))
@@ -231,6 +259,8 @@ def _consolidar(a: argparse.Namespace) -> None:  # pragma: no cover - dados reai
         escolhas += info.pop("escolhas")
         congelados += info.pop("congelados")
         infos.append(info)
+        if (p / "transferencia.csv").exists():
+            transf.append(pd.read_csv(p / "transferencia.csv"))
     todas = pd.concat(ops, ignore_index=True)
     meta = pd.concat(metas, ignore_index=True)
     x = np.vstack(xs)
@@ -260,7 +290,10 @@ def _consolidar(a: argparse.Namespace) -> None:  # pragma: no cover - dados reai
         "preço de 1 s, uma operação por slot; payout " + str(a.payout),
         "lacunas e cobertura": json.dumps(infos, ensure_ascii=False, default=str),
     }
-    texto = gerar(todas, escolhas, congelados, a.payout, hip)
+    texto = gerar(
+        todas, escolhas, congelados, a.payout, hip,
+        pd.concat(transf, ignore_index=True) if transf else None,
+    )  # fmt: skip
     saida: Path = a.saida
     saida.mkdir(parents=True, exist_ok=True)
     (saida / "relatorio.md").write_text(texto, encoding="utf-8")
@@ -282,8 +315,16 @@ def main() -> None:  # pragma: no cover
         q.add_argument("--payout", type=float, default=0.86)
         q.add_argument("--saida", type=Path, default=Path("saida"))
         q.add_argument("--fumaca", action="store_true")
+        q.add_argument(
+            "--testes-desde", default="2000-01", help="só dobras com teste a partir daqui"
+        )
     pa.add_argument("--congelar", default="2026-11")
     pa.add_argument("--expiracoes", nargs="+", default=["15m", "30m"])
+    pa.add_argument(
+        "--verificar-limiares",
+        action="store_true",
+        help="para a rodada se os limiares do mês-canário diferirem dos registrados",
+    )
     a = p.parse_args()
     if a.modo == "ativo":
         asyncio.run(_ativo(a))
