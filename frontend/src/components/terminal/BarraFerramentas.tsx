@@ -5,21 +5,28 @@ import { TEMPOS_GRAFICOS, type Desenho, type IndicadoresGrafico, type TempoGrafi
 import { descreverDesenho } from "@/lib/grafico/desenhos";
 import type { TermoGlossario } from "@/lib/glossario";
 import { Dica } from "@/components/ui/Dica";
-import type { Ferramenta } from "./Grafico";
+import { CONFIG_PADRAO, type ConfigIndicadores } from "@/lib/grafico/configIndicadores";
+import { nomeFerramenta, type Ferramenta } from "@/lib/grafico/desenhos";
 
-const FERRAMENTAS: { valor: Ferramenta; rotulo: string; icone: string }[] = [
-  { valor: "cursor", rotulo: "Cursor", icone: "↖" },
-  { valor: "linha", rotulo: "Linha horizontal", icone: "—" },
-  { valor: "zona", rotulo: "Zona de preço", icone: "▭" },
+/** Ferramentas com atalho de teclado (Alt + letra), como no TradingView. */
+export const FERRAMENTAS: { valor: Ferramenta; icone: string; atalho?: string }[] = [
+  { valor: "cursor", icone: "↖", atalho: "Esc" },
+  { valor: "tendencia", icone: "╱", atalho: "Alt+T" },
+  { valor: "raio", icone: "↗", atalho: "Alt+R" },
+  { valor: "linha", icone: "—", atalho: "Alt+H" },
+  { valor: "raioH", icone: "→", atalho: "Alt+J" },
+  { valor: "zona", icone: "▭", atalho: "Alt+Z" },
 ];
 
-const INDICADORES: { chave: keyof IndicadoresGrafico; rotulo: string; termo: TermoGlossario; painel?: boolean }[] = [
-  { chave: "ema", rotulo: "EMA 9 / 21", termo: "ema" },
-  { chave: "bollinger", rotulo: "Bollinger (20, 2)", termo: "bollinger" },
-  { chave: "vwap", rotulo: "VWAP", termo: "vwap" },
-  { chave: "rsi", rotulo: "RSI (14)", termo: "rsi", painel: true },
-  { chave: "macd", rotulo: "MACD (12, 26, 9)", termo: "macd", painel: true },
-];
+function rotulosIndicadores(c: ConfigIndicadores): { chave: keyof IndicadoresGrafico; rotulo: string; termo: TermoGlossario; painel?: boolean }[] {
+  return [
+    { chave: "ema", rotulo: `EMA ${c.emaRapida} / ${c.emaLenta}`, termo: "ema" },
+    { chave: "bollinger", rotulo: `Bollinger (${c.bbPeriodo}, ${String(c.bbDesvios).replace(".", ",")})`, termo: "bollinger" },
+    { chave: "vwap", rotulo: "VWAP", termo: "vwap" },
+    { chave: "rsi", rotulo: `RSI (${c.rsiPeriodo})`, termo: "rsi", painel: true },
+    { chave: "macd", rotulo: `MACD (${c.macdRapida}, ${c.macdLenta}, ${c.macdSinal})`, termo: "macd", painel: true },
+  ];
+}
 
 const grupo = "flex items-center rounded-md border border-borda bg-fundo p-0.5";
 const item = (ativo: boolean) =>
@@ -38,6 +45,14 @@ export function BarraFerramentas({
   aoLimparDesenhos,
   som,
   aoMudarSom,
+  config = CONFIG_PADRAO,
+  aoConfigurarIndicadores,
+  ima = false,
+  aoMudarIma,
+  podeDesfazer = false,
+  podeRefazer = false,
+  aoDesfazer,
+  aoRefazer,
 }: {
   tempo: TempoGrafico;
   aoMudarTempo: (t: TempoGrafico) => void;
@@ -51,6 +66,14 @@ export function BarraFerramentas({
   aoLimparDesenhos: () => void;
   som: boolean;
   aoMudarSom: (v: boolean) => void;
+  config?: ConfigIndicadores;
+  aoConfigurarIndicadores?: () => void;
+  ima?: boolean;
+  aoMudarIma?: (v: boolean) => void;
+  podeDesfazer?: boolean;
+  podeRefazer?: boolean;
+  aoDesfazer?: () => void;
+  aoRefazer?: () => void;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-borda px-2 py-1.5" role="toolbar" aria-label="Ferramentas do gráfico">
@@ -69,24 +92,41 @@ export function BarraFerramentas({
             type="button"
             aria-pressed={ferramenta === f.valor}
             onClick={() => aoMudarFerramenta(f.valor)}
-            title={f.rotulo}
+            title={f.atalho ? `${nomeFerramenta(f.valor)} (${f.atalho})` : nomeFerramenta(f.valor)}
             className={item(ferramenta === f.valor)}
           >
-            <span aria-hidden="true" className="mr-1">
-              {f.icone}
-            </span>
-            <span className="hidden xl:inline">{f.rotulo}</span>
-            <span className="sr-only xl:hidden">{f.rotulo}</span>
+            <span aria-hidden="true">{f.icone}</span>
+            <span className="sr-only">{nomeFerramenta(f.valor)}</span>
           </button>
         ))}
       </div>
+
+      {(aoDesfazer || aoMudarIma) && (
+        <div className={grupo} role="group" aria-label="Edição">
+          {aoDesfazer && (
+            <button type="button" onClick={aoDesfazer} disabled={!podeDesfazer} title="Desfazer (Ctrl+Z)" aria-label="Desfazer" className={`${item(false)} disabled:opacity-40`}>
+              ↶
+            </button>
+          )}
+          {aoRefazer && (
+            <button type="button" onClick={aoRefazer} disabled={!podeRefazer} title="Refazer (Ctrl+Y)" aria-label="Refazer" className={`${item(false)} disabled:opacity-40`}>
+              ↷
+            </button>
+          )}
+          {aoMudarIma && (
+            <button type="button" aria-pressed={ima} onClick={() => aoMudarIma(!ima)} title="Ímã: o cursor gruda no OHLC da barra" aria-label="Ímã" className={item(ima)}>
+              ⌖
+            </button>
+          )}
+        </div>
+      )}
 
       <details className="relative">
         <summary className={`${grupo} cursor-pointer list-none px-2.5 py-1 text-[12px] font-medium text-suave hover:text-texto`}>
           Indicadores
         </summary>
         <div className="absolute top-full left-0 z-40 mt-1 w-60 rounded-md border border-borda-forte bg-painel-2 p-2 shadow-2xl shadow-black/60">
-          {INDICADORES.map((i) => {
+          {rotulosIndicadores(config).map((i) => {
             // VWAP é ancorado em 00:00 UTC: em barras de 1 dia ou mais não tem significado.
             const bloqueado = (i.painel && !avancado) || (i.chave === "vwap" && TEMPOS_DIARIOS.includes(tempo));
             return (
@@ -105,6 +145,11 @@ export function BarraFerramentas({
           })}
           {!avancado && <p className="px-2 pt-1 text-[11px] text-apagado">RSI e MACD ficam disponíveis no modo Avançado.</p>}
           <p className="px-2 pt-1 text-[11px] text-apagado">VWAP diário, reiniciado às 00:00 UTC (21:00 em Brasília); só em tempos intradiários.</p>
+          {aoConfigurarIndicadores && (
+            <button type="button" onClick={aoConfigurarIndicadores} className="mt-1 w-full rounded px-2 py-1.5 text-left text-[12px] text-ouro hover:bg-painel">
+              Configurar períodos e cores…
+            </button>
+          )}
         </div>
       </details>
 
@@ -115,7 +160,8 @@ export function BarraFerramentas({
         <div className="absolute top-full left-0 z-40 mt-1 w-64 rounded-md border border-borda-forte bg-painel-2 p-2 shadow-2xl shadow-black/60">
           {desenhos.length === 0 ? (
             <p className="px-2 py-1.5 text-[11px] text-apagado">
-              Use “Linha horizontal” ou “Zona de preço” e clique no gráfico. Os desenhos ficam salvos por ativo.
+              Escolha uma ferramenta e clique no gráfico. Com o cursor, clique num desenho para selecionar, arraste
+              para mover e use Delete para apagar. Os desenhos ficam salvos por ativo.
             </p>
           ) : (
             <ul>

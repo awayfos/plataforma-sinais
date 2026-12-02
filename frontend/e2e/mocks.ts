@@ -78,6 +78,8 @@ export interface OpcoesBackend {
   aoChamar?: (metodo: string, caminho: string, corpo: unknown) => void;
   /** Sinais públicos SIMULADOS da área de sinais (vazio = nenhuma estratégia aprovada). */
   sinaisArea?: unknown[];
+  /** Barras mais antigas que as 120 iniciais, servidas pelo `ate` (histórico infinito). 0 = não há mais. */
+  historicoExtra?: number;
 }
 
 const AGORA_TESTE = Date.now();
@@ -105,6 +107,8 @@ function json(route: Route, status: number, corpo: unknown) {
 export async function simularBackend(page: Page, opcoes: OpcoesBackend = {}) {
   let usuario = { ...(opcoes.usuario ?? usuarioCliente) };
   const candles = candlesTeste();
+  // Série longa SIMULADA: as 120 do começo são as mesmas de `candlesTeste()`; o resto só sai com `ate`.
+  const todas = candlesTeste(candles.length + (opcoes.historicoExtra ?? 0));
   // Diário SIMULADO em memória (só durante o teste).
   const operacoes: Record<string, unknown>[] = [];
   let prefs = { corretora: "exnova", payout: null, valor_centavos: 1000, banca_centavos: null, risco_pct: 1, stop_perda_centavos: null, stop_ganho_centavos: null, max_perdas_seguidas: 3, consentimento_dados: false, consentimento_em: null, mapeamentos: {} };
@@ -139,8 +143,24 @@ export async function simularBackend(page: Page, opcoes: OpcoesBackend = {}) {
           { simbolo: "BTCUSDT", nome: "Bitcoin", classe: "cripto", aberto: true },
           { simbolo: "ETHUSDT", nome: "Ethereum", classe: "cripto", aberto: true },
         ]);
-      case "/api/candles":
-        return json(route, 200, candles);
+      case "/api/candles": {
+        const ate = url.searchParams.get("ate");
+        if (ate === null) return json(route, 200, candles);
+        const limite = Number(url.searchParams.get("limite") ?? 500);
+        return json(route, 200, todas.filter((k) => k.t < Number(ate)).slice(-limite));
+      }
+      case "/api/ticker24h":
+        return json(route, 200, {
+          simbolo: url.searchParams.get("simbolo"),
+          t: Date.now(),
+          preco: "43300.50",
+          abertura: "42100.00",
+          maxima: "43520.25",
+          minima: "41980.00",
+          volume: "18234.5",
+          variacao: "1200.50",
+          variacao_pct: "2.85",
+        });
       case "/api/analise":
         return json(route, 200, { ...analiseTeste, simbolo: url.searchParams.get("simbolo") });
       case "/api/sinais":

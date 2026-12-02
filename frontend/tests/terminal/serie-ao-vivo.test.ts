@@ -119,4 +119,16 @@ describe("SerieAoVivo (fusão de ticks)", () => {
     expect(s.candles.at(-1)).toMatchObject({ t: 120, c: "3" });
     expect(s.canaisEmEspera()).toEqual([]);
   });
+
+  it("histórico infinito: prefixa páginas antigas e a recarga do mesmo canal as mantém", () => {
+    const s = nova();
+    expect(s.prefixar(CANAL, [{ t: -120, o: "1", h: "1", l: "1", c: "0.9", v: "1" }, { t: -60, o: "1", h: "1", l: "1", c: "1", v: "1" }])).toBe(2);
+    expect(s.candles.map((k) => k.t)).toEqual([-120, -60, 0, 60]);
+    expect(s.prefixar("candles:ETHUSDT:1m", [{ t: -180, o: "1", h: "1", l: "1", c: "1", v: "1" }])).toBe(0);
+    s.aplicar(CANAL, k(120, "2"));
+    s.carregar(CANAL, base); // reconexão: o REST volta com as mesmas 2 barras
+    expect(s.candles.map((k) => k.t)).toEqual([-120, -60, 0, 60, 120]);
+    s.carregar("candles:BTCUSDT:5m", base); // outro canal: começa do zero
+    expect(s.candles.map((k) => k.t)).toEqual([0, 60]);
+  });
 });

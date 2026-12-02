@@ -1,8 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api/endpoints";
-import type { Analise, Desenho, IndicadoresGrafico, Sinal, TempoGrafico } from "@/lib/api/tipos";
+import type { Analise, Candle, Desenho, IndicadoresGrafico, Sinal, TempoGrafico } from "@/lib/api/tipos";
+import { CacheLRU, useDadosEmCache } from "@/lib/grafico/cacheSeries";
+import { normalizarConfig } from "@/lib/grafico/configIndicadores";
+import { HistoricoDesenhos, validarDesenhos, type Ferramenta } from "@/lib/grafico/desenhos";
+import { casasDoTick } from "@/lib/grafico/formatoPreco";
 import { useDados } from "@/lib/useDados";
 import { useCanal, useReconexoes, useStatusTempoReal } from "@/lib/ws/ProvedorTempoReal";
 import { useSessao } from "@/components/sessao/ProvedorSessao";
@@ -17,15 +21,21 @@ import { useAgora } from "@/lib/useAgora";
 import { tocarAlerta } from "./alerta";
 import { BarraFerramentas } from "./BarraFerramentas";
 import { CartaoSinal } from "./CartaoSinal";
-import { Grafico, type Ferramenta } from "./Grafico";
-import { ListaAtivos } from "./ListaAtivos";
+import { ConfigIndicadoresDialogo } from "./ConfigIndicadores";
+import { CanalTicker, Estatisticas24h } from "./Estatisticas24h";
+import { Grafico } from "./Grafico";
+import { ListaObservacao } from "./ListaObservacao";
 import { PainelAnalise } from "./PainelAnalise";
 import { CanalPreco, PrecoAoVivo } from "./PrecoAoVivo";
 import { TabelaSinais } from "./TabelaSinais";
 
 const INDICADORES_PADRAO: IndicadoresGrafico = { ema: true, bollinger: false, vwap: false, rsi: true, macd: false };
 const LIMITE_CANDLES = 500;
+/** Páginas do histórico infinito (o backend aceita até 1500). */
+const LIMITE_PAGINA = 1000;
 const SEM_CANDLES: never[] = [];
+const SEM_DESENHOS: Desenho[] = [];
+const TECLAS_FERRAMENTA: Record<string, Ferramenta> = { t: "tendencia", r: "raio", h: "linha", j: "raioH", z: "zona" };
 
 function maisRecente(a: Analise | null | undefined, b: Analise | null | undefined): Analise | null {
   if (!a) return b ?? null;
@@ -63,23 +73,38 @@ export function Terminal() {
   const ativo = ativos.find((a) => a.simbolo === simbolo);
   const aberto = ativo?.aberto ?? false;
   const indicadores = useMemo(() => ({ ...INDICADORES_PADRAO, ...layout.indicadores }), [layout.indicadores]);
-  const desenhos = useMemo(() => (simbolo ? (layout.desenhos?.[simbolo] ?? []) : []), [layout.desenhos, simbolo]);
+  const config = useMemo(() => normalizarConfig(layout.configIndicadores), [layout.configIndicadores]);
+  const desenhos = useMemo(() => (simbolo ? validarDesenhos(layout.desenhos?.[simbolo]) : []), [layout.desenhos, simbolo]);
+  const favoritos = useMemo(() => layout.favoritos ?? [], [layout.favoritos]);
+  const ima = layout.ima ?? false;
+  const [configAberta, setConfigAberta] = useState(false);
 
   function salvar(parcial: Parameters<typeof salvarLayout>[0]) {
     setErroSalvar(false);
     salvarLayout(parcial).catch(() => setErroSalvar(true));
   }
 
-  // Candles: histórico por REST + candle em formação pelo WebSocket.
+  // Candles: histórico por REST + candle em formação pelo WebSocket. Com cache por ativo:tempo: trocar de
+  // tempo gráfico mantém a série anterior na tela até a nova chegar (B12).
+  const [cacheCandles] = useState(() => new CacheLRU<Candle[]>(12));
   const chaveSerie = simbolo ? `${simbolo}:${tempo}` : null;
-  const candlesQ = useDados(
+  const candlesQ = useDadosEmCache(
     chaveSerie,
     (s) => api.candles({ simbolo: simbolo!, tg: tempo, limite: LIMITE_CANDLES }, s),
+    cacheCandles,
     reconexoes,
   );
+  // A série na tela pode ainda ser a anterior: o gráfico recebe o ativo/tempo dela, não o pedido.
+  const [simboloExibido, tempoExibido] = (candlesQ.chaveDados ?? chaveSerie ?? ":").split(":") as [string, TempoGrafico];
+  const tempoGrafico: TempoGrafico = candlesQ.chaveDados ? tempoExibido : tempo;
   // Os ticks do candle em formação vão direto para o gráfico (imperativo, um quadro por vez);
   // aqui o canal só é observado para mostrar erros do servidor.
   const canalCandles = simbolo ? (`candles:${simbolo}:${tempo}` as const) : null;
+  const canalGrafico = candlesQ.chaveDados ? (`candles:${simboloExibido}:${tempoExibido}` as const) : canalCandles;
+  const buscarHistorico = useCallback(
+    (ate: number, sinal: AbortSignal) => api.candles({ simbolo: simboloExibido, tg: tempoExibido, ate, limite: LIMITE_PAGINA }, sinal),
+    [simboloExibido, tempoExibido],
+  );
   const canalAnalise = simbolo && aberto ? (`analise:${simbolo}` as const) : null;
   const canalSinais = simbolo && aberto ? (`sinais:${simbolo}` as const) : null;
   useCanal(canalCandles, () => {}, registrarErro(canalCandles ?? ""));
@@ -136,16 +161,71 @@ export function Terminal() {
     () => [...(areaQ.dados ?? []), ...(verSombra ? (sombraQ.dados ?? []) : [])].filter((x) => x.simbolo === simbolo),
     [areaQ.dados, sombraQ.dados, verSombra, simbolo],
   );
-  const marcacoes = useMemo(() => marcacoesDeSinais(area, tempo), [area, tempo]);
+  const marcacoes = useMemo(() => marcacoesDeSinais(area, tempoGrafico), [area, tempoGrafico]);
 
-  function adicionarDesenho(d: Desenho) {
+  // Desenhos com desfazer/refazer por ativo (o histórico recomeça se a lista mudar por fora).
+  // Mapa mutável estável (não é estado de tela): a versão abaixo força a re-renderização dos botões.
+  const [historicos] = useState(() => new Map<string, HistoricoDesenhos>());
+  const [, setVersaoDesenhos] = useState(0);
+  function historicoDe(s: string): HistoricoDesenhos {
+    let h = historicos.get(s);
+    if (!h) historicos.set(s, (h = new HistoricoDesenhos(desenhos)));
+    if (h.lista !== desenhos && JSON.stringify(h.lista) !== JSON.stringify(desenhos)) h.reiniciar(desenhos);
+    return h;
+  }
+  function gravarDesenhos(lista: Desenho[]) {
     if (!simbolo) return;
-    salvar({ desenhos: { ...layout.desenhos, [simbolo]: [...desenhos, d] } });
+    salvar({ desenhos: { ...layout.desenhos, [simbolo]: lista } });
+    setVersaoDesenhos((v) => v + 1);
+  }
+  function mudarDesenhos(lista: Desenho[]) {
+    if (!simbolo) return;
+    gravarDesenhos(historicoDe(simbolo).aplicar(lista));
+  }
+  function adicionarDesenho(d: Desenho) {
+    mudarDesenhos([...desenhos, d]);
   }
   function removerDesenho(id: string) {
-    if (!simbolo) return;
-    salvar({ desenhos: { ...layout.desenhos, [simbolo]: desenhos.filter((d) => d.id !== id) } });
+    mudarDesenhos(desenhos.filter((d) => d.id !== id));
   }
+  function desfazer() {
+    const lista = simbolo ? historicoDe(simbolo).desfazer() : null;
+    if (lista) gravarDesenhos(lista);
+  }
+  function refazer() {
+    const lista = simbolo ? historicoDe(simbolo).refazer() : null;
+    if (lista) gravarDesenhos(lista);
+  }
+  const historicoAtual = simbolo ? historicos.get(simbolo) : undefined;
+
+  // Atalhos: Ctrl+Z / Ctrl+Y (ou Ctrl+Shift+Z), Esc volta ao cursor, Alt+T/R/H/J/Z escolhem a ferramenta.
+  const atalhos = useRef({ desfazer, refazer });
+  useEffect(() => {
+    atalhos.current = { desfazer, refazer };
+  });
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      const alvo = e.target as HTMLElement | null;
+      if (alvo && (alvo.tagName === "INPUT" || alvo.tagName === "TEXTAREA" || alvo.tagName === "SELECT" || alvo.isContentEditable)) return;
+      const k = e.key.toLowerCase();
+      const letra = e.code.startsWith("Key") ? e.code.slice(3).toLowerCase() : k;
+      if ((e.ctrlKey || e.metaKey) && k === "z") {
+        e.preventDefault();
+        if (e.shiftKey) atalhos.current.refazer();
+        else atalhos.current.desfazer();
+      } else if ((e.ctrlKey || e.metaKey) && k === "y") {
+        e.preventDefault();
+        atalhos.current.refazer();
+      } else if (e.key === "Escape") {
+        setFerramenta("cursor");
+      } else if (e.altKey && letra in TECLAS_FERRAMENTA) {
+        e.preventDefault();
+        setFerramenta(TECLAS_FERRAMENTA[letra]!);
+      }
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, []);
 
   if (ativosQ.erro) {
     return (
@@ -166,11 +246,18 @@ export function Terminal() {
         ) : (
           <div className="overflow-x-auto lg:overflow-visible">
             {ativos.filter((a) => a.aberto).map((a) => (
-              <CanalPreco key={a.simbolo} simbolo={a.simbolo} />
+              <span key={a.simbolo}>
+                <CanalPreco simbolo={a.simbolo} />
+                <CanalTicker simbolo={a.simbolo} />
+              </span>
             ))}
-            <ListaAtivos
+            <ListaObservacao
               ativos={ativos}
               selecionado={simbolo}
+              favoritos={favoritos}
+              aoAlternarFavorito={(s) =>
+                salvar({ favoritos: favoritos.includes(s) ? favoritos.filter((x) => x !== s) : [...favoritos, s] })
+              }
               aoSelecionar={(s) => {
                 if (s !== simbolo) {
                   setSinaisVivo(null);
@@ -185,11 +272,14 @@ export function Terminal() {
       </aside>
 
       <section className="flex min-h-[460px] min-w-0 flex-col bg-painel" aria-label="Gráfico">
-        <div className="flex items-center gap-3 border-b border-borda px-3 py-2">
-          <h1 className="num text-sm font-semibold">{simbolo ?? "—"}</h1>
-          {simbolo && <PrecoAoVivo simbolo={simbolo} className="text-sm font-semibold" />}
-          {ativo && <span className="text-xs text-apagado">{ativo.nome}</span>}
-          {ativo && !ativo.aberto && <span className="rounded bg-painel-2 px-1.5 py-0.5 text-[10px] font-semibold text-apagado uppercase">Fechado</span>}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-borda px-3 py-2">
+          <div className="flex items-center gap-3">
+            <h1 className="num text-sm font-semibold">{simbolo ?? "—"}</h1>
+            {simbolo && <PrecoAoVivo simbolo={simbolo} className="text-sm font-semibold" />}
+            {ativo && <span className="text-xs text-apagado">{ativo.nome}</span>}
+            {ativo && !ativo.aberto && <span className="rounded bg-painel-2 px-1.5 py-0.5 text-[10px] font-semibold text-apagado uppercase">Fechado</span>}
+          </div>
+          {simbolo && ativo?.aberto && <Estatisticas24h simbolo={simbolo} base={simbolo.replace(/USDT$|BRL$|USD$/, "") || undefined} />}
           {erroSalvar && (
             <span role="status" className="ml-auto text-[11px] text-alerta">
               Não foi possível salvar no servidor; mantido neste navegador.
@@ -212,7 +302,22 @@ export function Terminal() {
           aoLimparDesenhos={() => simbolo && salvar({ desenhos: { ...layout.desenhos, [simbolo]: [] } })}
           som={som}
           aoMudarSom={setSom}
+          config={config}
+          aoConfigurarIndicadores={() => setConfigAberta(true)}
+          ima={ima}
+          aoMudarIma={(v) => salvar({ ima: v })}
+          podeDesfazer={historicoAtual?.podeDesfazer ?? false}
+          podeRefazer={historicoAtual?.podeRefazer ?? false}
+          aoDesfazer={desfazer}
+          aoRefazer={refazer}
         />
+        {configAberta && (
+          <ConfigIndicadoresDialogo
+            config={config}
+            aoSalvar={(c) => salvar({ configIndicadores: c })}
+            aoFechar={() => setConfigAberta(false)}
+          />
+        )}
         {candlesQ.erro ? (
           <div className="p-4">
             <ErroEstado mensagem={candlesQ.erro.message} aoTentarDeNovo={candlesQ.recarregar} />
@@ -226,17 +331,28 @@ export function Terminal() {
                 </span>
               </div>
             )}
+            {candlesQ.carregando && candlesQ.dados && candlesQ.chaveDados !== chaveSerie && (
+              <span role="status" className="absolute top-2 right-16 z-20 rounded bg-painel-2 px-2 py-0.5 text-[11px] text-apagado">
+                Carregando {tempo}…
+              </span>
+            )}
             <Grafico
               candles={candlesQ.dados ?? SEM_CANDLES}
-              canal={canalCandles}
-              tempo={tempo}
+              canal={canalGrafico}
+              tempo={tempoGrafico}
+              casas={ativo?.precisao_preco ?? casasDoTick(ativo?.tick) ?? 2}
               indicadores={indicadores}
+              config={config}
               paineis={avancado}
-              desenhos={desenhos}
+              desenhos={simboloExibido === simbolo ? desenhos : SEM_DESENHOS}
               ferramenta={ferramenta}
+              ima={ima}
               aoCriarDesenho={adicionarDesenho}
+              aoMudarDesenhos={mudarDesenhos}
+              aoTerminarDesenho={() => setFerramenta("cursor")}
+              buscarHistorico={buscarHistorico}
               rotulo={`Gráfico de candles de ${simbolo ?? ""} em ${tempo}`}
-              marcacoes={marcacoes}
+              marcacoes={simboloExibido === simbolo ? marcacoes : undefined}
             />
           </div>
         )}
