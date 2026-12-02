@@ -10,7 +10,7 @@
 # --sim pula a confirmação (automação). Procedimento do TimescaleDB: pre_restore → pg_restore →
 # post_restore, com os serviços que escrevem no banco parados.
 set -euo pipefail
-# shellcheck source=comum.sh
+# shellcheck source=infra/producao/comum.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/comum.sh"
 exigir_env
 arquivo=${1:-}

@@ -6,7 +6,7 @@
 # A senha é pedida no terminal (ou vem de SINAIS_ADMIN_SENHA). Rodar de novo para o mesmo e-mail
 # redefine a senha e o 2FA (o autenticador antigo deixa de valer).
 set -euo pipefail
-# shellcheck source=comum.sh
+# shellcheck source=infra/producao/comum.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/comum.sh"
 exigir_env
 email=${1:-}

@@ -37,7 +37,7 @@ while [ $# -gt 0 ]; do
 done
 
 AQUI=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-# shellcheck source=comum.sh
+# shellcheck source=infra/producao/comum.sh
 source "$AQUI/comum.sh"
 
 # ------------------------------------------------------------------ pacotes
@@ -151,7 +151,7 @@ perfil_memoria() {
   case "$PERFIL" in
     auto)
       if [ "$ram_mb" -lt 3000 ]; then echo pequeno
-      elif [ "$ram_mb" -lt 12000 ]; then echo medio
+      elif [ "$ram_mb" -lt 16000 ]; then echo medio
       else echo grande; fi ;;
     pequeno | medio | grande) echo "$PERFIL" ;;
     *) erro "perfil inválido: $PERFIL" ;;
@@ -230,25 +230,27 @@ passo_env() {
       definir SINAIS_LIVRO_LIMITE_GB 2
       ;;
     medio)
+      # Oracle Always Free atual (desde 06/2026): 2 OCPU e 12 GB; também VPS de 3 a 16 GB.
+      # O banco recebe 1/4 da RAM (o resto dos limites é teto, não reserva).
       definir SINAIS_HISTORICO_DIAS 730
-      definir SINAIS_DB_TUNE_MEMORIA 1GB
-      definir SINAIS_DB_SHM 256m
-      definir SINAIS_MEM_DB 1536m
-      definir SINAIS_REDIS_MAXMEMORY 192mb
-      definir SINAIS_MEM_REDIS 256m
-      definir SINAIS_MEM_API 512m
-      definir SINAIS_MEM_COLETOR 512m
-      definir SINAIS_MEM_MOTOR 768m
+      definir SINAIS_DB_TUNE_MEMORIA "$((ram_mb / 4))MB"
+      definir SINAIS_DB_SHM 512m
+      definir SINAIS_MEM_DB "$((ram_mb / 4 + 768))m"
+      definir SINAIS_REDIS_MAXMEMORY 256mb
+      definir SINAIS_MEM_REDIS 384m
+      definir SINAIS_MEM_API 768m
+      definir SINAIS_MEM_COLETOR 768m
+      definir SINAIS_MEM_MOTOR 1g
       definir SINAIS_MEM_TICKS 256m
-      definir SINAIS_MEM_FRONTEND 384m
+      definir SINAIS_MEM_FRONTEND 512m
       definir SINAIS_MEM_CADDY 128m
-      definir SINAIS_MEM_BACKUP 256m
-      definir SINAIS_MEM_LIVRO 256m
-      definir SINAIS_MEM_LIQUIDADOR 256m
-      definir SINAIS_LIVRO_LIMITE_GB 10
+      definir SINAIS_MEM_BACKUP 384m
+      definir SINAIS_MEM_LIVRO 384m
+      definir SINAIS_MEM_LIQUIDADOR 384m
+      definir SINAIS_LIVRO_LIMITE_GB 20
       ;;
     grande)
-      # Oracle Always Free: 4 OCPU e 24 GB.
+      # 4 OCPU e 24 GB (Oracle Ampere A1 em conta Pay-As-You-Go, ou VPS grande).
       definir SINAIS_HISTORICO_DIAS 730
       definir SINAIS_DB_TUNE_MEMORIA 6GB
       definir SINAIS_DB_SHM 1g

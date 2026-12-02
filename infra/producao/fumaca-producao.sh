@@ -9,7 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export ENV_FILE=$PWD/.env.producao
-# shellcheck source=comum.sh
+# shellcheck source=infra/producao/comum.sh
 source infra/producao/comum.sh
 DOM=sinais.test
 URL=https://$DOM

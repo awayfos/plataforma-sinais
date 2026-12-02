@@ -8,7 +8,7 @@
 #   sudo infra/producao/atualizar.sh --sem-git  só reaplica (código já copiado ou .env mudou)
 #   sudo infra/producao/atualizar.sh --voltar   volta às imagens anteriores (NÃO desfaz migrações)
 set -euo pipefail
-# shellcheck source=comum.sh
+# shellcheck source=infra/producao/comum.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/comum.sh"
 exigir_env
 GIT=1 VOLTAR=0

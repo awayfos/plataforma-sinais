@@ -14,7 +14,7 @@ test("landing para visitante: proposta, recursos, preços e perguntas", async ({
   await expect(page.getByRole("link", { name: "Assinar com Pix" }).first()).toHaveAttribute("href", "/checkout/3");
   await page.getByText("Vocês dão sinais de compra e venda?").click();
   await expect(page.getByText(/nenhum modelo foi aprovado/i).first()).toBeVisible();
-  await expect(page.getByRole("link", { name: "Entrar" })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link", { name: "Entrar" })).toBeVisible();
   const og = await page.locator('meta[property="og:image"]').getAttribute("content");
   expect(og).toContain("/opengraph-image");
   await page.screenshot({ path: "capturas/landing.jpg", type: "jpeg", quality: 70, fullPage: true });
