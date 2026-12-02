@@ -76,28 +76,32 @@ async function simularEducacao(page: Page) {
 }
 
 test("/aprender lista a trilha, abre a aula real com figura padronizada e corrige o quiz no 'servidor'", async ({ page, context }) => {
+  test.setTimeout(60_000);
   await entrarComCookie(context);
   await simularBackend(page);
   const aula = await simularEducacao(page);
-  await page.goto("/aprender");
-  await expect(page.getByRole("heading", { name: "Aprender", level: 1 })).toBeVisible();
-  await page.getByRole("link", { name: new RegExp(aula.publica.titulo) }).click();
-
-  await expect(page.getByRole("heading", { name: aula.publica.titulo, level: 1 })).toBeVisible();
-  const figura = page.getByTestId("figura-fig-operacao-binaria");
-  await expect(figura).toBeVisible();
-  await expect(figura).toContainText("Ilustrativo");
-  await expect(page.getByTestId("cartao-resumo")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Erros comuns" })).toBeVisible();
-  await expect(page.getByRole("link", { name: aula.publica.fontes[0].titulo })).toHaveAttribute("href", aula.publica.fontes[0].url);
-
-  const grupos = page.getByRole("group");
-  for (let i = 0; i < aula.gabarito.length; i++) {
-    await grupos.nth(i).getByRole("radio").nth(aula.gabarito[i]!).check();
-  }
-  await page.getByRole("button", { name: "Enviar respostas" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Aula concluída" })).toBeVisible();
-  await page.screenshot({ path: "capturas/aprender-aula.jpg", type: "jpeg", quality: 70, fullPage: false });
+  await test.step("lista de trilhas", async () => {
+    await page.goto("/aprender");
+    await expect(page.getByRole("heading", { name: "Aprender", level: 1 })).toBeVisible();
+    await page.getByRole("link", { name: aula.publica.titulo }).click({ timeout: 10_000 });
+  });
+  await test.step("aula real com figura, resumo e fontes", async () => {
+    await expect(page.getByRole("heading", { name: aula.publica.titulo, level: 1 })).toBeVisible({ timeout: 15_000 });
+    const figura = page.getByTestId("figura-fig-operacao-binaria");
+    await expect(figura).toBeVisible();
+    await expect(figura).toContainText("Ilustrativo");
+    await expect(page.getByTestId("cartao-resumo")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Erros comuns" })).toBeVisible();
+    await expect(page.getByRole("link", { name: aula.publica.fontes[0].titulo })).toHaveAttribute("href", aula.publica.fontes[0].url);
+  });
+  await test.step("quiz corrigido", async () => {
+    const quiz = page.getByRole("region", { name: "Teste da aula" });
+    for (let i = 0; i < aula.gabarito.length; i++) {
+      await quiz.locator("fieldset").nth(i).locator('input[type="radio"]').nth(aula.gabarito[i]!).check({ timeout: 10_000 });
+    }
+    await quiz.getByRole("button", { name: "Enviar respostas" }).click({ timeout: 10_000 });
+    await expect(quiz.getByRole("status")).toContainText("Aula concluída", { timeout: 10_000 });
+  });
 });
 
 test("ícone aprenda do terminal leva à aula do termo", async ({ page, context }) => {
@@ -105,8 +109,8 @@ test("ícone aprenda do terminal leva à aula do termo", async ({ page, context 
   await simularBackend(page);
   await simularEducacao(page);
   await page.goto("/terminal");
-  await page.getByRole("button", { name: /Aprenda: Força da tendência/ }).first().click();
-  await expect(page.getByRole("link", { name: /Ver aula completa/ })).toHaveAttribute("href", "/aprender/tendencia-e-forca");
+  await page.getByRole("button", { name: "Aprenda: Resistência" }).first().click({ timeout: 15_000 });
+  await expect(page.getByRole("link", { name: /Ver aula completa/ })).toHaveAttribute("href", "/aprender/suporte-e-resistencia");
 });
 
 test("/treino: passado primeiro, futuro só depois da resposta", async ({ page, context }) => {

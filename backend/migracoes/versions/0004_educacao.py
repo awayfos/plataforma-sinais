@@ -1,8 +1,6 @@
 """Educação (Fase 12): progresso nos cursos, certificados por trilha e rodadas do modo treino.
 
-**Numeração:** 0004 porque o PR #21 reserva a 0003 (modo sombra e diário). Enquanto o #21 não
-entra em ``main``, esta migração segue a 0002. Na integração, se o #21 entrar antes, basta trocar
-``down_revision`` para ``"0003"`` (as tabelas não dependem das dele).
+Segue a 0003 (modo sombra e diário, PR #21). As tabelas não dependem das da 0003.
 
 Revision ID: 0004
 Revises: 0003

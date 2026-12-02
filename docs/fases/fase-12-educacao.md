@@ -1,7 +1,7 @@
 # Fase 12 (V1.1) — Educação: cursos, imagens padronizadas, progresso e modo treino
 
 - **Data:** 2026-12-01
-- **Branch:** `educacao-cursos-treino` (base `main` `b24af77`)
+- **Branch:** `educacao-cursos-treino` (rebaseado sobre `main` `6b3d488`, com o PR #21)
 - **Plano:** `docs/superpowers/plans/2026-12-01-educacao.md`
 - **Contrato:** seção "Educação" abaixo (e resumo em `docs/api/contrato-v1.md`); snapshot `docs/api/openapi-v1.json`
 - **Design:** §5 item 8 (cursos escritos do zero a partir de pesquisa, fontes citadas, imagens do motor de gráficos num padrão único com selo "ilustrativo", teste no fim de cada aula), §6 (V1.1), §18 (`recursos.cursos`)
@@ -96,7 +96,7 @@ Erros comuns a todas: `401 sessao_invalida`, `402 assinatura_vencida`, `403 recu
 5. **Data oculta só na interface**: o `corte_t` vai na resposta (as regras de vencimento dependem do relógio). Quem procurar a data em outro lugar só engana a própria estatística, que não vale certificado.
 6. **Taxa do treino** = vitórias / (vitórias + derrotas); empates, NÃO OPERAR e SEM_DADO à parte, como no resto da plataforma.
 7. **Figuras ilustrativas**: sem acesso à Binance no ambiente de desenvolvimento, todas as figuras das aulas são séries didáticas rotuladas "Ilustrativo"; dados reais aparecem no modo treino. O formato e o renderizador já aceitam `origem: {fonte: "Binance", simbolo, tg, inicio_utc}` para trechos reais.
-8. **Migração 0004 com `down_revision = "0002"`**: a 0003 é do PR #21. Se o #21 entrar antes, trocar `down_revision` para `"0003"` na integração (tabelas independentes).
+8. **Migração 0004 depois da 0003**: o branch foi rebaseado sobre `main` com o PR #21 (migração 0003) já integrado; `down_revision = "0003"`.
 9. **Aulas sobre diário e modo sombra** descrevem o comportamento do PR #21 (ainda não em `main`); revisar o texto se o PR mudar.
 
 ## Testes

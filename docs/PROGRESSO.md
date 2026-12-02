@@ -12,7 +12,7 @@ Documento central para retomar o desenvolvimento sem perder decisões. Atualizad
 - **Gráfico tick a tick provado igual à Binance:** o job `ticks` do CI grava aggTrades reais por 3 minutos e compara cada 1m (e o 5m) montado negócio a negócio com os klines oficiais, com igualdade exata de `Decimal` (`docs/fases/fase-07-08-10-backend.md`).
 - **Payout da Exnova (informado pelo cliente):** 86% a 89%.
 - **Primeiro resultado real:** estratégias simples ~50% de acerto contra 54,05% de equilíbrio (payout 0,85 hipotético) → valor esperado ≈ −7% por operação (`docs/laboratorio/2026-11-25-baselines.md`). Com preços de 1 s: até 51,1%, e 41% das operações de 1 min do BTC terminam "apertadas" (`docs/laboratorio/2026-11-25-baselines-1s.md`)
-- **Fase 12 (educação):** cursos (16 aulas em 3 trilhas, 68 fontes), figuras padronizadas, progresso e certificados, modo treino com resposta validada no servidor; em PR a partir de `educacao-cursos-treino` (`docs/fases/fase-12-educacao.md`). Migração 0004 (renumerar na integração se o PR #21 entrar antes).
+- **Fase 12 (educação):** cursos (16 aulas em 3 trilhas, 68 fontes), figuras padronizadas, progresso e certificados, modo treino com resposta validada no servidor; em PR a partir de `educacao-cursos-treino` (`docs/fases/fase-12-educacao.md`). Migração 0004 (depois da 0003 do PR #21).
 - **Rodar localmente:** `docs/COMO-RODAR-LOCAL.md`.
 - **Repositório:** https://github.com/awayfos/plataforma-sinais (privado)
 - **Modo de trabalho:** o cliente pediu em 2026-11-25 para seguir sem pausa de aprovação entre fases. Os portões de decisão (modelos, jurídico, lançamento) continuam com ele.
