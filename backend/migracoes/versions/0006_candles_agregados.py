@@ -4,7 +4,11 @@ Cada visão agrega ``candles_1m`` com os minutos que existem (mesma regra do RES
 guarda ``n``, o número de minutos de 1m na barra (``n`` menor que o esperado = barra parcial).
 Agregação em tempo real (``materialized_only = false``): o que ainda não foi materializado sai
 direto de ``candles_1m``. A política re-materializa o que mudou (inclusive lacunas preenchidas
-depois pelo backfill). A semana começa segunda 00:00 UTC (origem padrão do ``time_bucket``).
+depois pelo backfill). Atraso de materialização: dados de backfill (e qualquer correção
+retroativa) só entram nos agregados materializados no próximo ciclo da política, ou seja, em
+até o intervalo dela (1 a 60 minutos, conforme o agregado). Até lá, barras antigas já
+materializadas não mostram o dado novo (a agregação em tempo real só cobre o que está depois da
+última materialização). A semana começa segunda 00:00 UTC (origem padrão do ``time_bucket``).
 
 Número 0006: 0004/0005 estão reservados para ramos abertos (educação, produção); se entrarem
 depois, renumerar e acertar ``down_revision``.
