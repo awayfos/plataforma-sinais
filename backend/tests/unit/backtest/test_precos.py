@@ -39,3 +39,18 @@ def test_precos_em_vetorizado_igual_ao_escalar() -> None:
     esperado = [s.preco_em(int(t)) for t in ts]
     obtido = s.precos_em(ts)
     assert [None if np.isnan(x) else x for x in obtido] == esperado
+
+
+def test_1s_exatos_em_marca_os_precos_de_reserva() -> None:
+    import numpy as np
+
+    from sinais.backtest.precos import SeriePrecos
+
+    t = np.array([0, 1000, 3000], dtype="int64")  # falta o segundo que abre em 2000
+    c = np.array([1.0, 2.0, 3.0])
+    s = SeriePrecos(t, c, c, 1000)
+    ts = np.array([1000, 2000, 3000, 4000, 9000])
+    # 1000: candle que abre em 0 (exato); 3000: falta o que abre em 2000 → reserva (1000);
+    # 9000: sem preço (nem exato nem reserva)
+    assert s.exatos_em(ts).tolist() == [True, True, False, True, False]
+    assert np.isnan(s.precos_em(ts)[4])

@@ -54,6 +54,15 @@ class SeriePrecos:
         j = self._indice(t - g)
         return float(self._c[j]) if j is not None else None
 
+    def exatos_em(self, ts: np.ndarray) -> np.ndarray:
+        """Só 1 s: True onde o preço vem do candle que termina exatamente em ``t`` (False onde
+        ``precos_em`` usa a reserva de até 2 s antes, ou não há preço)."""
+        ts = np.asarray(ts, dtype="int64")
+        if not len(self._t):
+            return np.zeros(len(ts), dtype=bool)
+        j = np.clip(np.searchsorted(self._t, ts - self.granularidade_ms), 0, len(self._t) - 1)
+        return np.asarray(self._t[j] == ts - self.granularidade_ms)
+
     def precos_em(self, ts: np.ndarray) -> np.ndarray:
         """Versão vetorizada de ``preco_em``: NaN onde não há preço."""
         ts = np.asarray(ts, dtype="int64")

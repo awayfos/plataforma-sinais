@@ -4,10 +4,11 @@ Documento central para retomar o desenvolvimento sem perder decisões. Atualizad
 
 ## Estado atual
 
-- **Fases atuais:** plataforma (Fases 7 parcial, 8, 9 e 10) integrada em `main`; **Fase 6c — motor de situações** em andamento (branch `fase-06c-situacoes`). Sinais continuam em **AGUARDAR** em todas as expirações: nenhum modelo aprovado.
+- **Fases atuais:** plataforma (Fases 7 parcial, 8, 9 e 10) integrada em `main`; **Fase 6d — vantagem no 15m** (branch `fase-06d-vantagem-15m`, descoberta concluída, confirmatória pré-registrada). Sinais continuam em **AGUARDAR** em todas as expirações: nenhum modelo aprovado.
 - **Fase 6 (modelo v1):** 53–55,5% fora da amostra (estratégias simples ~50%). Com o payout real da Exnova (86–89%), só BTC 1m passou no walk-forward e foi **reprovado na validação realista com 1 s** (54,10%, Wilson 52,98% < equilíbrio 53,76%; 62% das operações apertadas) (`docs/fases/fase-06.md`).
 - **Fase 6b (modelo v2: rótulos de 1 s, microestrutura fs-2, filtro de apertados): nenhuma combinação aprovada** (`docs/fases/fase-06b-modelo-v2.md`, `docs/laboratorio/2026-11-26-modelo-v2-payout-86.md`). Ficou **pré-registrada** uma rodada confirmatória só com meses novos (holdout 2026-11, 2026-12 e 2027-01; entrada + 2..+10 s, tolerância de 0,5 × ATR, payout 0,86), que só pode rodar depois da publicação de 2027-01 na Binance (**a partir de 2027-02**). A **emenda A** acrescentou uma segunda família declarada, BTC/ETH × **15m e 30m**, com a mesma configuração e Benjamini-Hochberg próprio. É a única rodada que pode ligar uma combinação.
-- **Fase 6c (motor de situações):** em andamento em `fase-06c-situacoes` (camadas A/B, pré-registro e confirmação mensal em meses novos); ainda sem resultado de aprovação.
+- **Fase 6c (motor de situações):** concluída e em `main` (PR #18): nenhuma situação aprovada (`docs/fases/fase-06c-situacoes.md`).
+- **Fase 6d (vantagem no 15m):** descoberta concluída (branch `fase-06d-vantagem-15m`). 70% não aparece em nenhuma configuração (máximo 61,4% com ~1 operação/dia, n = 443). ETH 15m tem vantagem pequena e consistente na descoberta (55,5% com ~36/dia a 57,5% com ~5/dia, sobrevive ao BH) que cai para 54–55% no holdout já visto; BTC sem vantagem. Derivativos, meta-rotulagem, recuo, radar e situações não acrescentaram nada. Revisão independente: direção real, tamanho provavelmente ~54–56%, transferência para o preço da corretora é o risco principal (índice 1m da Binance: −0,8 a −1,8 p.p.). **Confirmatória pré-registrada (v2)** (ETH 15m 5% e 10%, ETH 30m 2%) para 2026-12..2027-11, presa à tag `fase-06d-congelada` (criar no merge), a rodar a partir de ~2027-12-16 (`docs/fases/fase-06d-vantagem-15m.md`).
 - **Fase 11 (produto antes do sinal), branch `plataforma-sombra-diario`:** motor de sinais ao vivo em **modo sombra** (situações S1–S8 só sombra; campeão v2 só com aprovação), liquidador pela regra da Exnova, desligamento automático (Wilson dos últimos 100), página "Modo sombra" do admin; área de sinais com marcações no gráfico (pronta para quando houver estratégia aprovada); **diário de operações** com "Entrei" em um toque, resultado automático pela Binance, relatório semanal, importação de histórico sem credenciais e estatísticas com Wilson; **gestão de risco** (equilíbrio, posição fixa, stops, "pare por hoje", aviso contra martingale); perfil **Polarium** (regras da Exnova como hipótese). `docs/fases/fase-11-sombra-diario.md`.
 - **Gráfico tick a tick provado igual à Binance:** o job `ticks` do CI grava aggTrades reais por 3 minutos e compara cada 1m (e o 5m) montado negócio a negócio com os klines oficiais, com igualdade exata de `Decimal` (`docs/fases/fase-07-08-10-backend.md`).
 - **Payout da Exnova (informado pelo cliente):** 86% a 89%.
@@ -27,7 +28,8 @@ Documento central para retomar o desenvolvimento sem perder decisões. Atualizad
 | 5 | Backtesting e validação | Concluída (`docs/fases/fase-05.md`) | 2026-11-25 |
 | 6 | Modelos e calibração (relatório de decisão) | Concluída — nenhuma combinação validada (`docs/fases/fase-06.md`) | 2026-11-25 |
 | 6b | Modelo v2 (1 s, microestrutura, filtro) | Concluída — nenhuma aprovada; confirmatória pré-registrada para meses novos a partir de 2027-02, com emenda 15m/30m (`docs/fases/fase-06b-modelo-v2.md`) | 2026-11-26 |
-| 6c | Motor de situações | Em andamento (branch `fase-06c-situacoes`) | — |
+| 6c | Motor de situações | Concluída — nenhuma aprovada (`docs/fases/fase-06c-situacoes.md`) | — |
+| 6d | Vantagem no 15m (derivativos, janela, meta-rotulagem, radar) | Descoberta concluída — nada ligado; confirmatória pré-registrada para 2026-12..2027-11 (`docs/fases/fase-06d-vantagem-15m.md`) | — |
 | 7 | Motor de sinais ao vivo (início do teste de 60 a 90 dias) | Parcial: **análise ao vivo** pronta (motor de análise, velas tick a tick 1m–1w, WebSocket); **motor de sinais, liquidador e monitor pendentes de um campeão aprovado** (`docs/fases/fase-07-08-10-backend.md`) | — |
 | 8 | Contas e autenticação | Concluída (PR #14; correções da revisão de integração em `integracao-correcoes`) | — |
 | 9 | Plataforma web | Concluída (PR #13), aguardando revisão visual do cliente (`docs/fases/fase-09-frontend.md`) | — |
@@ -60,9 +62,10 @@ Documento central para retomar o desenvolvimento sem perder decisões. Atualizad
 
 ## Pendências
 
-- `uv.lock`: gerar com rede para builds reproduzíveis.
+- `uv.lock`: gerado no Actions (Fase 6d) e versionado em `backend/uv.lock`.
 - Teste de 72 h ao vivo do coletor: exige servidor.
 - Rodada confirmatória da Fase 6b (com a emenda 15m/30m): a partir de 2027-02, depois da publicação de 2027-01.
+- Rodada confirmatória da Fase 6d (ETH 15m/30m, meses 2026-12..2027-11): a partir de ~2027-12-16; criar a tag `fase-06d-congelada` no merge do PR #22; gravar cotações reais da Exnova desde 2026-12.
 - Itens menores adiados da revisão de integração (M4, M5, M6, M7, M12): `docs/fases/fase-07-08-10-backend.md`, seção "Revisão de integração".
   - M4: cada WebSocket revalida a sessão a cada 5 s (~3 consultas por conexão) e mantém a sessão "ativa" enquanto a aba estiver aberta.
   - M5: corrida na subida da API entre a carga do banco e o primeiro 1m oficial (se corrige na recarga seguinte, em até 1 min).
