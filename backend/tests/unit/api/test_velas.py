@@ -3,6 +3,7 @@
 import asyncio
 import json
 from decimal import Decimal
+from typing import cast
 
 from sinais.api.velas import GestorVelas
 from sinais.api.ws_canais import Distribuidor, interpretar
@@ -241,7 +242,7 @@ def test_ticker_adiado_nao_republica_velas_nem_preco() -> None:
     async def caso() -> None:
         agora = T9 + 2 * M + 1
         g, d, _ = await montar(agora)
-        relogio = g._relogio  # noqa: SLF001
+        relogio = cast(RelogioFixo, g._relogio)  # noqa: SLF001
         a = d.novo_assinante()
         for canal in ("ticker:BTCUSDT", "preco:BTCUSDT", "candles:BTCUSDT:5m"):
             d.assinar(a, canal)
