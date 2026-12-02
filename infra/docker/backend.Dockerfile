@@ -12,7 +12,9 @@ COPY migracoes ./migracoes
 RUN uv sync --no-dev
 
 FROM base AS runtime
-RUN useradd --create-home --uid 10001 sinais
+RUN useradd --create-home --uid 10001 sinais \
+ # Volume do gravador do livro de ofertas (perfil "pesquisa" da produção).
+ && mkdir -p /dados/livro && chown sinais:sinais /dados/livro
 COPY --from=deps /app /app
 ENV PATH="/app/.venv/bin:$PATH"
 USER sinais

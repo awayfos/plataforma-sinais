@@ -1,0 +1,303 @@
+# Produção numa VM única (Oracle Cloud Always Free Ampere A1 ARM64 ou qualquer VPS x86-64).
+# Passo a passo para o cliente: docs/PRODUCAO.md. Instalação: infra/producao/instalar.sh.
+#
+#   docker compose -f infra/producao/docker-compose.prod.yml --env-file .env.producao up -d --build
+#
+# Só o Caddy publica portas (80 e 443). Banco, Redis, API e site ficam na rede interna.
+# Limites de memória vêm do .env.producao (o instalar.sh escolhe o perfil pela RAM da máquina).
+name: sinais-producao
+
+x-logs: &logs
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+x-backend: &backend
+  image: plataforma-sinais/backend:${SINAIS_TAG:-atual}
+  build:
+    context: ../../backend
+    dockerfile: ../infra/docker/backend.Dockerfile
+  restart: unless-stopped
+  <<: *logs
+  networks: [interna]
+  environment: &ambiente_backend
+    SINAIS_AMBIENTE: ${SINAIS_AMBIENTE:-prod}
+    SINAIS_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    SINAIS_REDIS_URL: redis://redis:6379/0
+    SINAIS_NIVEL_LOG: ${SINAIS_NIVEL_LOG:-INFO}
+    SINAIS_HISTORICO_DIAS: ${SINAIS_HISTORICO_DIAS:-730}
+    SINAIS_HISTORICO_DIAS_1S: ${SINAIS_HISTORICO_DIAS_1S:-2}
+    SINAIS_BINANCE_REST_URL: ${SINAIS_BINANCE_REST_URL:-https://data-api.binance.vision}
+    SINAIS_BINANCE_WS_URL: ${SINAIS_BINANCE_WS_URL:-wss://data-stream.binance.vision}
+    SINAIS_CHAVE_CIFRA: ${SINAIS_CHAVE_CIFRA:?defina SINAIS_CHAVE_CIFRA no .env.producao}
+    SINAIS_COOKIE_SEGURO: "true"
+    SINAIS_SESSOES_SIMULTANEAS: ${SINAIS_SESSOES_SIMULTANEAS:-1}
+    SINAIS_REGISTRO_MODELOS: /app/registro
+    SINAIS_ORIGENS_PERMITIDAS: ${SINAIS_ORIGENS_PERMITIDAS:?defina SINAIS_ORIGENS_PERMITIDAS}
+    # Só o Caddy (IP fixo na rede interna) tem o X-Forwarded-For lido.
+    SINAIS_PROXIES_CONFIAVEIS: ${SINAIS_IP_CADDY:-10.213.77.10}/32
+    SINAIS_URL_PUBLICA: ${SINAIS_URL_PUBLICA:?defina SINAIS_URL_PUBLICA}
+    SINAIS_EMAIL_BACKEND: ${SINAIS_EMAIL_BACKEND:-desligado}
+    SINAIS_SMTP_HOST: ${SINAIS_SMTP_HOST:-}
+    SINAIS_SMTP_PORTA: ${SINAIS_SMTP_PORTA:-587}
+    SINAIS_SMTP_USUARIO: ${SINAIS_SMTP_USUARIO:-}
+    SINAIS_SMTP_SENHA: ${SINAIS_SMTP_SENHA:-}
+    SINAIS_SMTP_REMETENTE: ${SINAIS_SMTP_REMETENTE:-}
+    SINAIS_SMTP_SEGURANCA: ${SINAIS_SMTP_SEGURANCA:-starttls}
+    SINAIS_MP_ACCESS_TOKEN: ${SINAIS_MP_ACCESS_TOKEN:-}
+    SINAIS_MP_WEBHOOK_SEGREDO: ${SINAIS_MP_WEBHOOK_SEGREDO:-}
+    SINAIS_BACKUP_STATUS: /backups/ultimo.json
+    SINAIS_VERSAO: ${SINAIS_VERSAO:-desconhecida}
+
+services:
+  db:
+    image: timescale/timescaledb:latest-pg18
+    restart: unless-stopped
+    <<: *logs
+    networks: [interna]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sinais}
+      POSTGRES_USER: ${POSTGRES_USER:-sinais}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env.producao}
+      # Ajuste automático do PostgreSQL na primeira inicialização (timescaledb-tune).
+      TS_TUNE_MEMORY: ${SINAIS_DB_TUNE_MEMORIA:-512MB}
+      TS_TUNE_NUM_CPUS: ${SINAIS_DB_CPUS:-1}
+      TS_TUNE_MAX_CONNS: "60"
+    volumes:
+      - dados_db:/var/lib/postgresql
+    shm_size: ${SINAIS_DB_SHM:-256m}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    deploy:
+      resources:
+        limits:
+          memory: ${SINAIS_MEM_DB:-768m}
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    <<: *logs
+    networks: [interna]
+    # Dados efêmeros (ticks recentes, análise atual, limites): sem persistência em disco.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "${SINAIS_REDIS_MAXMEMORY:-128mb}", "--maxmemory-policy", "volatile-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 30
+    deploy:
+      resources:
+        limits:
+          memory: ${SINAIS_MEM_REDIS:-192m}
+
+  migracoes:
+    <<: *backend
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["alembic", "upgrade", "head"]
+
+  coletor:
+    <<: *backend
+    depends_on:
+      migracoes:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    command: ["python", "-m", "sinais.processos.coletor_binance"]
+    deploy:
+      resources:
+        limits:
+          memory: ${SINAIS_MEM_COLETOR:-384m}
+
+  ticks:
+    <<: *backend
+    depends_on:
+      redis:
+        condition: service_healthy
+    command: ["python", "-m", "sinais.processos.ticks_binance"]
+    deploy:
+      resources:
+        limits:
+          memory: ${SINAIS_MEM_TICKS:-192m}
+
+  motor_analise:
+    <<: *backend
+    depends_on:
+      migracoes:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    command: ["python", "-m", "sinais.processos.motor_analise"]
+    deploy:
+      resources:
+        limits:
+          memory: ${SINAIS_MEM_MOTOR:-384m}
+
+  # Motor de sinais ao vivo (modo sombra até haver estratégia aprovada) e liquidador.
+  motor_sinais:
+    <<: *backend
+    depends_on:
+      migracoes:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    volumes:
+      - registro_modelos:/app/registro:ro
+    command: ["python", "-m", "sinais.processos.motor_sinais"]
+    deploy:
+      resources:
+        limits:
+          memory: ${SINAIS_MEM_MOTOR:-384m}
+
+  liquidador:
+    <<: *backend
+    depends_on:
+      migracoes:
+        condition: service_completed_successfully
+    command: ["python", "-m", "sinais.processos.liquidador"]
+    deploy:
+      resources:
+        limits:
+          memory: ${SINAIS_MEM_LIQUIDADOR:-256m}
+
+  api:
+    <<: *backend
+    depends_on:
+      migracoes:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    volumes:
+      - registro_modelos:/app/registro:ro
+      - backups:/backups:ro
+    command: ["python", "-m", "sinais.processos.api"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/saude', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: ${SINAIS_MEM_API:-384m}
+
+  frontend:
+    image: plataforma-sinais/frontend:${SINAIS_TAG:-atual}
+    build:
+      context: ../../frontend
+      dockerfile: ../infra/docker/frontend.Dockerfile
+      args:
+        SINAIS_URL_PUBLICA: ${SINAIS_URL_PUBLICA}
+    restart: unless-stopped
+    <<: *logs
+    networks: [interna]
+    depends_on:
+      api:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: ${SINAIS_MEM_FRONTEND:-256m}
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    <<: *logs
+    networks:
+      interna:
+        ipv4_address: ${SINAIS_IP_CADDY:-10.213.77.10}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SINAIS_DOMINIO: ${SINAIS_DOMINIO:?defina SINAIS_DOMINIO}
+      SINAIS_ACME_EMAIL: ${SINAIS_ACME_EMAIL:?defina SINAIS_ACME_EMAIL}
+      # auto: certificado Let's Encrypt/ZeroSSL; interno: autoassinado (testes, CI).
+      SINAIS_TLS_MODO: ${SINAIS_TLS_MODO:-auto}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_dados:/data
+      - caddy_config:/config
+    depends_on:
+      frontend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: ${SINAIS_MEM_CADDY:-128m}
+
+  backup:
+    image: plataforma-sinais/backup:${SINAIS_TAG:-atual}
+    build:
+      context: .
+      dockerfile: backup.Dockerfile
+    restart: unless-stopped
+    <<: *logs
+    networks: [interna]
+    environment:
+      PGHOST: db
+      PGDATABASE: ${POSTGRES_DB:-sinais}
+      PGUSER: ${POSTGRES_USER:-sinais}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      SINAIS_BACKUP_HORA_UTC: ${SINAIS_BACKUP_HORA_UTC:-6}
+      SINAIS_BACKUP_DIAS: ${SINAIS_BACKUP_DIAS:-14}
+      SINAIS_BACKUP_SEM_MERCADO: ${SINAIS_BACKUP_SEM_MERCADO:-0}
+      SINAIS_BACKUP_RCLONE_DESTINO: ${SINAIS_BACKUP_RCLONE_DESTINO:-}
+    volumes:
+      - backups:/backups
+      - ./rclone:/config/rclone:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: ${SINAIS_MEM_BACKUP:-256m}
+
+  gravador_livro:
+    # Opcional (pesquisa): docker compose ... --profile pesquisa up -d gravador_livro
+    <<: *backend
+    profiles: [pesquisa]
+    environment:
+      <<: *ambiente_backend
+      SINAIS_LIVRO_DIR: /dados/livro
+      SINAIS_LIVRO_LIMITE_GB: ${SINAIS_LIVRO_LIMITE_GB:-20}
+      SINAIS_LIVRO_SIMBOLOS: ${SINAIS_LIVRO_SIMBOLOS:-BTCUSDT,ETHUSDT}
+      SINAIS_LIVRO_FUTUROS: ${SINAIS_LIVRO_FUTUROS:-1}
+    volumes:
+      - livro:/dados/livro
+    command: ["python", "-m", "sinais.processos.gravador_livro"]
+    deploy:
+      resources:
+        limits:
+          memory: ${SINAIS_MEM_LIVRO:-256m}
+
+networks:
+  interna:
+    ipam:
+      config:
+        - subnet: ${SINAIS_SUBREDE:-10.213.77.0/24}
+          # IPs automáticos só na metade de cima: o IP fixo do Caddy (.10) nunca é dado a outro.
+          ip_range: ${SINAIS_FAIXA_DINAMICA:-10.213.77.128/25}
+
+volumes:
+  dados_db:
+  registro_modelos:
+  backups:
+  caddy_dados:
+  caddy_config:
+  livro:

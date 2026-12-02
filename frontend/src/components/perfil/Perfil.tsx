@@ -99,6 +99,9 @@ export function Perfil() {
                 </dd>
               </div>
             </dl>
+            <Link href="/minha-assinatura" className="mt-4 inline-block text-sm text-ouro underline-offset-2 hover:underline">
+              Pagamentos e renovação
+            </Link>
           </section>
 
           <section className={`${painel} p-5`} aria-labelledby="t-pref">

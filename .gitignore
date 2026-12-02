@@ -12,3 +12,5 @@ __pycache__/
 htmlcov/
 node_modules/
 docs/api/openapi-v1.gerado.json
+.env.producao
+infra/producao/rclone/rclone.conf

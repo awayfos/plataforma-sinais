@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sinais.api.sinais_ao_vivo import BuscaCampeao
 from sinais.api.velas import GestorVelas
@@ -19,6 +19,9 @@ from sinais.diario.servico import ServicoDiario
 from sinais.operacoes.repositorio import RepositorioSinais, RepositorioSinaisMemoria
 from sinais.persistencia.analises import ArmazemAnalises
 from sinais.persistencia.consultas_mercado import ConsultasMercado
+
+if TYPE_CHECKING:
+    from sinais.negocio.servicos import ServicosNegocio
 
 NOMES_ATIVOS = {"BTCUSDT": "Bitcoin", "ETHUSDT": "Ethereum"}
 
@@ -57,6 +60,8 @@ class Servicos:
     diario: ServicoDiario = field(default_factory=_diario_memoria)
     # Respostas guardadas por pouco tempo (ex.: estatísticas públicas): chave → (instante, valor).
     cache: dict[str, tuple[float, Any]] = field(default_factory=dict)
+    # Negócio (cadastro, pagamentos, LGPD, saúde). None: rotas do negócio respondem 503.
+    negocio: ServicosNegocio | None = None
 
     @property
     def simbolos(self) -> tuple[str, ...]:
