@@ -1,6 +1,6 @@
-import { act, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { Checkout, INTERVALO_CONSULTA_MS } from "@/components/conta/Checkout";
 import { caminho, simularFetch } from "../apoio/fetch";
 
@@ -33,8 +33,6 @@ const PIX = {
   ticket_url: null,
 };
 
-afterEach(() => vi.useRealTimers());
-
 describe("Checkout", () => {
   it("gera o Pix, mostra QR e copia e cola, e libera quando aprovado", async () => {
     let status = "pendente";
@@ -54,13 +52,12 @@ describe("Checkout", () => {
     expect(screen.getByLabelText("Pix copia e cola")).toHaveValue("00020126-copia-e-cola");
     expect(chamadas.find((c) => caminho(c.url) === "/api/pagamentos/pix")!.corpo).toEqual({ plano_id: 3 });
 
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // O webhook aprova no servidor; a próxima consulta automática percebe.
     status = "aprovado";
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(INTERVALO_CONSULTA_MS + 100);
-    });
-    expect(await screen.findByText("Pagamento aprovado!")).toBeInTheDocument();
-  });
+    expect(
+      await screen.findByText("Pagamento aprovado!", {}, { timeout: INTERVALO_CONSULTA_MS + 3000 }),
+    ).toBeInTheDocument();
+  }, 20_000);
 
   it("sem e-mail verificado pede a confirmação antes de pagar", async () => {
     simularFetch((c) => {

@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: shellcheck
         run: shellcheck -x infra/producao/*.sh
-      - name: .env.producao gerado pelo instalar.sh (duas vezes: idempotente)
+      - name: ".env.producao gerado pelo instalar.sh (duas vezes, idempotente)"
         run: |
           ENV_FILE=$PWD/.env.producao infra/producao/instalar.sh --somente-env --dominio sinais.test --email ci@exemplo.com
           cp .env.producao /tmp/primeiro
