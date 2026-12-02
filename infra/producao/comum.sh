@@ -11,7 +11,7 @@ info() { printf '\033[1;33m==>\033[0m %s\n' "$*"; }
 ok() { printf '\033[1;32m ok\033[0m %s\n' "$*"; }
 erro() { printf '\033[1;31mERRO:\033[0m %s\n' "$*" >&2; exit 1; }
 
-exigir_root() { [ "$(id -u)" -eq 0 ] || erro "rode com sudo (ex.: sudo $0 $*)"; }
+exigir_root() { [ "$(id -u)" -eq 0 ] || erro "rode com sudo (ex.: sudo $0)"; }
 
 exigir_env() { [ -f "$ENV_FILE" ] || erro "não achei $ENV_FILE. Rode antes o infra/producao/instalar.sh."; }
 

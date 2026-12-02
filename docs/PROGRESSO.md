@@ -13,7 +13,8 @@ Documento central para retomar o desenvolvimento sem perder decisões. Atualizad
 - **Gráfico tick a tick provado igual à Binance:** o job `ticks` do CI grava aggTrades reais por 3 minutos e compara cada 1m (e o 5m) montado negócio a negócio com os klines oficiais, com igualdade exata de `Decimal` (`docs/fases/fase-07-08-10-backend.md`).
 - **Payout da Exnova (informado pelo cliente):** 86% a 89%.
 - **Primeiro resultado real:** estratégias simples ~50% de acerto contra 54,05% de equilíbrio (payout 0,85 hipotético) → valor esperado ≈ −7% por operação (`docs/laboratorio/2026-11-25-baselines.md`). Com preços de 1 s: até 51,1%, e 41% das operações de 1 min do BTC terminam "apertadas" (`docs/laboratorio/2026-11-25-baselines-1s.md`)
-- **Rodar localmente:** `docs/COMO-RODAR-LOCAL.md`.
+- **Fase 13 (produção e negócio), branch `producao-negocio`:** kit de produção para VM única (Oracle Always Free ARM64 ou VPS x86; Caddy com HTTPS, backups, deploy por SSH), autocadastro com consentimento LGPD, Pix pelo Mercado Pago (webhook assinado, idempotente), site público com rascunhos jurídicos, painel de negócio, ferramentas LGPD, PWA e gravador do livro de ofertas. `docs/fases/fase-13-producao-negocio.md`; guia do cliente: **`docs/PRODUCAO.md`**.
+- **Rodar localmente:** `docs/COMO-RODAR-LOCAL.md`. **Produção:** `docs/PRODUCAO.md`.
 - **Repositório:** https://github.com/awayfos/plataforma-sinais (privado)
 - **Modo de trabalho:** o cliente pediu em 2026-11-25 para seguir sem pausa de aprovação entre fases. Os portões de decisão (modelos, jurídico, lançamento) continuam com ele.
 
@@ -36,6 +37,7 @@ Documento central para retomar o desenvolvimento sem perder decisões. Atualizad
 | 10 | Administração | Concluída (PR #14 + botão "Encerrar assinatura") | — |
 | 11 | Segurança, carga, legal e lançamento V1 | Parte de produto em andamento: modo sombra, área de sinais, diário e risco (`docs/fases/fase-11-sombra-diario.md`); segurança/carga/legal não iniciadas | — |
 | 12 | V1.1 | Não iniciada | — |
+| 13 | Produção e negócio (deploy, Pix, cadastro, site, LGPD, PWA) | Pronta em `producao-negocio` (PR aberto); vender depende do parecer jurídico | — |
 
 ## Decisões registradas
 
@@ -74,7 +76,9 @@ Documento central para retomar o desenvolvimento sem perder decisões. Atualizad
   - M12: `/api/candles` de 1d/1w agrega a partir do 1m a cada carga (lento com 730 dias de histórico); candidato a agregado contínuo do TimescaleDB.
 
 - Fase 11 (produto): extensão do navegador para importar histórico (depende dos termos de uso das corretoras), formato exato do histórico da Exnova (aguarda amostra do cliente), OCR do print, preditor ao vivo do modelo v2 e regras da Polarium a confirmar.
-- Parecer jurídico sobre CVM e defesa do consumidor (portão da Fase 11).
+- Parecer jurídico sobre CVM e defesa do consumidor (portão da Fase 11). Também: revisar os rascunhos de Termos, Privacidade e Aviso de Risco (itens entre colchetes) antes de vender.
+- Fase 13: ao juntar a área de educação (migração 0004), trocar o `down_revision` da 0005 para "0004".
+- Oracle Always Free reduziu o Ampere A1 para 2 OCPU/12 GB (06/2026) e recupera máquinas ociosas em contas só gratuitas: recomendado upgrade para Pay-As-You-Go (`docs/PRODUCAO.md`).
 - Regra de empate confirmada pela pesquisa (devolve o valor); payout informado: 86% a 89%.
 - Grade de vencimento e corte de compra de 5 min, 30 min e 1 h na Exnova (confirmar antes da Fase 5). Já confirmados: 1 min (corte com 30 s restantes) e 15 min (corte 5 min antes).
 - Orçamento de dados: zero no início. V1 só com BTC e ETH. Forex, metais e ações quando houver verba.
