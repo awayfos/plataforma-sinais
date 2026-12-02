@@ -11,6 +11,35 @@ export type Ferramenta = "cursor" | TipoDesenho;
 export const PONTOS: Record<TipoDesenho, 1 | 2> = { linha: 1, raioH: 1, zona: 2, tendencia: 2, raio: 2 };
 export const MAX_DESENHOS_POR_ATIVO = 200;
 export const MAX_PASSOS_DESFAZER = 100;
+/** O servidor recusa layouts acima de 64 KB; paramos antes, com folga. */
+export const LIMITE_LAYOUT_BYTES = 60 * 1024;
+
+/** Tamanho (bytes UTF-8) do layout serializado, como o servidor o mede. */
+export function tamanhoLayout(layout: unknown): number {
+  return new TextEncoder().encode(JSON.stringify(layout)).length;
+}
+
+/** Preço com as casas do ativo (evita 17 dígitos vindos de `coordinateToPrice`/arraste). */
+export function arredondarPreco(v: number, casas: number): number {
+  return Number(v.toFixed(Math.max(0, Math.min(casas, 12))));
+}
+
+/** Desenho com todos os preços arredondados às casas do ativo (o tempo já é o da abertura da barra). */
+export function arredondarDesenho(d: Desenho, casas: number): Desenho {
+  const p = (v: number) => arredondarPreco(v, casas);
+  const a = (x: Ancora): Ancora => ({ t: x.t, preco: p(x.preco) });
+  switch (d.tipo) {
+    case "linha":
+      return { ...d, preco: p(d.preco) };
+    case "zona":
+      return { ...d, de: p(d.de), ate: p(d.ate) };
+    case "raioH":
+      return { ...d, a: a(d.a) };
+    case "tendencia":
+    case "raio":
+      return { ...d, a: a(d.a), b: a(d.b) };
+  }
+}
 
 const NOMES: Record<TipoDesenho, string> = {
   linha: "Linha horizontal",
@@ -86,6 +115,7 @@ export function validarDesenhos(entrada: unknown): Desenho[] {
 
 /** Desloca o desenho inteiro (arrastar): `dt` em ms e `dp` em preço. */
 export function moverDesenho(d: Desenho, dt: number, dp: number): Desenho {
+  if (dt === 0 && dp === 0) return d;
   const m = (a: Ancora): Ancora => ({ t: a.t + dt, preco: a.preco + dp });
   switch (d.tipo) {
     case "linha":

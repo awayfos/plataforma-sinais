@@ -5,7 +5,7 @@ import { api } from "@/lib/api/endpoints";
 import type { Analise, Candle, Desenho, IndicadoresGrafico, Sinal, TempoGrafico } from "@/lib/api/tipos";
 import { CacheLRU, useDadosEmCache } from "@/lib/grafico/cacheSeries";
 import { normalizarConfig } from "@/lib/grafico/configIndicadores";
-import { HistoricoDesenhos, validarDesenhos, type Ferramenta } from "@/lib/grafico/desenhos";
+import { HistoricoDesenhos, LIMITE_LAYOUT_BYTES, arredondarDesenho, tamanhoLayout, validarDesenhos, type Ferramenta } from "@/lib/grafico/desenhos";
 import { casasDoTick } from "@/lib/grafico/formatoPreco";
 import { useDados } from "@/lib/useDados";
 import { useCanal, useReconexoes, useStatusTempoReal } from "@/lib/ws/ProvedorTempoReal";
@@ -62,6 +62,7 @@ export function Terminal() {
   const [ferramenta, setFerramenta] = useState<Ferramenta>("cursor");
   const [som, setSom] = useState(false);
   const [erroSalvar, setErroSalvar] = useState(false);
+  const [avisoDesenhos, setAvisoDesenhos] = useState(false);
 
   const simbolo = useMemo(() => {
     const valido = (s: string | null | undefined) => !!s && ativos.some((a) => a.simbolo === s);
@@ -71,6 +72,7 @@ export function Terminal() {
   }, [ativos, layout.simbolo, simboloEscolhido]);
   const tempo: TempoGrafico = tempoEscolhido ?? layout.tempo ?? "1m";
   const ativo = ativos.find((a) => a.simbolo === simbolo);
+  const casasAtivo = ativo?.precisao_preco ?? casasDoTick(ativo?.tick) ?? 2;
   const aberto = ativo?.aberto ?? false;
   const indicadores = useMemo(() => ({ ...INDICADORES_PADRAO, ...layout.indicadores }), [layout.indicadores]);
   const config = useMemo(() => normalizarConfig(layout.configIndicadores), [layout.configIndicadores]);
@@ -180,7 +182,15 @@ export function Terminal() {
   }
   function mudarDesenhos(lista: Desenho[]) {
     if (!simbolo) return;
-    gravarDesenhos(historicoDe(simbolo).aplicar(lista));
+    const arredondada = lista.map((d) => arredondarDesenho(d, casasAtivo));
+    // O servidor recusa layouts acima de 64 KB: crescer além da folga é recusado; apagar/mover sempre vale.
+    const cresceu = arredondada.length > desenhos.length;
+    if (cresceu && tamanhoLayout({ ...layout, desenhos: { ...layout.desenhos, [simbolo]: arredondada } }) > LIMITE_LAYOUT_BYTES) {
+      setAvisoDesenhos(true);
+      return;
+    }
+    setAvisoDesenhos(false);
+    gravarDesenhos(historicoDe(simbolo).aplicar(arredondada));
   }
   function adicionarDesenho(d: Desenho) {
     mudarDesenhos([...desenhos, d]);
@@ -280,6 +290,11 @@ export function Terminal() {
             {ativo && !ativo.aberto && <span className="rounded bg-painel-2 px-1.5 py-0.5 text-[10px] font-semibold text-apagado uppercase">Fechado</span>}
           </div>
           {simbolo && ativo?.aberto && <Estatisticas24h simbolo={simbolo} base={simbolo.replace(/USDT$|BRL$|USD$/, "") || undefined} />}
+          {avisoDesenhos && (
+            <span role="alert" className="ml-auto text-[11px] text-alerta">
+              Limite de desenhos atingido — apague alguns.
+            </span>
+          )}
           {erroSalvar && (
             <span role="status" className="ml-auto text-[11px] text-alerta">
               Não foi possível salvar no servidor; mantido neste navegador.
@@ -299,7 +314,7 @@ export function Terminal() {
           avancado={avancado}
           desenhos={desenhos}
           aoRemoverDesenho={removerDesenho}
-          aoLimparDesenhos={() => simbolo && salvar({ desenhos: { ...layout.desenhos, [simbolo]: [] } })}
+          aoLimparDesenhos={() => mudarDesenhos([])}
           som={som}
           aoMudarSom={setSom}
           config={config}
@@ -340,7 +355,7 @@ export function Terminal() {
               candles={candlesQ.dados ?? SEM_CANDLES}
               canal={canalGrafico}
               tempo={tempoGrafico}
-              casas={ativo?.precisao_preco ?? casasDoTick(ativo?.tick) ?? 2}
+              casas={casasAtivo}
               indicadores={indicadores}
               config={config}
               paineis={avancado}

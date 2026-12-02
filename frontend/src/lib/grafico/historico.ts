@@ -21,29 +21,38 @@ export function prefixar<T extends Candle>(atuais: T[], antigas: T[]): { lista: 
 export class CarregadorHistorico {
   carregando = false;
   acabou = false;
-  private geracao = 0;
+  /** Muda a cada `reiniciar`: quem iniciou uma busca compara para saber se ela foi descartada. */
+  geracao = 0;
+  private aborto: AbortController | null = null;
 
   constructor(private readonly buscar: (ate: number, sinal: AbortSignal) => Promise<Candle[]>) {}
 
   /** Esquece o estado (troca de ativo/tempo gráfico): respostas antigas são descartadas. */
   reiniciar(): void {
     this.geracao += 1;
+    this.aborto?.abort();
+    this.aborto = null;
     this.carregando = false;
     this.acabou = false;
   }
 
   /** Busca a página anterior a `primeiraT`. null = nada a fazer (ocupado, acabou ou descartado). */
-  async anterior(primeiraT: number | undefined, sinal: AbortSignal): Promise<Candle[] | null> {
+  async anterior(primeiraT: number | undefined): Promise<Candle[] | null> {
     if (this.carregando || this.acabou || primeiraT === undefined) return null;
     const geracao = this.geracao;
     this.carregando = true;
+    const aborto = new AbortController();
+    this.aborto = aborto;
     try {
-      const pagina = await this.buscar(primeiraT, sinal);
+      const pagina = await this.buscar(primeiraT, aborto.signal);
       if (geracao !== this.geracao) return null;
       if (pagina.length === 0) this.acabou = true;
       return pagina;
     } finally {
-      if (geracao === this.geracao) this.carregando = false;
+      if (geracao === this.geracao) {
+        this.carregando = false;
+        this.aborto = null;
+      }
     }
   }
 }

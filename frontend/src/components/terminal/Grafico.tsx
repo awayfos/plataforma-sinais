@@ -28,6 +28,7 @@ import { formatarContagemVela } from "@/lib/formato";
 import { CONFIG_PADRAO, rotulos, type ConfigIndicadores } from "@/lib/grafico/configIndicadores";
 import {
   PONTOS,
+  arredondarPreco,
   criarDesenho,
   distanciaAoSegmento,
   moverDesenho,
@@ -235,6 +236,7 @@ export function Grafico({
   const focoRef = useRef<number | null>(null);
   const canalRef = useRef(canal);
   const tempoRef = useRef(tempo);
+  const casasRef = useRef(casas);
   const ferramentaRef = useRef(ferramenta);
   const imaRef = useRef(ima);
   const desenhosRef = useRef(desenhos);
@@ -263,6 +265,7 @@ export function Grafico({
     tempoRef.current = tempo;
     ferramentaRef.current = ferramenta;
     imaRef.current = ima;
+    casasRef.current = casas;
     desenhosRef.current = desenhos;
     marcacoesRef.current = marcacoes ?? SEM_MARCACOES;
     aoCriarRef.current = aoCriarDesenho;
@@ -371,7 +374,8 @@ export function Grafico({
     const chart = grafico.current;
     const v = velas.current;
     if (!chart || !v) return null;
-    const preco = v.coordinateToPrice(p.y);
+    const bruto = v.coordinateToPrice(p.y);
+    const preco = bruto === null ? null : arredondarPreco(Number(bruto), casasRef.current);
     const logico = chart.timeScale().coordinateToLogical(p.x);
     if (preco === null || logico === null) return null;
     const lista = serie.candles;
@@ -380,14 +384,14 @@ export function Grafico({
     const dur = duracaoTempo(tempoRef.current);
     // Fora das barras carregadas (à direita, no futuro): extrapola pelo período.
     const t = i < lista.length ? lista[Math.max(0, i)]!.t : lista.at(-1)!.t + (i - lista.length + 1) * dur;
-    let valor = Number(preco);
+    let valor = preco;
     const k = lista[i];
     if (imaRef.current && k) {
       valor = precoMagneticoProximo(valor, p.y, { o: numero(k.o), h: numero(k.h), l: numero(k.l), c: numero(k.c) }, (x) =>
         v.priceToCoordinate(x),
       );
     }
-    return { t: aberturaBarra(t, tempoRef.current), preco: valor };
+    return { t: aberturaBarra(t, tempoRef.current), preco: arredondarPreco(valor, casasRef.current) };
   }
 
   /** Coordenada x de um instante, mesmo fora das barras carregadas (extrapolação pelo período). */
@@ -582,8 +586,11 @@ export function Grafico({
     };
     const aoSoltar = () => {
       if (!arraste) return;
+      const { id, original } = arraste;
       arraste = null;
       chart.applyOptions({ handleScroll: true, handleScale: true });
+      // Clique sem mover (dt = dp = 0): nada mudou, sem passo de desfazer nem salvamento.
+      if (desenhosRef.current.find((x) => x.id === id) === original) return;
       aoMudarRef.current?.(desenhosRef.current);
     };
     el.addEventListener("pointerdown", aoApertar);
@@ -630,9 +637,10 @@ export function Grafico({
     const c = canalRef.current;
     const historico = historicoRef.current;
     if (!chart || !c || !historico || historico.carregando || historico.acabou) return;
+    const geracao = historico.geracao;
     setCarregandoHistorico(true);
     try {
-      const pagina = await historico.anterior(serie.candles[0]?.t, new AbortController().signal);
+      const pagina = await historico.anterior(serie.candles[0]?.t);
       if (!pagina || canalRef.current !== c || grafico.current !== chart) return;
       const faixa = chart.timeScale().getVisibleLogicalRange();
       const inseridas = serie.prefixar(c, pagina);
@@ -646,7 +654,8 @@ export function Grafico({
     } catch {
       // Falha de rede: a próxima rolagem tenta de novo.
     } finally {
-      setCarregandoHistorico(false);
+      // Requisição descartada (trocou de ativo/tempo): o indicador é da busca atual, não desta.
+      if (historico.geracao === geracao) setCarregandoHistorico(false);
     }
   }
 
