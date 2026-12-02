@@ -77,7 +77,7 @@ Documento central para retomar o desenvolvimento sem perder decisões. Atualizad
 
 - Fase 11 (produto): extensão do navegador para importar histórico (depende dos termos de uso das corretoras), formato exato do histórico da Exnova (aguarda amostra do cliente), OCR do print, preditor ao vivo do modelo v2 e regras da Polarium a confirmar.
 - Parecer jurídico sobre CVM e defesa do consumidor (portão da Fase 11). Também: revisar os rascunhos de Termos, Privacidade e Aviso de Risco (itens entre colchetes) antes de vender.
-- Fase 13: ao juntar a área de educação (migração 0004), trocar o `down_revision` da 0005 para "0004".
+- Fase 13: migração 0007 (negócio) depois da 0006; o teste `test_alembic_tem_uma_head` acusa se outra branch criar uma segunda head.
 - Oracle Always Free reduziu o Ampere A1 para 2 OCPU/12 GB (06/2026) e recupera máquinas ociosas em contas só gratuitas: recomendado upgrade para Pay-As-You-Go (`docs/PRODUCAO.md`).
 - Regra de empate confirmada pela pesquisa (devolve o valor); payout informado: 86% a 89%.
 - Grade de vencimento e corte de compra de 5 min, 30 min e 1 h na Exnova (confirmar antes da Fase 5). Já confirmados: 1 min (corte com 30 s restantes) e 15 min (corte 5 min antes).

@@ -1,4 +1,4 @@
-"""Tabelas do negócio (SQLAlchemy Core). A migração 0005 é a fonte da verdade."""
+"""Tabelas do negócio (SQLAlchemy Core). A migração 0007 é a fonte da verdade."""
 
 from __future__ import annotations
 
