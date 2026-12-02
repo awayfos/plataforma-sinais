@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { Desenho } from "@/lib/api/tipos";
 import {
+  arredondarDesenho,
   criarDesenho,
   descreverDesenho,
   distanciaAoSegmento,
   HistoricoDesenhos,
   MAX_PASSOS_DESFAZER,
+  LIMITE_LAYOUT_BYTES,
   moverDesenho,
+  tamanhoLayout,
   segmentoNaTela,
   validarDesenhos,
 } from "@/lib/grafico/desenhos";
@@ -88,5 +91,28 @@ describe("desenhos v2", () => {
     expect(segmentoNaTela("tendencia", a, null, 1000)).toBeNull();
     expect(distanciaAoSegmento({ x: 150, y: 0 }, [{ x: 0, y: 0 }, { x: 300, y: 0 }])).toBe(0);
     expect(distanciaAoSegmento({ x: 400, y: 40 }, [{ x: 0, y: 0 }, { x: 300, y: 0 }])).toBe(Math.hypot(100, 40));
+  });
+});
+
+describe("desenhos: precisão e tamanho", () => {
+  it("arredonda os preços das âncoras às casas do ativo e mantém o tempo", () => {
+    expect(arredondarDesenho({ id: "1", tipo: "linha", preco: 1.234567 }, 2)).toEqual({ id: "1", tipo: "linha", preco: 1.23 });
+    expect(arredondarDesenho({ id: "2", tipo: "zona", de: 1.005, ate: 2.349 }, 2)).toEqual({ id: "2", tipo: "zona", de: 1.01, ate: 2.35 });
+    expect(arredondarDesenho({ id: "3", tipo: "raio", a: { t: 5, preco: 0.123456 }, b: { t: 9, preco: 0.987654 } }, 4)).toEqual({
+      id: "3",
+      tipo: "raio",
+      a: { t: 5, preco: 0.1235 },
+      b: { t: 9, preco: 0.9877 },
+    });
+  });
+
+  it("mover por zero devolve o mesmo objeto (nada mudou)", () => {
+    const d: Desenho = { id: "1", tipo: "tendencia", a: A, b: B };
+    expect(moverDesenho(d, 0, 0)).toBe(d);
+  });
+
+  it("mede o layout em bytes UTF-8 e o limite deixa folga sob os 64 KB do servidor", () => {
+    expect(tamanhoLayout({ a: "ç" })).toBe(new TextEncoder().encode('{"a":"ç"}').length);
+    expect(LIMITE_LAYOUT_BYTES).toBeLessThanOrEqual(60 * 1024);
   });
 });

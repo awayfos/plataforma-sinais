@@ -18,25 +18,38 @@ describe("histórico infinito (B6)", () => {
     let resolver: (v: Candle[]) => void = () => {};
     const buscar = vi.fn((ate: number) => new Promise<Candle[]>((r) => (resolver = r)).then((p) => p.filter((x) => x.t < ate)));
     const c = new CarregadorHistorico(buscar);
-    const sinal = new AbortController().signal;
-
-    const p1 = c.anterior(10, sinal);
-    expect(await c.anterior(10, sinal)).toBeNull(); // ocupado
+    
+    const p1 = c.anterior(10);
+    expect(await c.anterior(10)).toBeNull(); // ocupado
     resolver([k(8), k(9)]);
     expect((await p1)!.map((x) => x.t)).toEqual([8, 9]);
-    expect(buscar).toHaveBeenCalledWith(10, sinal);
+    expect(buscar).toHaveBeenCalledWith(10, expect.any(AbortSignal));
 
-    const p2 = c.anterior(8, sinal);
+    const p2 = c.anterior(8);
     resolver([]);
     expect(await p2).toEqual([]);
     expect(c.acabou).toBe(true);
-    expect(await c.anterior(8, sinal)).toBeNull();
+    expect(await c.anterior(8)).toBeNull();
 
     c.reiniciar();
-    const p3 = c.anterior(100, sinal);
+    const p3 = c.anterior(100);
     c.reiniciar(); // trocou de ativo no meio
     resolver([k(1)]);
     expect(await p3).toBeNull();
-    expect(await c.anterior(undefined, sinal)).toBeNull();
+    expect(await c.anterior(undefined)).toBeNull();
+  });
+
+  it("reiniciar aborta a requisição em andamento e muda a geração", async () => {
+    let sinalRecebido: AbortSignal | undefined;
+    const c = new CarregadorHistorico((_ate, sinal) => {
+      sinalRecebido = sinal;
+      return new Promise<Candle[]>(() => {});
+    });
+    void c.anterior(10);
+    const g = c.geracao;
+    expect(sinalRecebido!.aborted).toBe(false);
+    c.reiniciar();
+    expect(sinalRecebido!.aborted).toBe(true);
+    expect(c.geracao).not.toBe(g);
   });
 });
