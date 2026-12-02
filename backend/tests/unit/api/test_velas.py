@@ -237,6 +237,45 @@ def test_ticker_24h_no_snapshot_e_na_vazao_no_maximo_uma_vez_por_segundo() -> No
     asyncio.run(caso())
 
 
+def test_ticker_adiado_nao_republica_velas_nem_preco() -> None:
+    async def caso() -> None:
+        agora = T9 + 2 * M + 1
+        g, d, _ = await montar(agora)
+        relogio = g._relogio  # noqa: SLF001
+        a = d.novo_assinante()
+        for canal in ("ticker:BTCUSDT", "preco:BTCUSDT", "candles:BTCUSDT:5m"):
+            d.assinar(a, canal)
+        g.ao_negocio("BTCUSDT", neg(1, agora, "120"))
+        assert {c for c, _ in g.drenar()} == {
+            "ticker:BTCUSDT",
+            "preco:BTCUSDT",
+            "candles:BTCUSDT:5m",
+        }
+        g.ao_negocio("BTCUSDT", neg(2, agora + 1, "121"))
+        assert {c for c, _ in g.drenar()} == {
+            "preco:BTCUSDT",
+            "candles:BTCUSDT:5m",
+        }  # ticker adiado
+        assert g.drenar() == []  # sem dado novo: nada de velas/preço repetidos a cada 100 ms
+        relogio.avancar(1000)
+        assert [c for c, _ in g.drenar()] == ["ticker:BTCUSDT"]
+        assert g.drenar() == []
+
+    asyncio.run(caso())
+
+
+def test_ticker_sai_a_cada_1m_oficial_mesmo_sem_negocios() -> None:
+    async def caso() -> None:
+        g, d, repo = await montar(T9 + 2 * M + 1)
+        a = d.novo_assinante()
+        d.assinar(a, "ticker:BTCUSDT")
+        c = vela(T9 + M, "101", "3")  # repetido: o 1m já estava no banco
+        await g.ao_fechado(evento_candle_fechado(c))
+        assert [x for x, _ in g.drenar()] == ["ticker:BTCUSDT"]
+
+    asyncio.run(caso())
+
+
 def test_canal_ticker_no_websocket() -> None:
     _, canal = interpretar('{"acao": "assinar", "canal": "ticker:BTCUSDT"}', ("BTCUSDT",))
     assert (canal.tipo, canal.nome) == ("ticker", "ticker:BTCUSDT")

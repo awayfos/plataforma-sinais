@@ -87,6 +87,9 @@ class GestorVelas:
         self._d = distribuidor
         self._velas = {s: VelaEmFormacao(s) for s in simbolos}
         self._mudaram: set[str] = set()
+        # Símbolos com ticker 24 h a publicar (adiado pelo limite de 1/s ou por um 1m oficial);
+        # separado de ``_mudaram`` para o adiamento não republicar velas e preço.
+        self._ticker_pendente: set[str] = set()
         # 1m oficiais das últimas 24 h (ticker) e quando o ticker saiu pela última vez.
         self._dia: dict[str, deque[Candle]] = {s: deque() for s in simbolos}
         self._ticker_em: dict[str, int] = {}
@@ -118,6 +121,7 @@ class GestorVelas:
             return
         c = candle_do_evento(campos)
         v = self._velas[c.simbolo]
+        self._ticker_pendente.add(c.simbolo)  # o 24 h anda a cada 1m oficial, mesmo sem negócios
         if v.fechar_1m(c):
             self._mudaram.add(c.simbolo)
             dia = self._dia[c.simbolo]
@@ -172,16 +176,19 @@ class GestorVelas:
         """Valores atuais dos canais com assinantes dos símbolos que mudaram desde a última vez."""
         saida: list[tuple[str, dict[str, Any]]] = []
         mudaram, self._mudaram = self._mudaram, set()
+        pendentes, self._ticker_pendente = self._ticker_pendente, set()
         agora = self._relogio.agora_ms()
-        for s in sorted(mudaram):
-            canais = [f"candles:{s}:{tg.value}" for tg in TempoGrafico] + [f"preco:{s}"]
+        for s in sorted(mudaram | pendentes):
+            canais: list[str] = []
+            if s in mudaram:
+                canais = [f"candles:{s}:{tg.value}" for tg in TempoGrafico] + [f"preco:{s}"]
             canal_ticker = f"ticker:{s}"
             if self._d.tem_assinantes(canal_ticker):
                 if agora - self._ticker_em.get(s, -INTERVALO_TICKER_MS) >= INTERVALO_TICKER_MS:
                     self._ticker_em[s] = agora
                     canais.append(canal_ticker)
                 else:
-                    self._mudaram.add(s)  # sai no próximo segundo
+                    self._ticker_pendente.add(s)  # só o ticker sai no próximo segundo
             for canal in canais:
                 if not self._d.tem_assinantes(canal):
                     continue
