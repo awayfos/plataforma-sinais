@@ -21,7 +21,11 @@ export function tamanhoLayout(layout: unknown): number {
 
 /** Preço com as casas do ativo (evita 17 dígitos vindos de `coordinateToPrice`/arraste). */
 export function arredondarPreco(v: number, casas: number): number {
-  return Number(v.toFixed(Math.max(0, Math.min(casas, 12))));
+  const c = Math.max(0, Math.min(Math.trunc(casas), 12));
+  if (!Number.isFinite(v)) return v;
+  // Deslocamento decimal por texto evita o erro binário (1.005 → 1.01, não 1.00).
+  const r = Number(`${Math.round(Number(`${v}e${c}`))}e-${c}`);
+  return Number.isFinite(r) ? r : Number(v.toFixed(c));
 }
 
 /** Desenho com todos os preços arredondados às casas do ativo (o tempo já é o da abertura da barra). */

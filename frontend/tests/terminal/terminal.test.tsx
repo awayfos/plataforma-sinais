@@ -39,6 +39,7 @@ let agendados: (() => void)[];
 let chamadas: Chamada[];
 
 beforeEach(() => {
+  window.localStorage.clear();
   sockets = [];
   agendados = [];
   chamadas = simularFetch((c) => {
@@ -160,10 +161,10 @@ describe("Terminal: desenhos", () => {
 
   it("recusa o desenho que estoura o limite do layout e avisa", async () => {
     await conectar();
-    const grandes = Array.from({ length: 150 }, (_, i) => ({ id: `${"x".repeat(400)}${i}`, tipo: "linha" as const, preco: 1 }));
+    const grandes = Array.from({ length: 130 }, (_, i) => ({ id: `${"x".repeat(400)}${i}`, tipo: "linha" as const, preco: 1 }));
     act(() => (propsGrafico.aoMudarDesenhos as (l: unknown) => void)(grandes));
     const antes = salvos().length;
-    act(() => (propsGrafico.aoCriarDesenho as (d: unknown) => void)(linha("novo", 5)));
+    act(() => (propsGrafico.aoCriarDesenho as (d: unknown) => void)(linha("n".repeat(6000), 5)));
     expect(await screen.findByText(/limite de desenhos atingido — apague alguns/i)).toBeInTheDocument();
     expect(salvos().length).toBe(antes);
     // favoritos/tempo continuam salvando
