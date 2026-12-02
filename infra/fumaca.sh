@@ -8,7 +8,7 @@ COMPOSE="docker compose -f infra/docker-compose.yml --env-file ${ENV_FILE:-.env.
 API=http://127.0.0.1:8000
 TMP=$(mktemp -d)
 $COMPOSE up -d --build
-trap '$COMPOSE logs --tail=50 coletor ticks motor_analise api; $COMPOSE down -v; rm -rf "$TMP"' EXIT
+trap '$COMPOSE logs --tail=50 coletor ticks motor_analise motor_sinais liquidador api; $COMPOSE down -v; rm -rf "$TMP"' EXIT
 
 # Espera até 5 min pelos primeiros eventos ao vivo (o histórico é baixado antes).
 for i in $(seq 1 300); do
@@ -110,6 +110,19 @@ jq -r '.resumo[]' "$TMP/corpo" | sed 's/^/  - /'
 st=$(pedir GET "/api/sinais?simbolo=BTCUSDT" "$TMP/cliente")
 { [ "$st" = 200 ] && [ "$(jq '[.[] | select(.direcao == "AGUARDAR")] | length' "$TMP/corpo")" = 5 ]; } || falha "sinais ($st)"
 echo "sinais: 5 expirações em AGUARDAR ($(jq -r '.[0].motivo' "$TMP/corpo"))"
+
+# Área de sinais vazia para o cliente (nada público sem estratégia aprovada) e diário isolado.
+st=$(pedir GET "/api/sinais/area" "$TMP/cliente")
+{ [ "$st" = 200 ] && [ "$(jq length "$TMP/corpo")" = 0 ]; } || falha "área de sinais ($st)"
+st=$(pedir GET "/api/diario/operacoes" "$TMP/cliente")
+{ [ "$st" = 200 ] && [ "$(jq length "$TMP/corpo")" = 0 ]; } || falha "diário ($st)"
+st=$(pedir GET "/api/diario/risco" "$TMP/cliente")
+[ "$st" = 200 ] || falha "risco ($st)"
+echo "área de sinais vazia, diário e risco respondendo"
+for servico in motor_sinais liquidador; do
+  [ "$($COMPOSE ps --status running -q "$servico" | wc -l)" -ge 1 ] || falha "$servico parado"
+done
+echo "motor_sinais e liquidador rodando"
 
 st=$(pedir POST /api/auth/logout "$TMP/cliente")
 [ "$st" = 204 ] || falha "logout ($st)"

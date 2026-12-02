@@ -124,7 +124,8 @@ export interface Sinal {
   preco_referencia?: Decimal | null;
 }
 
-export type Resultado = "WIN" | "LOSS" | "TIE" | "SEM_DADO";
+/** "TIE" só por compatibilidade com a primeira versão do contrato; o backend envia "EMPATE". */
+export type Resultado = "WIN" | "LOSS" | "EMPATE" | "TIE" | "SEM_DADO" | "FORA_DA_JANELA" | "FORA_DA_TOLERANCIA";
 
 export interface SinalHistorico {
   id: Id;
@@ -135,6 +136,11 @@ export interface SinalHistorico {
   preco_referencia: Decimal;
   resultado: Resultado | null;
   apertado: boolean | null;
+  estrategia?: string | null;
+  janela_ate?: Ms | null;
+  vencimento_t?: Ms | null;
+  preco_entrada?: Decimal | null;
+  preco_final?: Decimal | null;
 }
 
 export interface RecursosPlano {
@@ -239,4 +245,236 @@ export interface ErroCanal {
 
 export interface CorpoErro {
   erro: { codigo: string; mensagem: string };
+}
+
+// ---------------------------------------------------------------- sinais ao vivo
+export type DirecaoOperacao = "COMPRA" | "VENDA";
+export type ResultadoOperacao = "WIN" | "LOSS" | "EMPATE" | "SEM_DADO";
+/** Sinais ao vivo também podem ser recusados pelas regras pré-registradas (fora da taxa). */
+export type ResultadoSinal = ResultadoOperacao | "FORA_DA_JANELA" | "FORA_DA_TOLERANCIA";
+export type Corretora = "exnova" | "polarium";
+export const CORRETORAS: { id: Corretora; nome: string; hipotese: boolean }[] = [
+  { id: "exnova", nome: "Exnova", hipotese: false },
+  { id: "polarium", nome: "Polarium", hipotese: true },
+];
+
+/** Sinal gravado pelo motor ao vivo (área de sinais; modo sombra no admin). */
+export interface SinalAoVivo {
+  id: string;
+  estrategia: string;
+  simbolo: string;
+  expiracao: Expiracao;
+  direcao: DirecaoOperacao;
+  modo: "sombra" | "publico";
+  decisao_t: Ms;
+  janela_ate: Ms;
+  preco_referencia: Decimal;
+  tolerancia: Decimal | null;
+  vencimento_t: Ms;
+  /** Entrada simulada (decisão + 2..10 s) usada na liquidação. */
+  entrada_t: Ms;
+  preco_entrada: Decimal | null;
+  preco_final: Decimal | null;
+  resultado: ResultadoSinal | null;
+  liquidado_em: Ms | null;
+}
+
+export interface LinhaResumoSombra {
+  estrategia: string;
+  simbolo: string;
+  expiracao: Expiracao;
+  modo: "sombra" | "publico";
+  n: number;
+  win: number;
+  loss: number;
+  empate: number;
+  sem_dado: number;
+  fora_da_janela: number;
+  fora_da_tolerancia: number;
+  pendentes: number;
+  taxa: number | null;
+  wilson_inf: number | null;
+  wilson_sup: number | null;
+  n_100: number;
+  taxa_100: number | null;
+  wilson_inf_100: number | null;
+  wilson_sup_100: number | null;
+  p_estrela: number;
+  ligada: boolean;
+}
+
+export interface AlertaAdmin {
+  id: Id;
+  t: Ms;
+  nivel: "aviso" | "desligamento";
+  estrategia: string;
+  simbolo: string;
+  expiracao: Expiracao;
+  mensagem: string;
+}
+
+// ---------------------------------------------------------------------- diário
+export interface Operacao {
+  id: number;
+  simbolo: string;
+  direcao: DirecaoOperacao;
+  expiracao: Expiracao;
+  corretora: Corretora;
+  entrada_t: Ms;
+  vencimento_t: Ms;
+  preco_entrada: Decimal | null;
+  valor_centavos: number;
+  payout: number;
+  origem: "toque" | "manual" | "importado";
+  nota: string;
+  setup: string;
+  sinal_id: string | null;
+  print_id: number | null;
+  resultado: ResultadoOperacao | null;
+  resultado_fonte: "binance" | "manual" | null;
+  preco_entrada_binance: Decimal | null;
+  preco_final: Decimal | null;
+  lucro_centavos: number;
+  criado_em: Ms;
+  /** Toque: até quando pode ser editado (5 min). Manual/importado: null (sempre). */
+  editavel_ate: Ms | null;
+}
+
+export interface NovaOperacao {
+  simbolo: string;
+  direcao: DirecaoOperacao;
+  expiracao: Expiracao;
+  corretora: Corretora;
+  entrada_t: Ms;
+  valor_centavos: number;
+  payout: number;
+  preco_entrada?: string | null;
+  resultado?: ResultadoOperacao | null;
+  nota?: string;
+  setup?: string;
+  print_id?: number | null;
+  sinal_id?: string | null;
+}
+
+export type EdicaoOperacao = Partial<Omit<NovaOperacao, "sinal_id">>;
+
+export interface GrupoEstatistica {
+  chave: string;
+  n: number;
+  win: number;
+  loss: number;
+  taxa: number | null;
+  wilson_inf: number | null;
+  wilson_sup: number | null;
+  lucro_centavos: number;
+}
+
+export interface ResumoDiario {
+  n: number;
+  win: number;
+  loss: number;
+  empate: number;
+  sem_dado: number;
+  pendentes: number;
+  taxa: number | null;
+  wilson_inf: number | null;
+  wilson_sup: number | null;
+  lucro_centavos: number;
+  apostado_centavos: number;
+  payout_medio: number | null;
+  equilibrio: number | null;
+  acima_do_equilibrio: boolean | null;
+  maior_seq_win: number;
+  maior_seq_loss: number;
+  seq_atual: number;
+  por_expiracao: GrupoEstatistica[];
+  por_hora: GrupoEstatistica[];
+  por_dia_semana: GrupoEstatistica[];
+  por_setup: GrupoEstatistica[];
+}
+
+export interface RelatorioSemanal {
+  inicio: Ms;
+  fim: Ms;
+  resumo: ResumoDiario;
+  anterior: ResumoDiario;
+}
+
+export interface EstadoRisco {
+  dia_inicio: Ms;
+  operacoes_dia: number;
+  resultado_dia_centavos: number;
+  perdas_seguidas: number;
+  stop_perda_atingido: boolean;
+  stop_ganho_atingido: boolean;
+  pare_por_hoje: boolean;
+  mensagens: string[];
+}
+
+export interface MapeamentoColunas {
+  colunas: Partial<Record<CampoImportacao, number>>;
+  cabecalho: boolean;
+  expiracao_padrao: Expiracao | null;
+  /** Coluna de resultado numérica: lucro líquido ou retorno bruto (sem isso, só palavras). */
+  resultado_tipo?: "lucro_liquido" | "retorno_bruto" | null;
+}
+
+export const CAMPOS_IMPORTACAO = ["horario", "ativo", "direcao", "valor", "expiracao", "resultado", "payout", "preco_entrada"] as const;
+export type CampoImportacao = (typeof CAMPOS_IMPORTACAO)[number];
+
+export interface PreferenciasDiario {
+  corretora: Corretora;
+  payout: number | null;
+  valor_centavos: number | null;
+  banca_centavos: number | null;
+  risco_pct: number;
+  stop_perda_centavos: number | null;
+  stop_ganho_centavos: number | null;
+  max_perdas_seguidas: number;
+  consentimento_dados: boolean;
+  consentimento_em?: Ms | null;
+  mapeamentos?: Record<string, MapeamentoColunas>;
+}
+
+export interface LinhaPrevia {
+  numero: number;
+  colunas: string[];
+  valida: boolean;
+  erros: string[];
+  duplicada: boolean;
+  possivel_duplicada: boolean;
+  dados: {
+    simbolo: string;
+    direcao: DirecaoOperacao;
+    expiracao: Expiracao;
+    entrada_t: Ms;
+    valor_centavos: number;
+    resultado: ResultadoOperacao | null;
+    payout: number | null;
+    preco_entrada: Decimal | null;
+  } | null;
+}
+
+export interface PreviaImportacao {
+  linhas: LinhaPrevia[];
+  validas: number;
+  invalidas: number;
+  duplicadas: number;
+  possiveis_duplicadas: number;
+  excedentes: number;
+}
+
+export interface PrintDiario {
+  id: number;
+  tipo: "image/png" | "image/jpeg";
+  tamanho: number;
+  criado_em: Ms;
+}
+
+export interface AgregadoDiario {
+  /** null com menos de 5 usuários (não revela um total pequeno). */
+  usuarios_consentidos: number | null;
+  minimo_usuarios: number;
+  grupos: { simbolo: string; expiracao: Expiracao; usuarios: number; n: number; win: number; loss: number; taxa: number | null; wilson_inf: number | null; wilson_sup: number | null }[];
+  ocultos: number;
 }

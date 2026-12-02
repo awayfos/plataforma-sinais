@@ -198,9 +198,13 @@ def montar_resumo(a: Analise, sem_dados: Sequence[str] = ()) -> list[str]:
     if sem_dados:
         frases.append(f"Sem dados de tendência em {_lista(list(sem_dados))}")
     adx = a.forca_tendencia
+    # Lateral com BOS ou tendência em ≥ 2 tempos gráficos não é "mercado lateral": é movimento
+    # sem força confirmada (a frase lateral contradizia as de tendência e de estrutura).
+    bos = a.estrutura.ultimo_evento in ("BOS_ALTA", "BOS_BAIXA")
+    sem_confirmacao = a.price_action.lateral and (bos or len(alta) >= 2 or len(baixa) >= 2)
     if adx is not None and adx >= 25:
         frases.append(f"Tendência forte (ADX {_fmt(adx)})")
-    elif adx is not None and adx < 20:
+    elif adx is not None and adx < 20 and not sem_confirmacao:
         frases.append(f"Tendência fraca (ADX {_fmt(adx)})")
     if a.regioes.resistencia is not None:
         r = a.regioes.resistencia
@@ -236,7 +240,10 @@ def montar_resumo(a: Analise, sem_dados: Sequence[str] = ()) -> list[str]:
     elif pressao is not None and pressao <= -0.3:
         frases.append(f"Agressão vendedora predominante ({_fmt(abs(pressao))})")
     pa = a.price_action
-    if pa.lateral:
+    if sem_confirmacao:
+        forca = f" (ADX {_fmt(adx)})" if adx is not None else ""
+        frases.append(f"Força de tendência baixa{forca} — movimento ainda sem confirmação")
+    elif pa.lateral:
         frases.append("Mercado lateral")
     if pa.impulso is not None and pa.desaceleracao is not None and pa.desaceleracao < 0:
         frases.append("Movimento perdendo força (desaceleração)")

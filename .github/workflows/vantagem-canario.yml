@@ -1,0 +1,30 @@
+name: Vantagem 15m — canário pós-merge (temporário)
+
+# TEMPORÁRIO: prova, no ramo já mesclado com a main, que os 3 limiares registrados do mês-canário
+# 2026-11 são reproduzidos bit a bit (--verificar-limiares para a rodada se diferirem > 1e-6).
+on:
+  push:
+    branches: [fase-06d-vantagem-15m]
+    paths: [.github/workflows/vantagem-canario.yml]
+
+jobs:
+  canario:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - run: git rev-parse HEAD
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - run: uv sync --frozen && uv pip freeze | grep -iE "^(numpy|pandas|scikit-learn|scipy)=="
+      - name: Canário com verificação
+        run: |
+          uv run python -m sinais.vantagem.executar ativo --ativo ETHUSDT --inicio 2026-01 \
+            --fim 2026-10 --testes-desde 2026-11 --congelar 2026-11 --verificar-limiares \
+            --saida saida 2>&1 | grep -E "\] |REPRODUÇÃO|registrado|Traceback|Error"
+          test "${PIPESTATUS[0]}" -eq 0

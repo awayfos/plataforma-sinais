@@ -76,6 +76,26 @@ export interface OpcoesBackend {
   ticks?: number;
   statusEu?: number;
   aoChamar?: (metodo: string, caminho: string, corpo: unknown) => void;
+  /** Sinais públicos SIMULADOS da área de sinais (vazio = nenhuma estratégia aprovada). */
+  sinaisArea?: unknown[];
+}
+
+const AGORA_TESTE = Date.now();
+/** SIMULAÇÃO: sinal público ativo e um liquidado, só para os testes da área de sinais. */
+export function sinaisPublicosTeste() {
+  const d = Math.floor(AGORA_TESTE / 60_000) * 60_000;
+  const base = {
+    estrategia: "modelo_v2:teste", simbolo: "BTCUSDT", expiracao: "15m", modo: "publico", tolerancia: "12.5",
+    preco_entrada: null, liquidado_em: null,
+  };
+  return [
+    { ...base, id: "ativo", direcao: "VENDA", decisao_t: d, janela_ate: d + 10 * 60_000, preco_referencia: "43120.55", vencimento_t: d + 15 * 60_000, preco_final: null, resultado: null },
+    { ...base, id: "velho", direcao: "COMPRA", decisao_t: d - 3_600_000, janela_ate: d - 3_300_000, preco_referencia: "43000", vencimento_t: d - 2_700_000, preco_final: "43050.5", resultado: "WIN" },
+  ];
+}
+
+function resumoVazio() {
+  return { n: 0, win: 0, loss: 0, empate: 0, sem_dado: 0, pendentes: 0, taxa: null, wilson_inf: null, wilson_sup: null, lucro_centavos: 0, apostado_centavos: 0, payout_medio: null, equilibrio: null, acima_do_equilibrio: null, maior_seq_win: 0, maior_seq_loss: 0, seq_atual: 0, por_expiracao: [], por_hora: [], por_dia_semana: [], por_setup: [] };
 }
 
 function json(route: Route, status: number, corpo: unknown) {
@@ -85,13 +105,22 @@ function json(route: Route, status: number, corpo: unknown) {
 export async function simularBackend(page: Page, opcoes: OpcoesBackend = {}) {
   let usuario = { ...(opcoes.usuario ?? usuarioCliente) };
   const candles = candlesTeste();
+  // Diário SIMULADO em memória (só durante o teste).
+  const operacoes: Record<string, unknown>[] = [];
+  let prefs = { corretora: "exnova", payout: null, valor_centavos: 1000, banca_centavos: null, risco_pct: 1, stop_perda_centavos: null, stop_ganho_centavos: null, max_perdas_seguidas: 3, consentimento_dados: false, consentimento_em: null, mapeamentos: {} };
 
   await page.route("**/api/**", async (route) => {
     const req = route.request();
     const url = new URL(req.url());
     const caminho = url.pathname;
     const metodo = req.method();
-    const corpo = req.postData() ? JSON.parse(req.postData()!) : undefined;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let corpo: any;
+    try {
+      corpo = req.postData() ? JSON.parse(req.postData()!) : undefined;
+    } catch {
+      corpo = undefined; // corpo binário (print)
+    }
     opcoes.aoChamar?.(metodo, caminho, corpo);
 
     if (opcoes.statusEu && caminho !== "/api/auth/logout") {
@@ -121,6 +150,47 @@ export async function simularBackend(page: Page, opcoes: OpcoesBackend = {}) {
       case "/api/admin/usuarios":
         return json(route, 200, usuariosAdmin);
       case "/api/admin/planos":
+        return json(route, 200, []);
+      case "/api/sinais/area":
+        return json(route, 200, opcoes.sinaisArea ?? []);
+      case "/api/diario/entrei": {
+        const t = Date.now();
+        const op = {
+          id: operacoes.length + 1, simbolo: corpo?.simbolo, direcao: corpo?.direcao, expiracao: corpo?.expiracao, corretora: "exnova",
+          entrada_t: t, vencimento_t: t + 60_000, preco_entrada: "43300.5", valor_centavos: 1000, payout: 0.86, origem: "toque", nota: "", setup: "",
+          sinal_id: corpo?.sinal_id ?? null, print_id: null, resultado: "WIN", resultado_fonte: "binance", preco_entrada_binance: "43300.5",
+          preco_final: "43290", lucro_centavos: 860, criado_em: t, editavel_ate: t + 300_000,
+        };
+        operacoes.unshift(op);
+        return json(route, 201, op);
+      }
+      case "/api/diario/operacoes":
+        return json(route, 200, operacoes);
+      case "/api/diario/estatisticas":
+      case "/api/diario/relatorio-semanal": {
+        const r = { ...resumoVazio(), n: operacoes.length, win: operacoes.length, taxa: operacoes.length ? 1 : null, lucro_centavos: 860 * operacoes.length };
+        if (caminho === "/api/diario/estatisticas") return json(route, 200, r);
+        return json(route, 200, { inicio: Date.now() - 86_400_000, fim: Date.now() + 6 * 86_400_000, resumo: r, anterior: resumoVazio() });
+      }
+      case "/api/diario/risco":
+        return json(route, 200, { dia_inicio: 0, operacoes_dia: operacoes.length, resultado_dia_centavos: 0, perdas_seguidas: 0, stop_perda_atingido: false, stop_ganho_atingido: false, pare_por_hoje: false, mensagens: [] });
+      case "/api/diario/preferencias":
+        if (metodo === "PUT") prefs = { ...prefs, ...(corpo as object) };
+        return json(route, 200, prefs);
+      case "/api/diario/importar/previa":
+        return json(route, 200, {
+          validas: 1, invalidas: 0, duplicadas: 0, possiveis_duplicadas: 0, excedentes: 0,
+          linhas: [{ numero: 2, colunas: [], valida: true, erros: [], duplicada: false, possivel_duplicada: false, dados: { simbolo: "BTCUSDT", direcao: "COMPRA", expiracao: "5m", entrada_t: Date.now() - 3_600_000, valor_centavos: 1000, resultado: "LOSS", payout: null, preco_entrada: null } }],
+        });
+      case "/api/diario/importar":
+        return json(route, 200, { importadas: 1, ignoradas: 0 });
+      case "/api/admin/sombra/resumo":
+        return json(route, 200, [
+          { estrategia: "situacao:S6a:topo", simbolo: "BTCUSDT", expiracao: "15m", modo: "sombra", n: 12, win: 5, loss: 6, empate: 1, sem_dado: 0, fora_da_janela: 2, fora_da_tolerancia: 0, pendentes: 1, taxa: 5 / 11, wilson_inf: 0.21, wilson_sup: 0.72, n_100: 11, taxa_100: 5 / 11, wilson_inf_100: 0.21, wilson_sup_100: 0.72, p_estrela: 1 / 1.86, ligada: true },
+        ]);
+      case "/api/admin/sombra/sinais":
+        return json(route, 200, (opcoes.sinaisArea ?? sinaisPublicosTeste()).map((x) => ({ ...(x as object), modo: "sombra" })));
+      case "/api/admin/alertas":
         return json(route, 200, []);
       default:
         return json(route, 404, { erro: { codigo: "nao_encontrado", mensagem: `Rota simulada ausente: ${caminho}` } });

@@ -43,11 +43,27 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: refs/tags/fase-06d-congelada
-      - run: git rev-parse HEAD && git describe --tags --exact-match
+      - name: Código e limiares vêm da tag
+        run: |
+          git fetch --tags --force origin
+          test "$(git rev-parse HEAD)" = "$(git rev-list -n 1 fase-06d-congelada)"
+          git describe --tags --exact-match
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.13"
       - run: uv sync --frozen
+      - name: Limiares registrados no código da tag = os do pré-registro v2
+        run: |
+          uv run python - <<'PY'
+          from sinais.vantagem.protocolo import LIMIARES_REGISTRADOS as L
+          esperado = {
+              ("ETHUSDT", "15m", "B", "5%"): 0.15062910043843114,
+              ("ETHUSDT", "15m", "B", "10%"): 0.12467596911801172,
+              ("ETHUSDT", "30m", "B", "2%"): 0.22954276644966662,
+          }
+          assert L == esperado, f"limiares da tag {L} != pré-registro {esperado}"
+          print("limiares da tag conferem com o pré-registro:", L)
+          PY
       - name: Walk-forward com verificação dos limiares do mês-canário
         run: |
           # shellcheck disable=SC2086

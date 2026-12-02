@@ -59,7 +59,13 @@ async def admin_mutacao(ctx: Annotated[Contexto, Depends(mutacao)], s: Svc) -> C
     return ctx
 
 
+async def assinante_mutacao(ctx: Annotated[Contexto, Depends(mutacao)], s: Svc) -> Contexto:
+    s.contas.exigir_assinatura(ctx)
+    return ctx
+
+
 Assinante = Annotated[Contexto, Depends(assinante)]
+AssinanteMutacao = Annotated[Contexto, Depends(assinante_mutacao)]
 Mutacao = Annotated[Contexto, Depends(mutacao)]
 Admin = Annotated[Contexto, Depends(admin)]
 AdminMutacao = Annotated[Contexto, Depends(admin_mutacao)]
