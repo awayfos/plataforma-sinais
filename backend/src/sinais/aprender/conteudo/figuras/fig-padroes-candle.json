@@ -1,0 +1,114 @@
+{
+ "id": "fig-padroes-candle",
+ "titulo": "Cinco padrões de candle",
+ "legenda": "Martelo, estrela cadente, engolfo de alta, doji e marubozu. O padrão sozinho não decide nada: o contexto (região, tendência, volume) é que dá sentido a ele.",
+ "origem": "ilustrativo",
+ "candles": [
+  [
+   106,
+   106.5,
+   103.8,
+   104,
+   100
+  ],
+  [
+   104,
+   104.3,
+   101.7,
+   102,
+   100
+  ],
+  [
+   102,
+   102.4,
+   95.5,
+   101.6,
+   100
+  ],
+  null,
+  [
+   98,
+   100.2,
+   97.8,
+   100,
+   100
+  ],
+  [
+   100,
+   102.2,
+   99.8,
+   102,
+   100
+  ],
+  [
+   102,
+   108,
+   101.7,
+   102.4,
+   100
+  ],
+  null,
+  [
+   103,
+   103.3,
+   100.6,
+   101,
+   100
+  ],
+  [
+   100.6,
+   104.2,
+   100.3,
+   103.9,
+   100
+  ],
+  null,
+  [
+   101,
+   103.5,
+   98.5,
+   101.05,
+   100
+  ],
+  null,
+  [
+   98.5,
+   104.5,
+   98.5,
+   104.5,
+   100
+  ]
+ ],
+ "anotacoes": [
+  {
+   "tipo": "rotulo",
+   "i": 2,
+   "preco": 94.4,
+   "texto": "Martelo"
+  },
+  {
+   "tipo": "rotulo",
+   "i": 6,
+   "preco": 109.1,
+   "texto": "Estrela cadente"
+  },
+  {
+   "tipo": "rotulo",
+   "i": 9,
+   "preco": 105.3,
+   "texto": "Engolfo de alta"
+  },
+  {
+   "tipo": "rotulo",
+   "i": 11,
+   "preco": 104.6,
+   "texto": "Doji"
+  },
+  {
+   "tipo": "rotulo",
+   "i": 13,
+   "preco": 105.6,
+   "texto": "Marubozu"
+  }
+ ]
+}

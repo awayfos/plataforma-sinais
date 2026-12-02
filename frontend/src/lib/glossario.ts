@@ -1,3 +1,5 @@
+import glossarioAulas from "./glossarioAulas.json";
+
 // Textos do ícone "aprenda" (design §5, item 7). Linguagem simples, sem promessa de resultado.
 
 export const glossario = {
@@ -112,3 +114,8 @@ export const glossario = {
 } as const satisfies Record<string, { titulo: string; texto: string }>;
 
 export type TermoGlossario = keyof typeof glossario;
+
+/** Aula de cada termo (gerado a partir do campo "termos" das aulas; o teste confere). */
+export function aulaDoTermo(termo: TermoGlossario): string | null {
+  return (glossarioAulas as Record<string, string>)[termo] ?? null;
+}
