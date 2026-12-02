@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { duracaoTempo, legendaVisivel, mesclarCandle, tempoDoGrafico } from "@/lib/candles";
+import { aberturaBarra, duracaoTempo, legendaVisivel, mesclarCandle, tempoDoGrafico } from "@/lib/candles";
 
 const c = (t: number, close: string) => ({ t, o: "1", h: "2", l: "0.5", c: close, v: "10" });
 
@@ -25,13 +25,18 @@ describe("mesclarCandle", () => {
 
 describe("tempoDoGrafico", () => {
   const meiaNoite = Date.parse("2026-11-25T00:00:00Z");
-  it("intradiário mostra horário de Brasília (UTC−3)", () => {
-    expect(tempoDoGrafico(meiaNoite, "1m")).toBe(meiaNoite / 1000 - 3 * 3600);
-    expect(tempoDoGrafico(meiaNoite, "4h")).toBe(meiaNoite / 1000 - 3 * 3600);
+  it("UTC em todos os tempos gráficos: o fuso fica só nos rótulos (B11)", () => {
+    for (const tg of ["1m", "4h", "1d", "1w"] as const) expect(tempoDoGrafico(meiaNoite, tg)).toBe(meiaNoite / 1000);
   });
-  it("1d e 1w não deslocam (senão a barra cai no dia anterior)", () => {
-    expect(tempoDoGrafico(meiaNoite, "1d")).toBe(meiaNoite / 1000);
-    expect(tempoDoGrafico(meiaNoite, "1w")).toBe(meiaNoite / 1000);
+});
+
+describe("aberturaBarra", () => {
+  const t = Date.parse("2026-11-27T05:31:20Z"); // sexta-feira
+  it("alinha como a Binance: 4h em UTC, dia 00:00 UTC, semana na segunda", () => {
+    expect(aberturaBarra(t, "15m")).toBe(Date.parse("2026-11-27T05:30:00Z"));
+    expect(aberturaBarra(t, "4h")).toBe(Date.parse("2026-11-27T04:00:00Z"));
+    expect(aberturaBarra(t, "1d")).toBe(Date.parse("2026-11-27T00:00:00Z"));
+    expect(aberturaBarra(t, "1w")).toBe(Date.parse("2026-11-23T00:00:00Z"));
   });
 });
 

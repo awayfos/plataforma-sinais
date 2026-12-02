@@ -24,9 +24,18 @@ export type TempoGrafico = (typeof TEMPOS_GRAFICOS)[number];
 export const EXPIRACOES = ["1m", "5m", "15m", "30m", "60m"] as const;
 export type Expiracao = (typeof EXPIRACOES)[number];
 
+/** Ponto de um desenho: instante (ms UTC, abertura da barra) e preço. */
+export interface Ancora {
+  t: Ms;
+  preco: number;
+}
+
 export type Desenho =
   | { id: string; tipo: "linha"; preco: number }
-  | { id: string; tipo: "zona"; de: number; ate: number };
+  | { id: string; tipo: "zona"; de: number; ate: number }
+  | { id: string; tipo: "tendencia"; a: Ancora; b: Ancora }
+  | { id: string; tipo: "raio"; a: Ancora; b: Ancora }
+  | { id: string; tipo: "raioH"; a: Ancora };
 
 export interface IndicadoresGrafico {
   ema: boolean;
@@ -40,6 +49,12 @@ export interface IndicadoresGrafico {
 export interface LayoutUsuario {
   desenhos?: Record<string, Desenho[]>;
   indicadores?: Partial<IndicadoresGrafico>;
+  /** Períodos e cores dos indicadores (lib/grafico/configIndicadores.ts, normalizado ao ler). */
+  configIndicadores?: unknown;
+  /** Cursor com ímã (gruda no OHLC da barra). */
+  ima?: boolean;
+  /** Ativos favoritos na lista. */
+  favoritos?: string[];
   tempo?: TempoGrafico;
   simbolo?: string;
 }
@@ -60,6 +75,23 @@ export interface Ativo {
   nome: string;
   classe: string;
   aberto: boolean;
+  /** Casas decimais do preço e menor variação (string decimal). Ausentes em servidores antigos. */
+  precisao_preco?: number;
+  tick?: Decimal;
+}
+
+/** GET /api/ticker24h e canal `ticker:SIMB`: janela móvel de 1440 minutos. */
+export interface Ticker24h {
+  simbolo: string;
+  t: Ms;
+  preco: Decimal;
+  abertura: Decimal;
+  maxima: Decimal;
+  minima: Decimal;
+  volume: Decimal;
+  variacao: Decimal;
+  /** Com 2 casas e sinal ("-1.25"). */
+  variacao_pct: Decimal;
 }
 
 export interface Candle {
@@ -69,6 +101,10 @@ export interface Candle {
   l: Decimal;
   c: Decimal;
   v: Decimal | number;
+  /** Minutos de 1m na barra (REST e `fechado: true`). */
+  n?: number;
+  /** Faltou algum minuto (lacuna na coleta). */
+  parcial?: boolean;
 }
 
 export interface CandleAoVivo extends Candle {

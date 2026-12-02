@@ -35,6 +35,7 @@ import type {
   Sinal,
   SinalHistorico,
   TempoGrafico,
+  Ticker24h,
   Usuario,
   UsuarioAdmin,
 } from "./tipos";
@@ -61,6 +62,8 @@ export const api = {
     requisicao<Usuario>("/api/eu/preferencias", { metodo: "PATCH", corpo: dados }),
 
   ativos: (sinal?: AbortSignal) => requisicao<Ativo[]>("/api/ativos", { sinal }),
+  ticker24h: (simbolo: string, sinal?: AbortSignal) =>
+    requisicao<Ticker24h>(`/api/ticker24h${consulta({ simbolo })}`, { sinal }),
   candles: (p: { simbolo: string; tg: TempoGrafico; ate?: number; limite?: number }, sinal?: AbortSignal) =>
     requisicao<Candle[]>(`/api/candles${consulta(p)}`, { sinal }),
   analise: (simbolo: string, sinal?: AbortSignal) =>

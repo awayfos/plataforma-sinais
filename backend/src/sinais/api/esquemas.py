@@ -81,6 +81,9 @@ class Ativo(_Saida):
     nome: str
     classe: str
     aberto: bool
+    # Casas decimais do preço e menor variação (string decimal), para o eixo do gráfico.
+    precisao_preco: int
+    tick: str
 
 
 class CandleSaida(_Saida):
@@ -90,10 +93,27 @@ class CandleSaida(_Saida):
     l: str  # noqa: E741 - nome fixado pelo contrato
     c: str
     v: str
+    # Minutos de 1m que compõem a barra; parcial = faltou algum (lacuna na coleta).
+    n: int = 1
+    parcial: bool = False
 
 
 class CandleWs(CandleSaida):
     fechado: bool
+
+
+class Ticker24h(_Saida):
+    """Janela móvel dos últimos 1440 minutos (inclui o minuto atual)."""
+
+    simbolo: str
+    t: int
+    preco: str
+    abertura: str
+    maxima: str
+    minima: str
+    volume: str
+    variacao: str
+    variacao_pct: str
 
 
 class Regiao(_Saida):

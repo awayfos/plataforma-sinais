@@ -116,7 +116,7 @@ def qualidade_saida(q: EventoQualidade) -> e.EventoQualidade:
     )
 
 
-def candle_saida(c: Candle) -> e.CandleSaida:
+def candle_saida(c: Candle, minutos: int = 1) -> e.CandleSaida:
     return e.CandleSaida(
         t=c.abertura,
         o=e.decimal_texto(c.abertura_preco),
@@ -124,4 +124,6 @@ def candle_saida(c: Candle) -> e.CandleSaida:
         l=e.decimal_texto(c.minima),
         c=e.decimal_texto(c.fechamento),
         v=e.decimal_texto(c.volume),
+        n=minutos,
+        parcial=minutos < max(1, c.intervalo_ms // 60_000),
     )

@@ -1,4 +1,5 @@
 import type { Candle, CandleAoVivo } from "./api/tipos";
+import { prefixar } from "./grafico/historico";
 
 export type ResultadoTick =
   | { tipo: "ignorado" }
@@ -24,17 +25,31 @@ export class SerieAoVivo {
   /** Ticks que chegaram antes do histórico do canal (ex.: snapshot antes do REST). */
   private espera = new Map<string, CandleAoVivo[]>();
 
-  /** Carrega o histórico. No mesmo canal (ressincronização), mantém as barras ao vivo mais novas que ele. */
+  /**
+   * Carrega o histórico. No mesmo canal (ressincronização), mantém as barras ao vivo mais novas que ele e as
+   * páginas antigas já carregadas pelo histórico infinito (mais velhas que ele).
+   */
   carregar(canal: string, base: Candle[]): void {
     const fechados: CandleAoVivo[] = base.map((c) => ({ ...c, fechado: true }));
     const ultimoBase = fechados.at(-1)?.t ?? -Infinity;
-    const vivos = canal === this.canal ? this.candles.filter((c) => c.t > ultimoBase) : [];
+    const primeiroBase = fechados[0]?.t ?? Infinity;
+    const mesmo = canal === this.canal;
+    const vivos = mesmo ? this.candles.filter((c) => c.t > ultimoBase) : [];
+    const antigos = mesmo && fechados.length > 0 ? this.candles.filter((c) => c.t < primeiroBase) : [];
     this.canal = canal;
-    this.candles = [...fechados, ...vivos];
+    this.candles = [...antigos, ...fechados, ...vivos];
     const pendentes = this.espera.get(canal) ?? [];
     // Só o canal exibido interessa: o que sobrou de outros canais (assinaturas antigas) é descartado.
     this.espera.clear();
     for (const tick of pendentes) this.aplicar(canal, tick);
+  }
+
+  /** Histórico infinito: barras mais antigas (REST com `ate`) no começo. Devolve quantas entraram. */
+  prefixar(canal: string, antigas: Candle[]): number {
+    if (canal !== this.canal) return 0;
+    const r = prefixar(this.candles, antigas.map((c) => ({ ...c, fechado: true })));
+    this.candles = r.lista;
+    return r.inseridas;
   }
 
   /** Esquece os ticks guardados de um canal (chamado ao cancelar a assinatura dele). */

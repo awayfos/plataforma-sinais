@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProvedorSessao } from "@/components/sessao/ProvedorSessao";
@@ -14,7 +14,14 @@ vi.mock("next/navigation", async () => {
   return { useRouter: () => roteador, usePathname: () => "/terminal" };
 });
 // O gráfico (canvas) não roda no jsdom; o resto do terminal é real.
-vi.mock("@/components/terminal/Grafico", () => ({ Grafico: () => null }));
+// Guarda as props do último render para os testes acionarem os callbacks do gráfico.
+let propsGrafico: Record<string, (...a: never[]) => void> = {};
+vi.mock("@/components/terminal/Grafico", () => ({
+  Grafico: (props: Record<string, (...a: never[]) => void>) => {
+    propsGrafico = props;
+    return null;
+  },
+}));
 
 const compra: Sinal = {
   expiracao: "1m",
@@ -32,6 +39,7 @@ let agendados: (() => void)[];
 let chamadas: Chamada[];
 
 beforeEach(() => {
+  window.localStorage.clear();
   sockets = [];
   agendados = [];
   chamadas = simularFetch((c) => {
@@ -128,5 +136,39 @@ describe("Terminal com tempo real", () => {
 
     await vi.waitFor(() => expect(screen.getAllByText("AGUARDAR")).toHaveLength(5));
     expect(screen.queryByRole("heading", { name: /COMPRA/ })).toBeNull();
+  });
+});
+
+describe("Terminal: desenhos", () => {
+  const linha = (id: string, preco: number) => ({ id, tipo: "linha" as const, preco });
+  const salvos = () =>
+    chamadas.filter((c) => caminho(c.url) === "/api/eu/preferencias" && c.metodo !== "GET").map((c) => c.corpo as { layout: { desenhos?: Record<string, unknown[]> } });
+
+  it("limpar desenhos entra no histórico e pode ser desfeito", async () => {
+    await conectar();
+    act(() => (propsGrafico.aoCriarDesenho as (d: unknown) => void)(linha("a", 100)));
+    fireEvent.click(screen.getByText("Remover todos"));
+    await vi.waitFor(() => expect(salvos().at(-1)!.layout.desenhos!.BTCUSDT).toEqual([]));
+    fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
+    await vi.waitFor(() => expect(salvos().at(-1)!.layout.desenhos!.BTCUSDT).toEqual([linha("a", 100)]));
+  });
+
+  it("arredonda o preço à precisão do ativo antes de salvar", async () => {
+    await conectar();
+    act(() => (propsGrafico.aoCriarDesenho as (d: unknown) => void)(linha("a", 100.123456789)));
+    await vi.waitFor(() => expect(salvos().at(-1)!.layout.desenhos!.BTCUSDT).toEqual([linha("a", 100.12)]));
+  });
+
+  it("recusa o desenho que estoura o limite do layout e avisa", async () => {
+    await conectar();
+    const grandes = Array.from({ length: 130 }, (_, i) => ({ id: `${"x".repeat(400)}${i}`, tipo: "linha" as const, preco: 1 }));
+    act(() => (propsGrafico.aoMudarDesenhos as (l: unknown) => void)(grandes));
+    const antes = salvos().length;
+    act(() => (propsGrafico.aoCriarDesenho as (d: unknown) => void)(linha("n".repeat(6000), 5)));
+    expect(await screen.findByText(/limite de desenhos atingido — apague alguns/i)).toBeInTheDocument();
+    expect(salvos().length).toBe(antes);
+    // favoritos/tempo continuam salvando
+    fireEvent.click(screen.getByRole("button", { name: "5m" }));
+    await vi.waitFor(() => expect(salvos().length).toBe(antes + 1));
   });
 });
