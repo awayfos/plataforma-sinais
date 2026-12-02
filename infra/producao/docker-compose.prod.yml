@@ -140,6 +140,33 @@ services:
         limits:
           memory: ${SINAIS_MEM_MOTOR:-384m}
 
+  # Motor de sinais ao vivo (modo sombra até haver estratégia aprovada) e liquidador.
+  motor_sinais:
+    <<: *backend
+    depends_on:
+      migracoes:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    volumes:
+      - registro_modelos:/app/registro:ro
+    command: ["python", "-m", "sinais.processos.motor_sinais"]
+    deploy:
+      resources:
+        limits:
+          memory: ${SINAIS_MEM_MOTOR:-384m}
+
+  liquidador:
+    <<: *backend
+    depends_on:
+      migracoes:
+        condition: service_completed_successfully
+    command: ["python", "-m", "sinais.processos.liquidador"]
+    deploy:
+      resources:
+        limits:
+          memory: ${SINAIS_MEM_LIQUIDADOR:-256m}
+
   api:
     <<: *backend
     depends_on:

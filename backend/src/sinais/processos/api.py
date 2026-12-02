@@ -101,12 +101,13 @@ def montar_negocio(engine: Any, redis: Any, contas: Any) -> Any:  # pragma: no c
     from sinais.logs import obter_logger
     from sinais.negocio.cadastro import ServicoCadastro
     from sinais.negocio.config import carregar_configuracao_negocio
-    from sinais.negocio.lgpd import ServicoLgpd
+    from sinais.negocio.lgpd import ServicoLgpd, lgpd_do_diario
     from sinais.negocio.mercadopago import ClienteMercadoPago
     from sinais.negocio.pagamentos import ServicoPagamentos
     from sinais.negocio.servicos import ServicosNegocio
     from sinais.negocio.sondas import sondas_producao
     from sinais.persistencia.limites_redis import ContadorRedis
+    from sinais.persistencia.repositorio_diario_pg import RepositorioDiarioPg
     from sinais.persistencia.repositorio_negocio_pg import RepositorioNegocioPg
 
     cfg = carregar_configuracao_negocio()
@@ -124,11 +125,12 @@ def montar_negocio(engine: Any, redis: Any, contas: Any) -> Any:  # pragma: no c
     publicas, completas = sondas_producao(
         engine, redis, [a.simbolo for a in ATIVOS_V1], contas.relogio, cfg.backup_status
     )
+    fontes, apagadores = lgpd_do_diario(RepositorioDiarioPg(engine))
     return ServicosNegocio(
         repo=repo,
         cadastro=cadastro,
         pagamentos=pagamentos,
-        lgpd=ServicoLgpd(repo, contas.repo, contas.relogio),
+        lgpd=ServicoLgpd(repo, contas.repo, contas.relogio, fontes, apagadores),
         sondas_publicas=publicas,
         sondas=completas,
         versao=cfg.versao,

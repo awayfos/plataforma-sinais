@@ -83,3 +83,25 @@ def test_titular_exporta_os_proprios_dados() -> None:
     dados = asyncio.run(lgpd.exportar_proprios(cx))
     assert dados["usuario"]["id"] == cx.usuario.id
     assert asyncio.run(c.n.amb.repo.listar_auditoria(10)) == []
+
+
+def test_diario_entra_na_exportacao_e_sai_na_anonimizacao() -> None:
+    from sinais.diario.repositorio import RepositorioDiarioMemoria
+    from sinais.negocio.lgpd import lgpd_do_diario
+
+    from ...contrato.repositorio_diario import nova
+
+    c, cx, adm, _ = montar()
+    diario = RepositorioDiarioMemoria()
+    asyncio.run(diario.inserir(nova(cx.usuario.id)))
+    asyncio.run(diario.inserir(nova(999, 1)))  # de outra pessoa: não entra
+    fontes, apagadores = lgpd_do_diario(diario)
+    lgpd = ServicoLgpd(c.n.repo, c.n.amb.repo, c.n.amb.relogio, fontes, apagadores)
+    dados = asyncio.run(lgpd.exportar(adm, cx.usuario.id))
+    [op] = dados["diario_operacoes"]
+    assert op["nota"] == "minha nota" and op["usuario_id"] == cx.usuario.id
+    assert "diario_preferencias" in dados and dados["diario_prints"] == []
+    json.dumps(dados, default=str)
+    asyncio.run(lgpd.anonimizar(adm, cx.usuario.id))
+    assert asyncio.run(diario.listar(cx.usuario.id)) == []
+    assert len(asyncio.run(diario.listar(999))) == 1

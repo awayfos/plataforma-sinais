@@ -25,6 +25,7 @@ from sinais.core.tempo import Relogio, para_iso
 from sinais.negocio.repositorio import RepositorioNegocio
 
 type FonteExtra = tuple[str, Callable[[int], Awaitable[Any]]]
+type Apagador = Callable[[int], Awaitable[object]]
 LIMITE_ACESSOS = 10_000
 
 
@@ -35,11 +36,13 @@ class ServicoLgpd:
         contas: RepositorioContas,
         relogio: Relogio,
         fontes_extras: Sequence[FonteExtra] = (),
+        apagadores: Sequence[Apagador] = (),
     ) -> None:
         self._repo = repo
         self._contas = contas
         self._relogio = relogio
         self._extras = tuple(fontes_extras)
+        self._apagadores = tuple(apagadores)
 
     async def _dados(self, usuario_id: int) -> dict[str, Any]:
         u = await self._contas.usuario_por_id(usuario_id)
@@ -130,6 +133,8 @@ class ServicoLgpd:
         )
         await self._contas.revogar_sessoes(u.id, agora, "anonimizada")
         await self._repo.anonimizar_dados(u.id)
+        for apagar in self._apagadores:
+            await apagar(u.id)
         await self._contas.registrar_auditoria(
             ctx.usuario.id,
             "lgpd.anonimizar",
@@ -138,3 +143,28 @@ class ServicoLgpd:
             {"id": u.id, "status": StatusUsuario.DESATIVADO.value, "anonimizado": True},
             agora,
         )
+
+
+def lgpd_do_diario(repo: Any) -> tuple[list[FonteExtra], list[Apagador]]:
+    """Diário de operações (dado pessoal do titular): entra na exportação (operações, metadados
+    dos prints e preferências, sem as imagens) e é apagado na anonimização."""
+
+    def _json(obj: Any) -> Any:
+        d = asdict(obj)
+        return {k: (v.value if hasattr(v, "value") else v) for k, v in d.items()}
+
+    async def operacoes(uid: int) -> list[Any]:
+        return [_json(o) for o in await repo.listar(uid)]
+
+    async def prints(uid: int) -> list[Any]:
+        return [_json(p) for p in await repo.listar_prints(uid)]
+
+    async def preferencias(uid: int) -> Any:
+        return _json(await repo.preferencias(uid))
+
+    fontes: list[FonteExtra] = [
+        ("diario_operacoes", operacoes),
+        ("diario_prints", prints),
+        ("diario_preferencias", preferencias),
+    ]
+    return fontes, [repo.apagar_tudo]

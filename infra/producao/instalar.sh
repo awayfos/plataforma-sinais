@@ -226,6 +226,7 @@ passo_env() {
       definir SINAIS_MEM_CADDY 64m
       definir SINAIS_MEM_BACKUP 128m
       definir SINAIS_MEM_LIVRO 160m
+      definir SINAIS_MEM_LIQUIDADOR 192m
       definir SINAIS_LIVRO_LIMITE_GB 2
       ;;
     medio)
@@ -243,6 +244,7 @@ passo_env() {
       definir SINAIS_MEM_CADDY 128m
       definir SINAIS_MEM_BACKUP 256m
       definir SINAIS_MEM_LIVRO 256m
+      definir SINAIS_MEM_LIQUIDADOR 256m
       definir SINAIS_LIVRO_LIMITE_GB 10
       ;;
     grande)
@@ -261,6 +263,7 @@ passo_env() {
       definir SINAIS_MEM_CADDY 256m
       definir SINAIS_MEM_BACKUP 512m
       definir SINAIS_MEM_LIVRO 512m
+      definir SINAIS_MEM_LIQUIDADOR 512m
       definir SINAIS_LIVRO_LIMITE_GB 50
       ;;
   esac
