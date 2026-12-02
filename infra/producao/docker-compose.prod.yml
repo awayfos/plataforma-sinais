@@ -291,6 +291,8 @@ networks:
     ipam:
       config:
         - subnet: ${SINAIS_SUBREDE:-10.213.77.0/24}
+          # IPs automáticos só na metade de cima: o IP fixo do Caddy (.10) nunca é dado a outro.
+          ip_range: ${SINAIS_FAIXA_DINAMICA:-10.213.77.128/25}
 
 volumes:
   dados_db:

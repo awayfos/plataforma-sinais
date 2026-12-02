@@ -202,6 +202,7 @@ passo_env() {
   definir SINAIS_TLS_MODO "$TLS_MODO"
   definir SINAIS_IP_CADDY 10.213.77.10
   definir SINAIS_SUBREDE 10.213.77.0/24
+  definir SINAIS_FAIXA_DINAMICA 10.213.77.128/25
   definir POSTGRES_DB sinais
   definir POSTGRES_USER sinais
   definir POSTGRES_PASSWORD "$(openssl rand -hex 24)"
