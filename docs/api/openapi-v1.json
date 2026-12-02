@@ -364,8 +364,16 @@
             "title": "Nome",
             "type": "string"
           },
+          "precisao_preco": {
+            "title": "Precisao Preco",
+            "type": "integer"
+          },
           "simbolo": {
             "title": "Simbolo",
+            "type": "string"
+          },
+          "tick": {
+            "title": "Tick",
             "type": "string"
           }
         },
@@ -373,7 +381,9 @@
           "simbolo",
           "nome",
           "classe",
-          "aberto"
+          "aberto",
+          "precisao_preco",
+          "tick"
         ],
         "title": "Ativo",
         "type": "object"
@@ -392,9 +402,19 @@
             "title": "L",
             "type": "string"
           },
+          "n": {
+            "default": 1,
+            "title": "N",
+            "type": "integer"
+          },
           "o": {
             "title": "O",
             "type": "string"
+          },
+          "parcial": {
+            "default": false,
+            "title": "Parcial",
+            "type": "boolean"
           },
           "t": {
             "title": "T",
@@ -3092,6 +3112,60 @@
           "1h"
         ],
         "type": "string"
+      },
+      "Ticker24h": {
+        "description": "Janela móvel dos últimos 1440 minutos (inclui o minuto atual).",
+        "properties": {
+          "abertura": {
+            "title": "Abertura",
+            "type": "string"
+          },
+          "maxima": {
+            "title": "Maxima",
+            "type": "string"
+          },
+          "minima": {
+            "title": "Minima",
+            "type": "string"
+          },
+          "preco": {
+            "title": "Preco",
+            "type": "string"
+          },
+          "simbolo": {
+            "title": "Simbolo",
+            "type": "string"
+          },
+          "t": {
+            "title": "T",
+            "type": "integer"
+          },
+          "variacao": {
+            "title": "Variacao",
+            "type": "string"
+          },
+          "variacao_pct": {
+            "title": "Variacao Pct",
+            "type": "string"
+          },
+          "volume": {
+            "title": "Volume",
+            "type": "string"
+          }
+        },
+        "required": [
+          "simbolo",
+          "t",
+          "preco",
+          "abertura",
+          "maxima",
+          "minima",
+          "volume",
+          "variacao",
+          "variacao_pct"
+        ],
+        "title": "Ticker24h",
+        "type": "object"
       },
       "Usuario": {
         "properties": {
@@ -7694,6 +7768,101 @@
           }
         },
         "summary": "Historico",
+        "tags": [
+          "mercado"
+        ]
+      }
+    },
+    "/api/ticker24h": {
+      "get": {
+        "description": "Estatísticas de 24 h (máxima, mínima, volume, variação). Ao vivo: canal ``ticker:SIMB``.",
+        "operationId": "ticker24h_api_ticker24h_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "simbolo",
+            "required": true,
+            "schema": {
+              "maxLength": 32,
+              "minLength": 1,
+              "title": "Simbolo",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ticker24h"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Ticker24H",
         "tags": [
           "mercado"
         ]

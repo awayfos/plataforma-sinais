@@ -85,7 +85,13 @@ async def _principal(  # pragma: no cover - ligação de I/O
             cursor = pagina[-1].abertura + 60_000
         r = await http.get(
             "https://data-api.binance.vision/api/v3/klines",
-            params={"symbol": simbolo, "interval": rotulo, "startTime": inicio, "endTime": fim - 1},
+            params={
+                "symbol": simbolo,
+                "interval": rotulo,
+                "startTime": inicio,
+                "endTime": fim - 1,
+                "limit": 1000,
+            },
         )
         r.raise_for_status()
     from sinais.dados.provedores.binance.parsing import de_linha_rest

@@ -2,7 +2,7 @@
 
 import { TEMPOS_DIARIOS } from "@/lib/candles";
 import { TEMPOS_GRAFICOS, type Desenho, type IndicadoresGrafico, type TempoGrafico } from "@/lib/api/tipos";
-import { formatarPreco } from "@/lib/formato";
+import { descreverDesenho } from "@/lib/grafico/desenhos";
 import type { TermoGlossario } from "@/lib/glossario";
 import { Dica } from "@/components/ui/Dica";
 import type { Ferramenta } from "./Grafico";
@@ -121,10 +121,8 @@ export function BarraFerramentas({
             <ul>
               {desenhos.map((d) => (
                 <li key={d.id} className="flex items-center justify-between gap-2 rounded px-2 py-1 text-[12px] text-suave">
-                  <span className="num">
-                    {d.tipo === "linha" ? `Linha ${formatarPreco(d.preco)}` : `Zona ${formatarPreco(d.de)} – ${formatarPreco(d.ate)}`}
-                  </span>
-                  <button type="button" onClick={() => aoRemoverDesenho(d.id)} className="text-apagado hover:text-baixa" aria-label={`Remover ${d.tipo} ${d.tipo === "linha" ? formatarPreco(d.preco) : formatarPreco(d.de)}`}>
+                  <span className="num">{descreverDesenho(d)}</span>
+                  <button type="button" onClick={() => aoRemoverDesenho(d.id)} className="text-apagado hover:text-baixa" aria-label={`Remover ${descreverDesenho(d)}`}>
                     ✕
                   </button>
                 </li>
