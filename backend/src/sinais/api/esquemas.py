@@ -122,20 +122,37 @@ class Regiao(_Saida):
     toques: int
 
 
+class FaixaConsolidacao(_Saida):
+    """Suporte e resistência a menos de 0,5 ATR(15m) um do outro: uma faixa só, não dois níveis."""
+
+    inferior: float
+    superior: float
+    largura_atr_15m: float
+    toques_inferior: int
+    toques_superior: int
+
+
 class Regioes(_Saida):
     resistencia: Regiao | None
     suporte: Regiao | None
+    faixa: FaixaConsolidacao | None = None
 
 
 class Estrutura(_Saida):
     ultimo_evento: EventoEstrutura | None
     topo: float | None
     fundo: float | None
+    # Minutos (de 1m) desde o último BOS/CHoCH; null sem evento.
+    evento_ha_min: int | None = None
 
 
 class VolumeAnalise(_Saida):
     relativo: float | None
+    # Saldo da agressão, de -1 (só vendedora) a +1 (só compradora). O nome é histórico: NÃO é uma
+    # parcela. Para exibir use ``parcela_compradora``.
     pressao_compradora: float | None
+    # Parcela do volume agressor que é compradora, de 0 a 1 (0,5 = equilíbrio) = (saldo + 1) / 2.
+    parcela_compradora: float | None = None
 
 
 class Indicadores(_Saida):
@@ -144,12 +161,32 @@ class Indicadores(_Saida):
     estoc_k: float | None
     bb_pct: float | None
     atr: float | None
+    atr_15m: float | None = None  # ATR(14) do 15m, em preço (escala da faixa de consolidação)
 
 
 class PriceAction(_Saida):
     impulso: float | None
     desaceleracao: float | None
     lateral: bool
+    # Impulso e desaceleração numa frase só ("Impulso forte perdendo força"); null sem dado.
+    fase: str | None = None
+
+
+class Leitura(_Saida):
+    """Síntese descritiva da ``Analise`` (``sinais.analise.leitura``). Não é sinal nem
+    probabilidade: o nível de confiança mede só a concordância dos sinais da própria leitura."""
+
+    vies: Literal["comprador", "vendedor", "neutro"]
+    forca: Literal["fraco", "moderado", "forte"]
+    contexto: Literal["tendencia", "lateral", "zona_de_decisao", "exaustao"]
+    pontuacao: float  # confluência de -1 a +1 (documentada em leitura.py)
+    pontos_a_favor: list[str]
+    pontos_contra: list[str]
+    o_que_esperar: str
+    nivel_de_confianca_da_leitura: Literal["baixa", "media", "alta"]
+    sinais_concordantes: int
+    sinais_considerados: int
+    aviso: str
 
 
 class Analise(_Saida):
@@ -158,12 +195,49 @@ class Analise(_Saida):
     preco: str
     tendencia: dict[TempoTendencia, Literal[-1, 0, 1]]
     forca_tendencia: float | None
+    # Tempo gráfico do ADX de ``forca_tendencia`` (hoje sempre o 1m, a base do snapshot).
+    forca_tendencia_tempo: TempoTendencia = "1m"
     regioes: Regioes
     estrutura: Estrutura
     volume: VolumeAnalise
     indicadores: Indicadores
     price_action: PriceAction
     resumo: list[str]
+    leitura: Leitura | None = None
+
+
+class HistoricoSituacao(_Saida):
+    """Resultado fora da amostra da Fase 6c (15 min, camada A) da mesma situação, ativo e espelho.
+    Histórico de pesquisa, não validado: nenhuma situação passou nos critérios."""
+
+    rotulo: str
+    expiracao: str
+    n: int
+    taxa: float
+    wilson_inf: float
+    wilson_sup: float
+    ponto_equilibrio: float
+    elegivel: bool
+
+
+class SituacaoAtiva(_Saida):
+    variacao: str
+    nome: str
+    aponta_para: Literal["alta", "baixa"]
+    fundamento: str
+    decisao_t: int
+    ha_min: int
+    nivel: float | None
+    conflito: bool
+    confluencias: int
+    historico: HistoricoSituacao | None
+
+
+class SituacoesAgora(_Saida):
+    simbolo: str
+    t: int
+    itens: list[SituacaoAtiva]
+    aviso: str
 
 
 class Sinal(_Saida):

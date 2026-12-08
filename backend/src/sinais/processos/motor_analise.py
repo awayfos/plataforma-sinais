@@ -25,6 +25,7 @@ from typing import Any
 
 import pandas as pd
 
+from sinais.analise.leitura import faixa_de, fase_price_action, ler
 from sinais.analise.quadro import para_quadro
 from sinais.api.esquemas import (
     Analise,
@@ -47,12 +48,23 @@ from sinais.eventos.contratos import (
 )
 from sinais.features.snapshot import JANELA_AO_VIVO_1M, montar_snapshot
 from sinais.logs import obter_logger
-from sinais.persistencia.analises import ArmazemAnalises
+from sinais.persistencia.analises import CHAVE_SITUACOES, ArmazemAnalises
 from sinais.persistencia.repositorio import RepositorioCandles
+from sinais.situacoes.ao_vivo import situacoes_agora
 
 _log = obter_logger(__name__)
 _M = 60_000
 GRUPO = "motor_analise"
+_JANELA_SITUACOES = 1440  # mesma janela que o motor de sinais usa nas situações (em sombra)
+_MINIMO_SITUACOES = 240
+
+
+def _detectar_padrao(df: pd.DataFrame) -> pd.DataFrame:
+    from sinais.situacoes.motor import detectar_todas
+
+    return detectar_todas(df)
+
+
 _TENDENCIAS: tuple[tuple[TempoTendencia, str], ...] = (
     ("1m", "est_tendencia"),
     ("5m", "m5_est_tendencia"),
@@ -78,17 +90,23 @@ def _sinal(x: object) -> int:
     return 1 if v > 0 else -1
 
 
-def _ultimo_evento(snapshot: pd.DataFrame) -> EventoEstrutura | None:
+def _evento_e_idade(snapshot: pd.DataFrame) -> tuple[EventoEstrutura | None, int | None]:
+    """Último BOS/CHoCH e quantos candles de 1m se passaram desde ele (0 = o último candle)."""
     if "est_bos" not in snapshot or "est_choch" not in snapshot:
-        return None
+        return None, None
     choch = snapshot["est_choch"].to_numpy()
     bos = snapshot["est_bos"].to_numpy()
-    for i in range(len(snapshot) - 1, -1, -1):
+    n = len(snapshot)
+    for i in range(n - 1, -1, -1):
         if choch[i] == choch[i] and choch[i] != 0:
-            return "CHOCH_ALTA" if choch[i] > 0 else "CHOCH_BAIXA"
+            return ("CHOCH_ALTA" if choch[i] > 0 else "CHOCH_BAIXA"), n - 1 - i
         if bos[i] == bos[i] and bos[i] != 0:
-            return "BOS_ALTA" if bos[i] > 0 else "BOS_BAIXA"
-    return None
+            return ("BOS_ALTA" if bos[i] > 0 else "BOS_BAIXA"), n - 1 - i
+    return None, None
+
+
+def _ultimo_evento(snapshot: pd.DataFrame) -> EventoEstrutura | None:
+    return _evento_e_idade(snapshot)[0]
 
 
 def montar_analise(
@@ -121,24 +139,37 @@ def montar_analise(
             return None
         return Regiao(preco=p, distancia_atr=_num(d) or 0.0, toques=int(n))
 
+    atr_15m = c * campo("m15_ind_atr_rel")
+    atr_15m_ok = math.isfinite(atr_15m) and atr_15m > 0
+    evento, idade = _evento_e_idade(snapshot)
+    pressao = _num(campo("vol_pressao"), 4)
+    regioes_ = Regioes(
+        resistencia=regiao("reg_res_dist", "reg_res_toques", 1),
+        suporte=regiao("reg_sup_dist", "reg_sup_toques", -1),
+    )
     analise = Analise(
         simbolo=simbolo,
         t=int(snapshot.index[-1]),
         preco=preco,
         tendencia={rotulo: _sinal(campo(col)) for rotulo, col in _TENDENCIAS},  # type: ignore[misc]
         forca_tendencia=_num(campo("ind_adx")),
-        regioes=Regioes(
-            resistencia=regiao("reg_res_dist", "reg_res_toques", 1),
-            suporte=regiao("reg_sup_dist", "reg_sup_toques", -1),
+        forca_tendencia_tempo="1m",  # ADX da base do snapshot
+        regioes=regioes_.model_copy(
+            update={
+                "faixa": faixa_de(regioes_, _num(atr_15m, casas_preco + 2) if atr_15m_ok else None)
+            }
         ),
         estrutura=Estrutura(
-            ultimo_evento=_ultimo_evento(snapshot),
+            ultimo_evento=evento,
             topo=preco_a(campo("est_dist_topo")),
             fundo=preco_a(-campo("est_dist_fundo")),
+            evento_ha_min=idade,
         ),
         volume=VolumeAnalise(
             relativo=_num(campo("vol_relativo")),
             pressao_compradora=_num(campo("vol_pressao")),
+            # saldo -1..1 → parcela 0..1 (0,5 = equilíbrio)
+            parcela_compradora=None if pressao is None else _num((pressao + 1) / 2, 4),
         ),
         indicadores=Indicadores(
             rsi=_num(campo("ind_rsi")),
@@ -146,6 +177,7 @@ def montar_analise(
             estoc_k=_num(campo("ind_estoc_k")),
             bb_pct=_num(campo("ind_bb_pct")),
             atr=_num(atr, casas_preco + 2) if atr_ok else None,
+            atr_15m=_num(atr_15m, casas_preco + 2) if atr_15m_ok else None,
         ),
         price_action=PriceAction(
             impulso=_num(campo("pa_impulso")),
@@ -154,8 +186,16 @@ def montar_analise(
         ),
         resumo=[],
     )
+    analise = analise.model_copy(
+        update={
+            "price_action": analise.price_action.model_copy(
+                update={"fase": fase_price_action(analise.price_action)}
+            )
+        }
+    )
     sem_dados = [rotulo for rotulo, col in _TENDENCIAS if not math.isfinite(campo(col))]
-    return analise.model_copy(update={"resumo": montar_resumo(analise, sem_dados)})
+    resumida = analise.model_copy(update={"resumo": montar_resumo(analise, sem_dados)})
+    return resumida.model_copy(update={"leitura": ler(resumida)})
 
 
 # ------------------------------------------------------------------ resumo
@@ -203,9 +243,9 @@ def montar_resumo(a: Analise, sem_dados: Sequence[str] = ()) -> list[str]:
     bos = a.estrutura.ultimo_evento in ("BOS_ALTA", "BOS_BAIXA")
     sem_confirmacao = a.price_action.lateral and (bos or len(alta) >= 2 or len(baixa) >= 2)
     if adx is not None and adx >= 25:
-        frases.append(f"Tendência forte (ADX {_fmt(adx)})")
+        frases.append(f"Tendência forte (ADX {_fmt(adx)} no {a.forca_tendencia_tempo})")
     elif adx is not None and adx < 20 and not sem_confirmacao:
-        frases.append(f"Tendência fraca (ADX {_fmt(adx)})")
+        frases.append(f"Tendência fraca (ADX {_fmt(adx)} no {a.forca_tendencia_tempo})")
     if a.regioes.resistencia is not None:
         r = a.regioes.resistencia
         if r.distancia_atr > 0:
@@ -241,7 +281,7 @@ def montar_resumo(a: Analise, sem_dados: Sequence[str] = ()) -> list[str]:
         frases.append(f"Agressão vendedora predominante ({_fmt(abs(pressao))})")
     pa = a.price_action
     if sem_confirmacao:
-        forca = f" (ADX {_fmt(adx)})" if adx is not None else ""
+        forca = f" (ADX {_fmt(adx)} no {a.forca_tendencia_tempo})" if adx is not None else ""
         frases.append(f"Força de tendência baixa{forca} — movimento ainda sem confirmação")
     elif pa.lateral:
         frases.append("Mercado lateral")
@@ -328,7 +368,11 @@ class MotorAnalise:
         armazem: ArmazemAnalises,
         publicador: Publicador,
         janela_min: int = JANELA_AO_VIVO_1M,
+        situacoes: ArmazemAnalises | None = None,
+        detectar: Callable[[pd.DataFrame], pd.DataFrame] | None = None,
     ) -> None:
+        self._situacoes = situacoes
+        self._detectar = detectar
         self._repo = repo
         self._armazem = armazem
         self._pub = publicador
@@ -420,13 +464,49 @@ class MotorAnalise:
         velas = [*janela, *novos][-self._janela_min :]
         analise = await asyncio.to_thread(self.calcular, simbolo, velas)
         if analise is not None:
-            texto = analise.model_dump_json()
-            await self._armazem.salvar(simbolo, texto)
-            await self._pub.publicar(
-                STREAM_ANALISE_ATUALIZADA, evento_analise_atualizada(simbolo, analise.t, texto)
-            )
+            await self.publicar_analise(simbolo, analise, velas)
         janela.extend(novos)
         return 0 if analise is None else 1
+
+    async def publicar_analise(
+        self, simbolo: str, analise: Analise, velas: Sequence[Candle] | None = None
+    ) -> None:
+        """Guarda e publica a análise; com ``situacoes`` ligado, junta o painel "Situação agora"
+        (os detectores S1–S8 sobre os mesmos candles fechados). Falha do detector não impede a
+        análise: só deixa o painel sem atualizar."""
+        texto = analise.model_dump_json()
+        texto_sit = await self._calcular_situacoes(simbolo, velas)
+        await self._armazem.salvar(simbolo, texto)
+        if texto_sit is not None and self._situacoes is not None:
+            await self._situacoes.salvar(simbolo, texto_sit)
+        await self._pub.publicar(
+            STREAM_ANALISE_ATUALIZADA,
+            evento_analise_atualizada(simbolo, analise.t, texto, texto_sit),
+        )
+
+    async def _calcular_situacoes(self, simbolo: str, velas: Sequence[Candle] | None) -> str | None:
+        if self._situacoes is None:
+            return None
+        lista = list(velas) if velas is not None else self.janela(simbolo)
+        lista = lista[-_JANELA_SITUACOES:]
+        if len(lista) < _MINIMO_SITUACOES:
+            return None
+
+        def calcular() -> str:
+            detectar = self._detectar or _detectar_padrao
+            quadro = para_quadro(lista)
+            eventos = detectar(quadro)
+            decisao = lista[-1].abertura + _M
+            return situacoes_agora(simbolo, decisao, eventos).model_dump_json()
+
+        try:
+            return await asyncio.to_thread(calcular)
+        except Exception as erro:
+            _log.error(
+                "motor_analise.situacoes_falhou",
+                extra={"campos": {"simbolo": simbolo, "erro": type(erro).__name__}},
+            )
+            return None
 
     def calcular(self, simbolo: str, velas: Sequence[Candle] | None = None) -> Analise | None:
         """Análise da janela de ``simbolo`` (ou de ``velas``, quando informadas)."""
@@ -470,17 +550,13 @@ async def principal() -> None:  # pragma: no cover - ligação de I/O
         RepositorioCandlesPg(engine),
         ArmazemAnalisesRedis(redis),
         PublicadorRedis(redis),
+        situacoes=ArmazemAnalisesRedis(redis, CHAVE_SITUACOES),
     )
     await motor.carregar(RelogioSistema().agora_ms())
-    armazem, publicador = ArmazemAnalisesRedis(redis), PublicadorRedis(redis)
     for simbolo in (a.simbolo for a in ATIVOS_V1):
         analise = await asyncio.to_thread(motor.calcular, simbolo)
         if analise is not None:
-            texto = analise.model_dump_json()
-            await armazem.salvar(simbolo, texto)
-            await publicador.publicar(
-                STREAM_ANALISE_ATUALIZADA, evento_analise_atualizada(simbolo, analise.t, texto)
-            )
+            await motor.publicar_analise(simbolo, analise)
     consumidor = nome_consumidor(os.environ)
     _log.info("motor_analise.iniciado", extra={"campos": {"consumidor": consumidor}})
 

@@ -17,12 +17,18 @@ from sinais.api.sinais_ao_vivo import EXPIRACOES, sinais_para
 from sinais.api.ticker import JANELA_MINUTOS, ticker_24h
 from sinais.api.visoes import candle_saida
 from sinais.api.visoes_operacoes import sinal_ao_vivo, sinal_historico
-from sinais.contas.autorizacao import ativos_permitidos, expiracoes_permitidas, pode_ver_ativo
+from sinais.contas.autorizacao import (
+    ativos_permitidos,
+    expiracoes_permitidas,
+    pode_modo_avancado,
+    pode_ver_ativo,
+)
 from sinais.contas.contexto import Contexto
 from sinais.contas.servico import ErroConta
 from sinais.core.calendario import calendario_para
 from sinais.core.dominio import ROTULOS_EXPIRACAO, TempoGrafico
 from sinais.operacoes.modelos import PUBLICO
+from sinais.situacoes.ao_vivo import AVISO as AVISO_SITUACOES
 
 rotas = APIRouter(prefix="/api", tags=["mercado"], responses=RESPOSTAS_ERRO)
 LIMITE_CANDLES = 1500
@@ -95,6 +101,25 @@ async def analise(ctx: Assinante, s: Svc, simbolo: Simbolo) -> e.Analise:
             404, "analise_indisponivel", "Análise ainda não disponível para este ativo."
         )
     return e.Analise.model_validate(json.loads(texto))
+
+
+@rotas.get(
+    "/situacoes",
+    response_model=e.SituacoesAgora,
+    responses={403: {"model": e.RespostaErro}},
+)
+async def situacoes(ctx: Assinante, s: Svc, simbolo: Simbolo) -> e.SituacoesAgora:
+    """Situações detectadas agora (S1–S8), descritivas, com o histórico fora da amostra (Fase 6c,
+    não validado). Só planos com modo avançado. Ao vivo: canal ``situacoes:SIMB``."""
+    exigir_ativo(ctx, s, simbolo)
+    if not pode_modo_avancado(ctx):
+        raise ErroConta(
+            403, "recurso_nao_incluido", "As situações não estão incluídas no seu plano."
+        )
+    texto = await s.situacoes.obter(simbolo)
+    if texto is None:
+        return e.SituacoesAgora(simbolo=simbolo, t=ctx.agora, itens=[], aviso=AVISO_SITUACOES)
+    return e.SituacoesAgora.model_validate(json.loads(texto))
 
 
 JANELA_ATIVOS_MS = 2 * 3_600_000  # sinal público mais longo: 1 h + janela de compra

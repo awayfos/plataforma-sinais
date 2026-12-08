@@ -18,6 +18,12 @@ import type {
   ResumoDiario,
   SinalAoVivo,
   Analise,
+  AlertaUsuario,
+  EstatisticasIA,
+  OperacaoIA,
+  PensamentoIA,
+  PesosIA,
+  SituacoesAgora,
   Ativo,
   Candle,
   Desenho,
@@ -68,6 +74,15 @@ export const api = {
     requisicao<Candle[]>(`/api/candles${consulta(p)}`, { sinal }),
   analise: (simbolo: string, sinal?: AbortSignal) =>
     requisicao<Analise>(`/api/analise${consulta({ simbolo })}`, { sinal }),
+  situacoes: (simbolo: string, sinal?: AbortSignal) =>
+    requisicao<SituacoesAgora>(`/api/situacoes${consulta({ simbolo })}`, { sinal }),
+  alertas: {
+    listar: (sinal?: AbortSignal) => requisicao<AlertaUsuario[]>("/api/alertas", { sinal }),
+    criar: (dados: { simbolo: string; tipo: AlertaUsuario["tipo"]; parametros: Record<string, unknown> }) =>
+      requisicao<AlertaUsuario>("/api/alertas", { metodo: "POST", corpo: dados }),
+    disparado: (id: string) => requisicao<AlertaUsuario>(`/api/alertas/${id}/disparado`, { metodo: "POST" }),
+    remover: (id: string) => requisicao<void>(`/api/alertas/${id}`, { metodo: "DELETE" }),
+  },
   sinais: (simbolo: string, sinal?: AbortSignal) => requisicao<Sinal[]>(`/api/sinais${consulta({ simbolo })}`, { sinal }),
   historico: (p: { simbolo?: string; inicio?: number; fim?: number }, sinal?: AbortSignal) =>
     requisicao<SinalHistorico[]>(`/api/sinais/historico${consulta(p)}`, { sinal }),
@@ -105,6 +120,15 @@ export const api = {
   },
 
   admin: {
+    ia: {
+      feed: (p: { simbolo?: string; limite?: number } = {}, sinal?: AbortSignal) =>
+        requisicao<PensamentoIA[]>(`/api/admin/ia/feed${consulta(p)}`, { sinal }),
+      operacoes: (p: { limite?: number } = {}, sinal?: AbortSignal) =>
+        requisicao<OperacaoIA[]>(`/api/admin/ia/operacoes${consulta(p)}`, { sinal }),
+      estatisticas: (sinal?: AbortSignal) => requisicao<EstatisticasIA>("/api/admin/ia/estatisticas", { sinal }),
+      pesos: (p: { limite?: number } = {}, sinal?: AbortSignal) =>
+        requisicao<PesosIA[]>(`/api/admin/ia/pesos${consulta(p)}`, { sinal }),
+    },
     sombraSinais: (p: { simbolo?: string; modo?: "sombra" | "publico"; limite?: number }, sinal?: AbortSignal) =>
       requisicao<SinalAoVivo[]>(`/api/admin/sombra/sinais${consulta(p)}`, { sinal }),
     sombraResumo: (sinal?: AbortSignal) => requisicao<LinhaResumoSombra[]>("/api/admin/sombra/resumo", { sinal }),

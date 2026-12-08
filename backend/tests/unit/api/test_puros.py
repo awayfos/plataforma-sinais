@@ -336,3 +336,18 @@ def test_ipv4_mapeado_em_ipv6_vale_como_ipv4_no_proxy_e_no_ip_do_cliente() -> No
     # o mesmo cliente com e sem o prefixo cai no mesmo contador de limites
     assert ip_do_cliente("::ffff:203.0.113.9", None, ()) == "203.0.113.9"
     assert ip_do_cliente("2001:db8::1", None, ()) == "2001:db8::1"
+
+
+def test_canal_situacoes_e_traducao_do_evento() -> None:
+    assert interpretar('{"acao": "assinar", "canal": "situacoes:BTCUSDT"}', ["BTCUSDT"]) == (
+        "assinar",
+        Canal("situacoes", "BTCUSDT", None),
+    )
+    campos = evento_analise_atualizada("BTCUSDT", 5, '{"preco": "1"}', '{"itens": []}')
+    canais = [c for c, _ in traduzir_evento("analise.atualizada", campos)]
+    assert canais == ["analise:BTCUSDT", "sinais:BTCUSDT", "situacoes:BTCUSDT"]
+    sem = evento_analise_atualizada("BTCUSDT", 5, '{"preco": "1"}')
+    assert [c for c, _ in traduzir_evento("analise.atualizada", sem)] == [
+        "analise:BTCUSDT",
+        "sinais:BTCUSDT",
+    ]

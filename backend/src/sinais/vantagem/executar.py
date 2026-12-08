@@ -109,7 +109,8 @@ async def _ativo(a: argparse.Namespace) -> None:  # pragma: no cover - rede e da
         fs1 = montar_snapshot_em_blocos(df_1m)
         snap = combinar_fs2(fs1, micro)
         del fs1, micro
-        x_fs2 = snap[colunas_modelo(snap)].to_numpy(dtype="float32")
+        nomes_fs2 = colunas_modelo(snap)
+        x_fs2 = snap[nomes_fs2].to_numpy(dtype="float32")
         n_fs2 = x_fs2.shape[1]
         del snap
         gc.collect()
@@ -130,6 +131,7 @@ async def _ativo(a: argparse.Namespace) -> None:  # pragma: no cover - rede e da
         log(f"{a.ativo}: derivativos lidos; lacunas: {l1 + l2 + l3 + l4 + l5 + l6 or 'nenhuma'}")
         fs3 = montar_fs3(df_1m, FontesDerivativos(fut, prem, fund, met, livro))
         del fut, prem, fund, met, livro
+        nomes_fs3 = list(fs3.columns)
         x_fs3 = fs3.to_numpy(dtype="float32")
         cobertura_fs3 = fs3.notna().mean().round(3).to_dict()
         n_fs3 = x_fs3.shape[1]
@@ -161,7 +163,10 @@ async def _ativo(a: argparse.Namespace) -> None:  # pragma: no cover - rede e da
         celulas=celulas, regras=regras, nomes_regras=nomes_regras,
         precos=SeriePrecos(t1s, c1s, c1s, 1000),
         atr=calcular_atr(df_1m).to_numpy(dtype="float64"), banda_incerta=banda,
+        nomes_fs2=nomes_fs2, nomes_fs3=nomes_fs3,
     )  # fmt: skip
+    if a.exportar_modelo is not None:
+        _exportar_modelo(a, dados, log)
     inicio_ms, fim_ms = _ms(a.inicio), _ms(a.fim) + 0
     fim_excl = int(pd.Timestamp(f"{a.fim}-01", tz="UTC").to_period("M").end_time.value // 10**6) + 1
     dobras_ = [d for d in dobras_fase(inicio_ms, fim_excl) if d.teste[0] >= _ms(a.testes_desde)]
@@ -242,6 +247,27 @@ async def _ativo(a: argparse.Namespace) -> None:  # pragma: no cover - rede e da
         print("cobertura fs-3:", cobertura_fs3)
 
 
+def _exportar_modelo(a: argparse.Namespace, dados: Any, log: Any) -> None:  # pragma: no cover
+    """Treina o primário B das candidatas T1–T3 (treino 6 meses + calibração 1 mês terminando em
+    ``--congelar``) e grava no registro: ``<pasta>/<ativo>/<exp>/vantagem-vivo``."""
+    from sinais.modelos.registro import Registro
+    from sinais.vantagem.avaliacao import dobra_congelada
+    from sinais.vantagem.vivo import VERSAO_ARTEFATO, treinar_artefato
+
+    registro = Registro(a.exportar_modelo)
+    for nome, exp in (("15m", Expiracao.M15), ("30m", Expiracao.M30)):
+        if nome not in a.expiracoes:
+            continue
+        art = treinar_artefato(
+            dados, EXNOVA.regras[exp], dobra_congelada(_ms(a.congelar)),
+            dados.nomes_fs2, dados.nomes_fs3,
+        )  # fmt: skip
+        registro.salvar(
+            dados.ativo, nome, VERSAO_ARTEFATO, art, {**art["meta"], "limiares": art["limiares"]}
+        )
+        log(f"{dados.ativo} {nome}: artefato ao vivo gravado ({art['meta']['linhas_treino']} lin.)")
+
+
 def _consolidar(a: argparse.Namespace) -> None:  # pragma: no cover - dados reais
     from sinais.vantagem.avaliacao import dobras_fase, rotulo_conjunto
     from sinais.vantagem.relatorio import gerar
@@ -318,6 +344,10 @@ def main() -> None:  # pragma: no cover
         q.add_argument(
             "--testes-desde", default="2000-01", help="só dobras com teste a partir daqui"
         )
+    pa.add_argument(
+        "--exportar-modelo", type=Path, default=None,
+        help="pasta do registro: grava o artefato ao vivo (T1–T3) treinado até --congelar",
+    )  # fmt: skip
     pa.add_argument("--congelar", default="2026-11")
     pa.add_argument("--expiracoes", nargs="+", default=["15m", "30m"])
     pa.add_argument(
