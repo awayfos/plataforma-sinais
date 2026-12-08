@@ -10,7 +10,7 @@ import { casasDoTick } from "@/lib/grafico/formatoPreco";
 import { useDados } from "@/lib/useDados";
 import { useCanal, useReconexoes, useStatusTempoReal } from "@/lib/ws/ProvedorTempoReal";
 import { useSessao } from "@/components/sessao/ProvedorSessao";
-import { Carregando, ErroEstado, Vazio } from "@/components/ui/Estado";
+import { ErroEstado } from "@/components/ui/Estado";
 import { tituloPainel } from "@/components/ui/estilos";
 import { AreaSinais } from "@/components/sinais/AreaSinais";
 import { BotaoEntrei } from "@/components/diario/BotaoEntrei";
@@ -22,12 +22,29 @@ import { tocarAlerta } from "./alerta";
 import { BarraFerramentas } from "./BarraFerramentas";
 import { CartaoSinal } from "./CartaoSinal";
 import { ConfigIndicadoresDialogo } from "./ConfigIndicadores";
-import { CanalTicker, Estatisticas24h } from "./Estatisticas24h";
-import { Grafico } from "./Grafico";
-import { ListaObservacao } from "./ListaObservacao";
+import { CanalTicker, Estatisticas24h, Variacao24h } from "./Estatisticas24h";
+import { Grafico, type AcoesGrafico } from "./Grafico";
 import { PainelAnalise } from "./PainelAnalise";
 import { CanalPreco, PrecoAoVivo } from "./PrecoAoVivo";
 import { TabelaSinais } from "./TabelaSinais";
+import { acaoDoAtalho } from "@/lib/hud/atalhos";
+import { alternarCamada, alternarSecao, lerLayoutHud, type AbaDoca, type LayoutHud, type TemaHud } from "@/lib/hud/layout";
+import type { Periodo } from "@/lib/hud/periodos";
+import { tempoSugerido } from "@/lib/hud/periodos";
+import { aplicarTema } from "@/lib/hud/tema";
+import { AjudaAtalhos } from "@/components/hud/AjudaAtalhos";
+import { AppShell } from "@/components/hud/AppShell";
+import { BarraDesenho } from "@/components/hud/BarraDesenho";
+import { BarraSuperior } from "@/components/hud/BarraSuperior";
+import { BuscaAtivo } from "@/components/hud/BuscaAtivo";
+import { CartaoAtivo } from "@/components/hud/CartaoAtivo";
+import { DockInferior } from "@/components/hud/DockInferior";
+import { EsqueletoPainel } from "@/components/hud/Esqueleto";
+import { Favoritos } from "@/components/hud/Favoritos";
+import { PresetsPeriodo } from "@/components/hud/PresetsPeriodo";
+import { Secao } from "@/components/hud/Secao";
+import { publicarTicker } from "@/lib/grafico/tickers";
+import type { ReactNode } from "react";
 
 const INDICADORES_PADRAO: IndicadoresGrafico = { ema: true, bollinger: false, vwap: false, rsi: true, macd: false };
 const LIMITE_CANDLES = 500;
@@ -43,7 +60,19 @@ function maisRecente(a: Analise | null | undefined, b: Analise | null | undefine
   return b.t > a.t ? b : a;
 }
 
-export function Terminal() {
+/** Encaixes para componentes de outras frentes (Leitura da IA, Situação agora, Mente da IA, alertas). */
+export interface EncaixesTerminal {
+  leitura?: ReactNode;
+  situacao?: ReactNode;
+  mente?: ReactNode;
+  alertas?: ReactNode;
+  /** Quantidade de alertas ativos (selo no sino da barra superior). */
+  alertasAtivos?: number;
+}
+
+const SEM_ENCAIXES: EncaixesTerminal = {};
+
+export function Terminal({ encaixes = SEM_ENCAIXES }: { encaixes?: EncaixesTerminal } = {}) {
   const { usuario, layout, salvarLayout } = useSessao();
   const avancado = usuario?.modo === "avancado";
   const status = useStatusTempoReal();
@@ -237,6 +266,148 @@ export function Terminal() {
     return () => window.removeEventListener("keydown", tecla);
   }, []);
 
+  // ---- HUD: layout salvo (camadas, seções, doca, tema), atalhos, tela cheia, captura, latência ----
+  const hud = useMemo(() => lerLayoutHud(layout.hud), [layout.hud]);
+  const mudarHud = (novo: LayoutHud) => salvar({ hud: novo });
+  const acoesGrafico = useRef<AcoesGrafico>(null);
+  const [buscaAberta, setBuscaAberta] = useState(false);
+  const [ajudaAberta, setAjudaAberta] = useState(false);
+  const [latenciaMs, setLatenciaMs] = useState<number | null>(null);
+  const [relogio, setRelogio] = useState("");
+
+  useEffect(() => {
+    aplicarTema(hud.tema);
+  }, [hud.tema]);
+
+  // Latência da API: ida e volta do ticker de 24 h (que também mantém o ticker fresco), a cada 30 s.
+  useEffect(() => {
+    if (!simbolo || status !== "conectado") return;
+    let vivo = true;
+    const controle = new AbortController();
+    const medir = () => {
+      const t0 = performance.now();
+      api.ticker24h(simbolo, controle.signal).then(
+        (t) => {
+          if (!vivo) return;
+          setLatenciaMs(performance.now() - t0);
+          publicarTicker(t);
+        },
+        () => {},
+      );
+    };
+    medir();
+    const id = setInterval(medir, 30_000);
+    return () => {
+      vivo = false;
+      controle.abort();
+      clearInterval(id);
+    };
+  }, [simbolo, status]);
+
+  // Relógio do rodapé do gráfico (Brasília).
+  useEffect(() => {
+    const f = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+    const atualizar = () => setRelogio(`${f.format(new Date())} UTC−3`);
+    atualizar();
+    const id = setInterval(atualizar, 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  function escolherSimbolo(s: string) {
+    if (s !== simbolo) {
+      setSinaisVivo(null);
+      setAnaliseVivo(null);
+    }
+    setSimboloEscolhido(s);
+    salvar({ simbolo: s });
+  }
+  function alternarFavorito(s: string) {
+    salvar({ favoritos: favoritos.includes(s) ? favoritos.filter((x) => x !== s) : [...favoritos, s] });
+  }
+  function mudarTema(t: TemaHud) {
+    mudarHud({ ...hud, tema: t });
+  }
+  function telaCheia() {
+    const el = document.querySelector<HTMLElement>('[data-testid="hud"]');
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void el?.requestFullscreen?.();
+  }
+  function capturar() {
+    const canvas = acoesGrafico.current?.capturar();
+    if (!canvas) return;
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${simbolo ?? "grafico"}-${tempo}.png`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+  }
+  function escolherPeriodo(p: Periodo) {
+    const sugerido = tempoSugerido(p);
+    if (p !== "Tudo" && sugerido !== tempo) {
+      setTempoEscolhido(sugerido);
+      salvar({ tempo: sugerido });
+    }
+    // O enquadramento é aplicado depois que a série do novo tempo chega.
+    setTimeout(() => acoesGrafico.current?.periodo(p), 50);
+  }
+
+  const salvarRef = useRef(salvar);
+  useEffect(() => {
+    salvarRef.current = salvar;
+  });
+  const hudRef = useRef({ hud, mudarHud, telaCheia });
+  useEffect(() => {
+    hudRef.current = { hud, mudarHud, telaCheia };
+  });
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      const alvo = e.target as HTMLElement | null;
+      const acao = acaoDoAtalho({
+        key: e.key,
+        alvoEditavel: !!alvo && (["INPUT", "TEXTAREA", "SELECT"].includes(alvo.tagName) || alvo.isContentEditable),
+        ctrl: e.ctrlKey,
+        meta: e.metaKey,
+        alt: e.altKey,
+        shift: e.shiftKey,
+      });
+      if (!acao) return;
+      const { hud: h, mudarHud: mudar, telaCheia: tela } = hudRef.current;
+      e.preventDefault();
+      switch (acao.tipo) {
+        case "tempo":
+          setTempoEscolhido(acao.tempo);
+          salvarRef.current({ tempo: acao.tempo });
+          break;
+        case "camada":
+          mudar(alternarCamada(h, acao.id));
+          break;
+        case "tema":
+          mudar({ ...h, tema: h.tema === "escuro" ? "claro" : "escuro" });
+          break;
+        case "painel":
+          mudar({ ...h, painelDireito: !h.painelDireito });
+          break;
+        case "doca":
+          mudar({ ...h, docaAberta: !h.docaAberta });
+          break;
+        case "busca":
+          setBuscaAberta(true);
+          break;
+        case "tela-cheia":
+          tela();
+          break;
+        case "ajuda":
+          setAjudaAberta(true);
+          break;
+      }
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, []);
   if (ativosQ.erro) {
     return (
       <main className="p-6">
@@ -245,219 +416,199 @@ export function Terminal() {
     );
   }
 
-  return (
-    <main className="grid min-h-0 flex-1 grid-cols-1 gap-px bg-borda lg:h-[calc(100dvh-3rem-1.875rem)] lg:flex-none lg:grid-cols-[200px_minmax(0,1fr)_minmax(340px,400px)] lg:grid-rows-[minmax(0,1fr)]">
-      <aside className="bg-painel p-2 lg:overflow-y-auto" aria-label="Lista de ativos">
-        <h2 className={`${tituloPainel} hidden px-2 pt-1 pb-2 lg:block`}>Ativos</h2>
-        {ativosQ.carregando && ativos.length === 0 ? (
-          <Carregando rotulo="Carregando ativos…" />
-        ) : ativos.length === 0 ? (
-          <Vazio titulo="Nenhum ativo disponível" />
-        ) : (
-          <div className="overflow-x-auto lg:overflow-visible">
-            {ativos.filter((a) => a.aberto).map((a) => (
-              <span key={a.simbolo}>
-                <CanalPreco simbolo={a.simbolo} />
-                <CanalTicker simbolo={a.simbolo} />
-              </span>
-            ))}
-            <ListaObservacao
-              ativos={ativos}
-              selecionado={simbolo}
-              favoritos={favoritos}
-              aoAlternarFavorito={(s) =>
-                salvar({ favoritos: favoritos.includes(s) ? favoritos.filter((x) => x !== s) : [...favoritos, s] })
-              }
-              aoSelecionar={(s) => {
-                if (s !== simbolo) {
-                  setSinaisVivo(null);
-                  setAnaliseVivo(null);
-                }
-                setSimboloEscolhido(s);
-                salvar({ simbolo: s });
-              }}
-            />
-          </div>
-        )}
-      </aside>
+  const simbolosAoVivo = [...new Set([...(simbolo ? [simbolo] : []), ...favoritos])].filter((s) => ativos.find((a) => a.simbolo === s)?.aberto);
+  const sec = (id: keyof LayoutHud["secoes"]) => ({ aberta: hud.secoes[id], aoAlternar: () => mudarHud(alternarSecao(hud, id)) });
 
-      <section className="flex min-h-[460px] min-w-0 flex-col bg-painel" aria-label="Gráfico">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-borda px-3 py-2">
-          <div className="flex items-center gap-3">
-            <h1 className="num text-sm font-semibold">{simbolo ?? "—"}</h1>
-            {simbolo && <PrecoAoVivo simbolo={simbolo} className="text-sm font-semibold" />}
-            {ativo && <span className="text-xs text-apagado">{ativo.nome}</span>}
-            {ativo && !ativo.aberto && <span className="rounded bg-painel-2 px-1.5 py-0.5 text-[10px] font-semibold text-apagado uppercase">Fechado</span>}
-          </div>
-          {simbolo && ativo?.aberto && <Estatisticas24h simbolo={simbolo} base={simbolo.replace(/USDT$|BRL$|USD$/, "") || undefined} />}
-          {avisoDesenhos && (
-            <span role="alert" className="ml-auto text-[11px] text-alerta">
-              Limite de desenhos atingido — apague alguns.
-            </span>
-          )}
-          {erroSalvar && (
-            <span role="status" className="ml-auto text-[11px] text-alerta">
-              Não foi possível salvar no servidor; mantido neste navegador.
-            </span>
-          )}
+  const aviso = (
+    <>
+      {avisoDesenhos && (
+        <p role="alert" className="bg-alerta/10 px-4 py-1 text-[11px] text-alerta">
+          Limite de desenhos atingido — apague alguns.
+        </p>
+      )}
+      {erroSalvar && (
+        <p role="status" className="bg-alerta/10 px-4 py-1 text-[11px] text-alerta">
+          Não foi possível salvar no servidor; mantido neste navegador.
+        </p>
+      )}
+    </>
+  );
+
+  const barra = (
+    <BarraFerramentas
+      tempo={tempo}
+      aoMudarTempo={(t) => {
+        setTempoEscolhido(t);
+        salvar({ tempo: t });
+      }}
+      ferramenta={ferramenta}
+      aoMudarFerramenta={setFerramenta}
+      indicadores={indicadores}
+      aoMudarIndicador={(k, v) => salvar({ indicadores: { ...indicadores, [k]: v } })}
+      avancado={avancado}
+      desenhos={desenhos}
+      aoRemoverDesenho={removerDesenho}
+      aoLimparDesenhos={() => mudarDesenhos([])}
+      som={som}
+      aoMudarSom={setSom}
+      config={config}
+      aoConfigurarIndicadores={() => setConfigAberta(true)}
+      ima={ima}
+      aoMudarIma={(v) => salvar({ ima: v })}
+      podeDesfazer={historicoAtual?.podeDesfazer ?? false}
+      podeRefazer={historicoAtual?.podeRefazer ?? false}
+      aoDesfazer={desfazer}
+      aoRefazer={refazer}
+      semDesenho
+      camadas={hud.camadas}
+      aoAlternarCamada={(id) => mudarHud(alternarCamada(hud, id))}
+      temCamadas={!!analise?.camadas}
+      tipo={hud.tipo}
+      aoMudarTipo={(t) => mudarHud({ ...hud, tipo: t })}
+      log={hud.log}
+      porcentagem={hud.porcentagem}
+      aoMudarEscala={(e) => mudarHud({ ...hud, ...e })}
+      aoCapturar={capturar}
+      aoTelaCheia={telaCheia}
+      painelDireito={hud.painelDireito}
+      aoAlternarPainel={() => mudarHud({ ...hud, painelDireito: !hud.painelDireito })}
+      docaAberta={hud.docaAberta}
+      aoAlternarDoca={() => mudarHud({ ...hud, docaAberta: !hud.docaAberta })}
+    />
+  );
+
+  const grafico = candlesQ.erro ? (
+    <div className="p-4">
+      <ErroEstado mensagem={candlesQ.erro.message} aoTentarDeNovo={candlesQ.recarregar} />
+    </div>
+  ) : (
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      {configAberta && <ConfigIndicadoresDialogo config={config} aoSalvar={(c) => salvar({ configIndicadores: c })} aoFechar={() => setConfigAberta(false)} />}
+      {candlesQ.carregando && !candlesQ.dados && (
+        <div className="absolute inset-0 z-20 flex flex-col gap-3 bg-painel/80 p-6" role="status">
+          <span className="sr-only">Carregando candles…</span>
+          <div className="h-5 w-1/3 animate-pulse rounded bg-painel-2" />
+          <div className="flex-1 animate-pulse rounded bg-painel-2" />
+          <div className="h-16 animate-pulse rounded bg-painel-2" />
         </div>
-        <BarraFerramentas
-          tempo={tempo}
-          aoMudarTempo={(t) => {
-            setTempoEscolhido(t);
-            salvar({ tempo: t });
-          }}
-          ferramenta={ferramenta}
-          aoMudarFerramenta={setFerramenta}
-          indicadores={indicadores}
-          aoMudarIndicador={(k, v) => salvar({ indicadores: { ...indicadores, [k]: v } })}
-          avancado={avancado}
-          desenhos={desenhos}
-          aoRemoverDesenho={removerDesenho}
-          aoLimparDesenhos={() => mudarDesenhos([])}
-          som={som}
-          aoMudarSom={setSom}
-          config={config}
-          aoConfigurarIndicadores={() => setConfigAberta(true)}
-          ima={ima}
-          aoMudarIma={(v) => salvar({ ima: v })}
-          podeDesfazer={historicoAtual?.podeDesfazer ?? false}
-          podeRefazer={historicoAtual?.podeRefazer ?? false}
-          aoDesfazer={desfazer}
-          aoRefazer={refazer}
-        />
-        {configAberta && (
-          <ConfigIndicadoresDialogo
-            config={config}
-            aoSalvar={(c) => salvar({ configIndicadores: c })}
-            aoFechar={() => setConfigAberta(false)}
-          />
-        )}
-        {candlesQ.erro ? (
-          <div className="p-4">
-            <ErroEstado mensagem={candlesQ.erro.message} aoTentarDeNovo={candlesQ.recarregar} />
-          </div>
-        ) : (
-          <div className="relative flex min-h-0 flex-1 flex-col">
-            {candlesQ.carregando && !candlesQ.dados && (
-              <div className="absolute inset-0 z-20 flex items-center justify-center bg-painel/60">
-                <span role="status" className="text-xs text-apagado">
-                  Carregando candles…
-                </span>
-              </div>
-            )}
-            {candlesQ.carregando && candlesQ.dados && candlesQ.chaveDados !== chaveSerie && (
-              <span role="status" className="absolute top-2 right-16 z-20 rounded bg-painel-2 px-2 py-0.5 text-[11px] text-apagado">
-                Carregando {tempo}…
-              </span>
-            )}
-            <Grafico
-              candles={candlesQ.dados ?? SEM_CANDLES}
-              canal={canalGrafico}
-              tempo={tempoGrafico}
-              casas={casasAtivo}
-              indicadores={indicadores}
-              config={config}
-              paineis={avancado}
-              desenhos={simboloExibido === simbolo ? desenhos : SEM_DESENHOS}
-              ferramenta={ferramenta}
-              ima={ima}
-              aoCriarDesenho={adicionarDesenho}
-              aoMudarDesenhos={mudarDesenhos}
-              aoTerminarDesenho={() => setFerramenta("cursor")}
-              buscarHistorico={buscarHistorico}
-              rotulo={`Gráfico de candles de ${simbolo ?? ""} em ${tempo}`}
-              marcacoes={simboloExibido === simbolo ? marcacoes : undefined}
-            />
-          </div>
-        )}
-      </section>
+      )}
+      {candlesQ.carregando && candlesQ.dados && candlesQ.chaveDados !== chaveSerie && (
+        <span role="status" className="absolute top-2 right-16 z-20 rounded bg-painel-2 px-2 py-0.5 text-[11px] text-apagado">
+          Carregando {tempo}…
+        </span>
+      )}
+      <Grafico
+        ref={acoesGrafico}
+        candles={candlesQ.dados ?? SEM_CANDLES}
+        canal={canalGrafico}
+        tempo={tempoGrafico}
+        casas={casasAtivo}
+        indicadores={indicadores}
+        config={config}
+        paineis={avancado}
+        desenhos={simboloExibido === simbolo ? desenhos : SEM_DESENHOS}
+        ferramenta={ferramenta}
+        ima={ima}
+        aoCriarDesenho={adicionarDesenho}
+        aoMudarDesenhos={mudarDesenhos}
+        aoTerminarDesenho={() => setFerramenta("cursor")}
+        buscarHistorico={buscarHistorico}
+        rotulo={`Gráfico de candles de ${simbolo ?? ""} em ${tempo}`}
+        marcacoes={simboloExibido === simbolo ? marcacoes : undefined}
+        camadas={analise?.simbolo === simboloExibido ? (analise.camadas ?? null) : null}
+        visibilidadeCamadas={hud.camadas}
+        tema={hud.tema}
+        tipo={hud.tipo}
+        log={hud.log}
+        porcentagem={hud.porcentagem}
+      />
+    </div>
+  );
 
-      <aside className="flex min-w-0 flex-col gap-px bg-borda lg:overflow-y-auto" aria-label="Sinais e análise">
-        <AlertaRisco revalidar={reconexoes + Math.floor(agora / 60_000)} />
-        {desatualizado && (
-          <p role="status" className="bg-alerta/10 px-4 py-2 text-[12px] font-medium text-alerta">
-            {status === "indisponivel"
-              ? "Conexão ao vivo indisponível. Tentando de novo a cada minuto; sinais e análise podem estar desatualizados."
-              : "Conexão em tempo real perdida. Sinais e análise podem estar desatualizados; reconectando…"}
-          </p>
-        )}
-        {mensagemCanal && (
-          <p role="alert" className="bg-baixa/10 px-4 py-2 text-[12px] font-medium text-baixa">
-            {mensagemCanal}
-          </p>
-        )}
-        <section className="bg-painel px-4 py-3" aria-labelledby="t-sinais">
-          <h2 id="t-sinais" className={`${tituloPainel} mb-2`}>
-            Sinais por expiração
-          </h2>
-          {!aberto && ativo ? (
-            <p className="py-3 text-sm text-apagado">Mercado fechado: sem sinais fora do horário do ativo.</p>
-          ) : sinaisQ.erro && !sinais ? (
-            <ErroEstado mensagem={sinaisQ.erro.message} aoTentarDeNovo={sinaisQ.recarregar} />
-          ) : (
-            <>
-              {ativosSinal.length > 0 && simbolo && (
-                <div className={`mb-3 space-y-2 transition-opacity ${desatualizado ? "pointer-events-none opacity-40" : ""}`} aria-disabled={desatualizado}>
-                  {ativosSinal.map((s) => (
-                    <div key={`${s.expiracao}:${s.janela_ate}`} className="space-y-1.5">
-                      <CartaoSinal sinal={s} simbolo={simbolo} />
-                      <BotaoEntrei
-                        simbolo={simbolo}
-                        expiracao={s.expiracao}
-                        direcao={s.direcao === "COMPRA" ? "COMPRA" : "VENDA"}
-                        ate={s.janela_ate}
-                        agora={agora}
-                      />
-                    </div>
-                  ))}
+  const sinaisConteudo = (
+    <>
+      {!aberto && ativo ? (
+        <p className="py-3 text-sm text-apagado">Mercado fechado: sem sinais fora do horário do ativo.</p>
+      ) : sinaisQ.erro && !sinais ? (
+        <ErroEstado mensagem={sinaisQ.erro.message} aoTentarDeNovo={sinaisQ.recarregar} />
+      ) : (
+        <>
+          {ativosSinal.length > 0 && simbolo && (
+            <div className={`mb-3 space-y-2 transition-opacity ${desatualizado ? "pointer-events-none opacity-40" : ""}`} aria-disabled={desatualizado}>
+              {ativosSinal.map((s) => (
+                <div key={`${s.expiracao}:${s.janela_ate}`} className="space-y-1.5">
+                  <CartaoSinal sinal={s} simbolo={simbolo} />
+                  <BotaoEntrei simbolo={simbolo} expiracao={s.expiracao} direcao={s.direcao === "COMPRA" ? "COMPRA" : "VENDA"} ate={s.janela_ate} agora={agora} />
                 </div>
-              )}
-              <TabelaSinais sinais={sinais} />
-            </>
-          )}
-        </section>
-        {(area.length > 0 || admin) && simbolo && (
-          <section className="bg-painel px-4 py-3" aria-labelledby="t-area">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <h2 id="t-area" className={tituloPainel}>
-                Área de sinais
-              </h2>
-              {admin && (
-                <label className="flex items-center gap-1.5 text-[11px] text-apagado">
-                  <input type="checkbox" checked={verSombra} onChange={(e) => setVerSombra(e.target.checked)} />
-                  Ver modo sombra (só admin)
-                </label>
-              )}
+              ))}
             </div>
-            <AreaSinais
-              sinais={area}
-              agora={agora}
-              vazio="Nenhum sinal publicado: nenhuma estratégia aprovada ainda."
-              acao={(x) =>
-                x.modo === "publico" && agora <= x.janela_ate ? (
-                  <BotaoEntrei simbolo={x.simbolo} expiracao={x.expiracao} direcao={x.direcao} sinalId={x.id} ate={x.janela_ate} agora={agora} />
-                ) : null
-              }
-            />
-          </section>
+          )}
+          <TabelaSinais sinais={sinais} />
+        </>
+      )}
+    </>
+  );
+
+  const areaConteudo =
+    (area.length > 0 || admin) && simbolo ? (
+      <div>
+        {admin && (
+          <label className="mb-2 flex items-center gap-1.5 text-[11px] text-apagado">
+            <input type="checkbox" checked={verSombra} onChange={(e) => setVerSombra(e.target.checked)} />
+            Ver modo sombra (só admin)
+          </label>
         )}
-        {simbolo && aberto && (
-          <section className="bg-painel px-4 py-3" aria-labelledby="t-entrei">
-            <h2 id="t-entrei" className={`${tituloPainel} mb-2`}>
-              Registrar minha operação
-            </h2>
-            <BotaoEntrei simbolo={simbolo} />
-            <p className="mt-1.5 text-[11px] text-apagado">Um toque registra no seu diário o horário e o preço de agora; o resultado sai sozinho no vencimento.</p>
-          </section>
+        <AreaSinais
+          sinais={area}
+          agora={agora}
+          vazio="Nenhum sinal publicado: nenhuma estratégia aprovada ainda."
+          acao={(x) =>
+            x.modo === "publico" && agora <= x.janela_ate ? (
+              <BotaoEntrei simbolo={x.simbolo} expiracao={x.expiracao} direcao={x.direcao} sinalId={x.id} ate={x.janela_ate} agora={agora} />
+            ) : null
+          }
+        />
+      </div>
+    ) : null;
+
+  const nota = (texto: string) => <p className="text-apagado">{texto}</p>;
+
+  const painel = (
+    <>
+      <AlertaRisco revalidar={reconexoes + Math.floor(agora / 60_000)} />
+      {desatualizado && (
+        <p role="status" className="bg-alerta/10 px-4 py-2 text-[12px] font-medium text-alerta">
+          {status === "indisponivel"
+            ? "Conexão ao vivo indisponível. Tentando de novo a cada minuto; sinais e análise podem estar desatualizados."
+            : "Conexão em tempo real perdida. Sinais e análise podem estar desatualizados; reconectando…"}
+        </p>
+      )}
+      {mensagemCanal && (
+        <p role="alert" className="bg-baixa/10 px-4 py-2 text-[12px] font-medium text-baixa">
+          {mensagemCanal}
+        </p>
+      )}
+      <Secao id="favoritos" titulo="Favoritos" {...sec("favoritos")}>
+        {ativosQ.carregando && ativos.length === 0 ? (
+          <EsqueletoPainel />
+        ) : (
+          <Favoritos ativos={ativos} favoritos={favoritos} selecionado={simbolo} aoSelecionar={escolherSimbolo} aoAlternarFavorito={alternarFavorito} aoBuscar={() => setBuscaAberta(true)} />
         )}
-        <section
-          className={`flex-1 bg-painel transition-opacity ${desatualizado ? "opacity-50" : ""}`}
-          aria-labelledby="t-analise"
-        >
-          <h2 id="t-analise" className={`${tituloPainel} px-4 pt-3`}>
-            Análise
-          </h2>
+      </Secao>
+      <Secao id="ativo" titulo="Ativo" {...sec("ativo")}>
+        <CartaoAtivo ativo={ativo} />
+      </Secao>
+      <Secao id="leitura" titulo="Leitura da IA" nota="descritiva · não é sinal" {...sec("leitura")}>
+        {encaixes.leitura ?? nota("A leitura descritiva da IA aparece aqui assim que estiver disponível.")}
+      </Secao>
+      <Secao id="situacao" titulo="Situação agora" {...sec("situacao")}>
+        {encaixes.situacao ?? nota("As situações detectadas no momento aparecem aqui.")}
+      </Secao>
+      <Secao id="sinais" titulo="Sinais por expiração" {...sec("sinais")}>
+        {sinaisConteudo}
+      </Secao>
+      <Secao id="analise" titulo="Análise" {...sec("analise")}>
+        <div className={`-mx-4 -mb-3 transition-opacity ${desatualizado ? "opacity-50" : ""}`}>
           <PainelAnalise
             analise={analise}
             modo={usuario?.modo ?? "essencial"}
@@ -465,8 +616,101 @@ export function Terminal() {
             erro={analiseQ.erro && !analise ? analiseQ.erro.message : null}
             aoTentarDeNovo={analiseQ.recarregar}
           />
+        </div>
+      </Secao>
+      {simbolo && aberto && (
+        <section className="px-4 py-3" aria-labelledby="t-entrei">
+          <h2 id="t-entrei" className={`${tituloPainel} mb-2`}>
+            Registrar minha operação
+          </h2>
+          <BotaoEntrei simbolo={simbolo} />
+          <p className="mt-1.5 text-[11px] text-apagado">Um toque registra no seu diário o horário e o preço de agora; o resultado sai sozinho no vencimento.</p>
         </section>
-      </aside>
-    </main>
+      )}
+    </>
+  );
+
+  const conteudoDoca: Record<AbaDoca, ReactNode> = {
+    mente: encaixes.mente ?? nota("As operações mentais da IA (simulação) aparecem aqui assim que estiverem disponíveis."),
+    livro: nota("Livro de ofertas indisponível: esta plataforma ainda não recebe a profundidade de mercado."),
+    negocios: areaConteudo ?? nota("Nenhum sinal publicado para este ativo: nenhuma estratégia aprovada ainda."),
+    diario: simbolo && aberto ? (
+      <div className="space-y-2">
+        <BotaoEntrei simbolo={simbolo} />
+        <p className="text-apagado">O resultado sai sozinho no vencimento. Veja tudo em Diário, no menu superior.</p>
+      </div>
+    ) : (
+      nota("Mercado fechado: sem registro de operação agora.")
+    ),
+    alertas: encaixes.alertas ?? (
+      <label className="flex items-center gap-2 text-suave">
+        <input type="checkbox" checked={som} onChange={(e) => setSom(e.target.checked)} />
+        Alerta sonoro quando surgir um sinal
+      </label>
+    ),
+  };
+
+  return (
+    <>
+      {simbolosAoVivo.map((s) => (
+        <span key={s}>
+          <CanalPreco simbolo={s} />
+          <CanalTicker simbolo={s} />
+        </span>
+      ))}
+      <AppShell
+        topo={
+          <BarraSuperior
+            simbolo={simbolo}
+            aoBuscar={() => setBuscaAberta(true)}
+            preco={
+              simbolo ? (
+                <>
+                  <PrecoAoVivo simbolo={simbolo} className="text-lg font-semibold" />
+                  <Variacao24h simbolo={simbolo} className="text-xs font-medium" />
+                </>
+              ) : null
+            }
+            estatisticas={simbolo && ativo?.aberto ? <Estatisticas24h simbolo={simbolo} base={simbolo.replace(/USDT$|BRL$|USD$/, "") || undefined} /> : null}
+            latenciaMs={latenciaMs}
+            alertas={encaixes.alertasAtivos ?? 0}
+            aoAbrirAlertas={() => mudarHud({ ...hud, doca: "alertas", docaAberta: true })}
+            tema={hud.tema}
+            aoMudarTema={mudarTema}
+          />
+        }
+        avisos={aviso}
+        desenho={
+          <BarraDesenho
+            ferramenta={ferramenta}
+            aoMudarFerramenta={setFerramenta}
+            ima={ima}
+            aoMudarIma={(v) => salvar({ ima: v })}
+            podeDesfazer={historicoAtual?.podeDesfazer ?? false}
+            podeRefazer={historicoAtual?.podeRefazer ?? false}
+            aoDesfazer={desfazer}
+            aoRefazer={refazer}
+            quantidade={desenhos.length}
+            aoLimpar={() => mudarDesenhos([])}
+          />
+        }
+        barraGrafico={barra}
+        grafico={grafico}
+        periodos={<PresetsPeriodo aoEscolher={escolherPeriodo} relogio={relogio} />}
+        doca={
+          <DockInferior
+            aba={hud.doca}
+            aoMudarAba={(a) => mudarHud({ ...hud, doca: a })}
+            aberta={hud.docaAberta}
+            aoAlternar={() => mudarHud({ ...hud, docaAberta: !hud.docaAberta })}
+            conteudo={conteudoDoca}
+          />
+        }
+        painel={painel}
+        painelVisivel={hud.painelDireito}
+      />
+      <BuscaAtivo aberta={buscaAberta} aoFechar={() => setBuscaAberta(false)} ativos={ativos} favoritos={favoritos} aoSelecionar={escolherSimbolo} aoAlternarFavorito={alternarFavorito} />
+      <AjudaAtalhos aberta={ajudaAberta} aoFechar={() => setAjudaAberta(false)} />
+    </>
   );
 }

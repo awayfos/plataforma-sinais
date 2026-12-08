@@ -7,6 +7,7 @@ import {
   HistogramSeries,
   LineSeries,
   LineStyle,
+  PriceScaleMode,
   createChart,
   createSeriesMarkers,
   type IChartApi,
@@ -20,7 +21,7 @@ import {
   type Time,
   type UTCTimestamp,
 } from "lightweight-charts";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type Ref } from "react";
 import { AgrupadorQuadros } from "@/lib/agrupador";
 import type { Ancora, Candle, CandleAoVivo, Desenho, IndicadoresGrafico, TempoGrafico } from "@/lib/api/tipos";
 import { TEMPOS_DIARIOS, aberturaBarra, duracaoTempo, numero, proximoFechamento, tempoDoGrafico } from "@/lib/candles";
@@ -63,6 +64,11 @@ import { LegendaGrafico, type ValorIndicador } from "./LegendaGrafico";
 import { PrimitivaDesenhos } from "./primitivaDesenhos";
 import { PrimitivaVerticais } from "./primitivaVerticais";
 import { PrimitivaZonas } from "./primitivaZona";
+import { PrimitivaCamadas } from "./primitivaCamadas";
+import { VISIBILIDADE_PADRAO, type CamadasAnalise, type VisibilidadeCamadas } from "@/lib/hud/camadas";
+import type { TemaHud, TipoGrafico } from "@/lib/hud/layout";
+import { inicioDoPeriodo, type Periodo } from "@/lib/hud/periodos";
+import { coresDoTema } from "@/lib/hud/tema";
 
 export type { Ferramenta } from "@/lib/grafico/desenhos";
 type CanalCandles = Extract<Canal, `candles:${string}`>;
@@ -85,6 +91,11 @@ const COR = {
 const RAIO_SELECAO = 6;
 /** Lacunas marcadas no gráfico (as mais recentes). */
 const MAX_LACUNAS = 50;
+
+function coresCamadas(tema: TemaHud) {
+  const c = coresDoTema();
+  return { alta: c.alta, baixa: c.baixa, texto: tema === "claro" ? "#ffffff" : "#0b0e13" };
+}
 
 function novoId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -173,7 +184,22 @@ function atualizarIndicadores(
 const SEM_ROTULO = { lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false } as const;
 const SEM_MARCACOES: Marcacoes = { marcadores: [], linhasEntrada: [], verticais: [] };
 
+/** Ações imperativas que o HUD pede ao gráfico (barra do gráfico e períodos). */
+export interface AcoesGrafico {
+  /** Imagem do gráfico (para baixar como PNG); `null` se ainda não existe. */
+  capturar(): HTMLCanvasElement | null;
+  /** Enquadra o período (1D … Tudo) terminando na última barra. */
+  periodo(p: Periodo): void;
+}
+
 export function Grafico({
+  ref,
+  camadas = null,
+  visibilidadeCamadas = VISIBILIDADE_PADRAO,
+  tema = "escuro",
+  tipo = "velas",
+  log = false,
+  porcentagem = false,
   candles,
   canal,
   tempo,
@@ -191,6 +217,14 @@ export function Grafico({
   rotulo,
   marcacoes,
 }: {
+  ref?: Ref<AcoesGrafico>;
+  /** Camadas da análise do backend (zonas, BOS/CHoCH, pivôs, regimes) e quais estão ligadas. */
+  camadas?: CamadasAnalise | null;
+  visibilidadeCamadas?: VisibilidadeCamadas;
+  tema?: TemaHud;
+  tipo?: TipoGrafico;
+  log?: boolean;
+  porcentagem?: boolean;
   /** Histórico fechado (REST). Os ticks ao vivo chegam pelo canal e são aplicados direto no gráfico. */
   candles: Candle[];
   /** `candles:SIMB:tg` da série exibida (também identifica a série para a legenda). */
@@ -224,6 +258,7 @@ export function Grafico({
   const velas = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const volume = useRef<ISeriesApi<"Histogram"> | null>(null);
   const zonas = useRef<PrimitivaZonas | null>(null);
+  const camadasPrim = useRef<PrimitivaCamadas | null>(null);
   const ancorados = useRef<PrimitivaDesenhos | null>(null);
   const linhas = useRef<IPriceLine[]>([]);
   const linhasEntrada = useRef<IPriceLine[]>([]);
@@ -499,6 +534,9 @@ export function Grafico({
     vol.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
     const z = new PrimitivaZonas();
     v.attachPrimitive(z);
+    const cam = new PrimitivaCamadas();
+    v.attachPrimitive(cam);
+    camadasPrim.current = cam;
     const vert = new PrimitivaVerticais();
     v.attachPrimitive(vert);
     const anc = new PrimitivaDesenhos((t) => xDoTempo(t));
@@ -617,6 +655,7 @@ export function Grafico({
       velas.current = null;
       volume.current = null;
       zonas.current = null;
+      camadasPrim.current = null;
       ancorados.current = null;
       verticais.current = null;
       marcas.current = null;
@@ -754,6 +793,53 @@ export function Grafico({
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useImperativeHandle(ref, () => ({
+    capturar: () => grafico.current?.takeScreenshot() ?? null,
+    periodo: (p: Periodo) => {
+      const chart = grafico.current;
+      const lista = serie.candles;
+      if (!chart || lista.length === 0) return;
+      const inicio = inicioDoPeriodo(p, lista[lista.length - 1]!.t);
+      if (inicio === null) {
+        chart.timeScale().fitContent();
+        return;
+      }
+      let i = lista.findIndex((k) => k.t >= inicio);
+      if (i < 0) i = lista.length - 1;
+      chart.timeScale().setVisibleLogicalRange({ from: i - 1, to: lista.length - 1 + 6 } as LogicalRange);
+    },
+  }));
+
+  // Camadas da análise (dados, liga/desliga e tempo gráfico atual).
+  useEffect(() => {
+    camadasPrim.current?.definir(camadas, visibilidadeCamadas, tempo, coresCamadas(tema));
+  }, [camadas, visibilidadeCamadas, tempo, tema]);
+
+  // Tema (claro/escuro), tipo de vela e escala de preço.
+  useEffect(() => {
+    const chart = grafico.current;
+    const v = velas.current;
+    if (!chart || !v) return;
+    const c = coresDoTema();
+    chart.applyOptions({
+      layout: { background: { type: ColorType.Solid, color: c.fundo }, textColor: c.texto, panes: { separatorColor: c.borda, separatorHoverColor: c.borda, enableResize: true } },
+      grid: { vertLines: { color: c.grade }, horzLines: { color: c.grade } },
+      crosshair: { vertLine: { color: c.cursor, labelBackgroundColor: c.borda }, horzLine: { color: c.cursor, labelBackgroundColor: c.borda } },
+      rightPriceScale: { borderColor: c.borda, mode: porcentagem ? PriceScaleMode.Percentage : log ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal },
+      timeScale: { borderColor: c.borda },
+    });
+    const vazada = tipo === "vazadas";
+    v.applyOptions({
+      upColor: vazada ? "rgba(0, 0, 0, 0)" : c.alta,
+      downColor: c.baixa,
+      borderVisible: vazada,
+      borderUpColor: c.alta,
+      borderDownColor: c.baixa,
+      wickUpColor: c.alta,
+      wickDownColor: c.baixa,
+    });
+  }, [tema, tipo, log, porcentagem]);
 
   /** Linhas horizontais (price lines), zonas e desenhos ancorados a partir de `desenhosRef`. */
   function aplicarDesenhosNoGrafico() {

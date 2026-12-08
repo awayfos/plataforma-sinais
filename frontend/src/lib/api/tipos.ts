@@ -57,6 +57,8 @@ export interface LayoutUsuario {
   favoritos?: string[];
   tempo?: TempoGrafico;
   simbolo?: string;
+  /** Estado do HUD (camadas, painéis, tema); normalizado ao ler (lib/hud/layout.ts). */
+  hud?: unknown;
 }
 
 export interface Usuario {
@@ -141,6 +143,8 @@ export interface Analise {
   };
   price_action: { impulso: number | null; desaceleracao: number | null; lateral: boolean };
   resumo: string[];
+  /** Camadas do gráfico (HUD): pivôs, BOS/CHoCH, zonas e regimes. Ausente em servidores antigos. */
+  camadas?: import("@/lib/hud/camadas").CamadasAnalise | null;
 }
 
 export type Direcao = "COMPRA" | "VENDA" | "AGUARDAR";
