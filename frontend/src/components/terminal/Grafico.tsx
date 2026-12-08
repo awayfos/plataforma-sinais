@@ -819,6 +819,7 @@ export function Grafico({
           redesenharAncorados({ editando: [nova], medidaEm: original.id });
         } else {
           const a = ancoraEm(p, false);
+          if (raiz.current) raiz.current.dataset.arrasteAncora = JSON.stringify([a, arraste.inicio, p]);
           if (!a) return;
           novo = moverDesenho(original, a.t - arraste.inicio.t, e.shiftKey ? 0 : a.preco - arraste.inicio.preco);
           redesenharAncorados({ editando: ancoras(novo), medidaEm: original.id });

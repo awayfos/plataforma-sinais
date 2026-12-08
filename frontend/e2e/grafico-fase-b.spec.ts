@@ -36,7 +36,9 @@ test("linha de tendência: dois cliques, mover, trocar a cor na mini-barra e des
   await page.mouse.down();
   await expect(grafico).toHaveAttribute("data-arraste", "corpo");
   await page.mouse.move(meio.x, meio.y + 60, { steps: 8 });
+  const diag = await grafico.evaluate((el) => ({ moves: el.getAttribute("data-arraste-moves"), ancora: el.getAttribute("data-arraste-ancora") }));
   await page.mouse.up();
+  expect(diag, JSON.stringify(diag)).toMatchObject({ moves: expect.stringMatching(/^[3-9]|\d\d/) });
   await expect(grafico).toHaveAttribute("data-arraste-mudou", "true");
   await page.getByRole("button", { name: "Objetos" }).click();
   await expect(item).not.toHaveText(antes);
