@@ -21,6 +21,7 @@ ROTAS_DO_CONTRATO = {
     ("get", "/api/candles"),
     ("get", "/api/ticker24h"),
     ("get", "/api/analise"),
+    ("get", "/api/camadas"),
     ("get", "/api/sinais"),
     ("get", "/api/sinais/historico"),
     ("get", "/api/admin/usuarios"),

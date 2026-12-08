@@ -7,11 +7,14 @@ candles que o confirmam, e as zonas usam só pivôs já confirmados.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import numpy as np
 import pandas as pd
 
 from sinais.analise.estrutura import estrutura, pivos
 from sinais.analise.indicadores import atr
+from sinais.analise.quadro import para_quadro
 from sinais.analise.regioes import Niveis
 from sinais.api.esquemas import (
     Camadas,
@@ -20,6 +23,7 @@ from sinais.api.esquemas import (
     RegimeCamada,
     ZonaCamada,
 )
+from sinais.dados.modelos import Candle
 
 _FORCA = ((4, "forte"), (3, "moderada"))
 
@@ -127,7 +131,8 @@ def montar_camadas(
         (acima if oferta else abaixo).append(z)
     acima.sort(key=lambda z: z.de)
     abaixo.sort(key=lambda z: -z.ate)
-    # só zonas com 2+ toques (ou as mais próximas); no máximo N por lado
+    # só zonas com 2+ toques; as listas já estão da mais próxima do preço para a mais distante,
+    # então o corte por lado mantém as N mais próximas
     zonas = [z for z in acima if z.toques >= 2][:max_zonas_por_lado] + [
         z for z in abaixo if z.toques >= 2
     ][:max_zonas_por_lado]
@@ -154,3 +159,14 @@ def montar_camadas(
         zonas=zonas,
         regimes=regimes[-max_regimes:],
     )
+
+
+def montar_camadas_tempo(velas: Sequence[Candle], agora: int, casas_preco: int = 2) -> Camadas:
+    """Camadas de um tempo gráfico qualquer (``velas`` já agregadas nesse tempo).
+
+    Causal: só entram períodos encerrados (``abertura + intervalo <= agora``); o período em
+    formação nunca vira pivô nem rompimento. Os instantes devolvidos são aberturas de períodos do
+    próprio tempo gráfico, como os candles que o gráfico desenha.
+    """
+    fechadas = [v for v in velas if v.abertura + v.intervalo_ms <= agora]
+    return montar_camadas(para_quadro(fechadas), casas_preco)
