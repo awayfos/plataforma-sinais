@@ -56,3 +56,9 @@ em verde, a paridade das métricas é **não verificada** e T1–T3 seguem com
 Serviços `coletor_futuros` e `livro_ao_vivo` no dev e na produção; variáveis
 `SINAIS_BINANCE_FUTUROS_REST_URL/WS_URL`. `infra/fumaca.sh` confere as tabelas `futuros_*`, a
 retenção de `candles_1s` e mensagens em `livro:*`.
+
+## Limitação dos runners
+Os runners do GitHub (EUA) recebem **HTTP 451** de `fapi.binance.com`/`fstream.binance.com`. A fumaça
+detecta isso no log do `coletor_futuros` e pula só a conferência das tabelas `futuros_*` (com aviso);
+o job `fontes-vivas` precisa de um runner fora dos EUA (ou rodar na máquina do servidor) para medir o
+carimbo das métricas. Em produção (servidor fora dos EUA) o coletor roda normalmente.
