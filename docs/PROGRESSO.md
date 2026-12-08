@@ -13,6 +13,8 @@ Documento central para retomar o desenvolvimento sem perder decisões. Atualizad
 - **Gráfico tick a tick provado igual à Binance:** o job `ticks` do CI grava aggTrades reais por 3 minutos e compara cada 1m (e o 5m) montado negócio a negócio com os klines oficiais, com igualdade exata de `Decimal` (`docs/fases/fase-07-08-10-backend.md`).
 - **Payout da Exnova (informado pelo cliente):** 86% a 89%.
 - **Primeiro resultado real:** estratégias simples ~50% de acerto contra 54,05% de equilíbrio (payout 0,85 hipotético) → valor esperado ≈ −7% por operação (`docs/laboratorio/2026-11-25-baselines.md`). Com preços de 1 s: até 51,1%, e 41% das operações de 1 min do BTC terminam "apertadas" (`docs/laboratorio/2026-11-25-baselines-1s.md`)
+- **Fase 12 (educação):** cursos (16 aulas em 3 trilhas, 68 fontes), figuras padronizadas, progresso e certificados, modo treino com resposta validada no servidor; em PR a partir de `educacao-cursos-treino` (`docs/fases/fase-12-educacao.md`). Migração 0009 (depois da 0008_negocio).
+- **Rodar localmente:** `docs/COMO-RODAR-LOCAL.md`.
 - **Fase 13 (produção e negócio), branch `producao-negocio`:** kit de produção para VM única (Oracle Always Free ARM64 ou VPS x86; Caddy com HTTPS, backups, deploy por SSH), autocadastro com consentimento LGPD, Pix pelo Mercado Pago (webhook assinado, idempotente), site público com rascunhos jurídicos, painel de negócio, ferramentas LGPD, PWA e gravador do livro de ofertas. `docs/fases/fase-13-producao-negocio.md`; guia do cliente: **`docs/PRODUCAO.md`**.
 - **Rodar localmente:** `docs/COMO-RODAR-LOCAL.md`. **Produção:** `docs/PRODUCAO.md`.
 - **Repositório:** https://github.com/awayfos/plataforma-sinais (privado)
@@ -36,7 +38,7 @@ Documento central para retomar o desenvolvimento sem perder decisões. Atualizad
 | 9 | Plataforma web | Concluída (PR #13), aguardando revisão visual do cliente (`docs/fases/fase-09-frontend.md`) | — |
 | 10 | Administração | Concluída (PR #14 + botão "Encerrar assinatura") | — |
 | 11 | Segurança, carga, legal e lançamento V1 | Parte de produto em andamento: modo sombra, área de sinais, diário e risco (`docs/fases/fase-11-sombra-diario.md`); segurança/carga/legal não iniciadas | — |
-| 12 | V1.1 | Não iniciada | — |
+| 12 | V1.1 | Educação (cursos, progresso, modo treino) em PR: `docs/fases/fase-12-educacao.md`; demais itens não iniciados | — |
 | 13 | Produção e negócio (deploy, Pix, cadastro, site, LGPD, PWA) | Pronta em `producao-negocio` (PR aberto); vender depende do parecer jurídico | — |
 
 ## Decisões registradas
@@ -58,6 +60,7 @@ Documento central para retomar o desenvolvimento sem perder decisões. Atualizad
 - Plano da Fase 2: `docs/superpowers/plans/2026-11-25-fase-02-estrutura-inicial.md`
 - Registro da Fase 2: `docs/fases/fase-02.md`
 - Plano e registro da Fase 3: `docs/superpowers/plans/2026-11-25-fase-03-dados-binance.md`, `docs/fases/fase-03.md`
+- Educação (Fase 12): `docs/superpowers/plans/2026-12-01-educacao.md`, `docs/fases/fase-12-educacao.md`
 - Plataforma: `docs/fases/fase-07-08-10-backend.md` (backend), `docs/fases/fase-09-frontend.md` (frontend), contrato `docs/api/contrato-v1.md`
 - Como rodar localmente: `docs/COMO-RODAR-LOCAL.md`
 - Telegram (Fase 19): guia do cliente `docs/TELEGRAM.md`, registro `docs/fases/fase-19-telegram.md`

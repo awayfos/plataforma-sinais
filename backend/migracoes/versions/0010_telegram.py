@@ -1,16 +1,16 @@
 """Telegram (Fase 19): vínculos, tokens de ligação (em hash), posts do canal, deduplicação de
 envios, estado dos varredores e contato com consentimento (LGPD).
 
-Revision ID: 0019
-Revises: 0008
+Revision ID: 0010
+Revises: 0009
 """
 
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB
 
-revision = "0019"
-down_revision = "0008"
+revision = "0010"
+down_revision = "0009"
 branch_labels = None
 depends_on = None
 

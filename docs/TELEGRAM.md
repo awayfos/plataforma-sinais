@@ -50,7 +50,7 @@ Perfil → **Conectar Telegram** → abre o bot com um código de uso único (va
 ## O que é enviado, e para quem
 
 - **Cada usuário conectado:** seus próprios alertas; sinais **públicos aprovados** (com janela de entrada e vencimento) e o resultado WIN/LOSS depois; relatório semanal (segunda, 09:00 de Brasília); aviso de assinatura vencendo (3 dias) e pagamento confirmado. Cada tipo pode ser desligado, e há horário de silêncio.
-- **Canal:** resumo diário (leitura descritiva, "não é sinal"), resultados dos sinais públicos, estatísticas de transparência (segundas) e lições novas. Mais os posts que você compor em **Admin → Telegram**.
+- **Canal:** resumo diário (leitura descritiva, "não é sinal"), resultados dos sinais públicos, estatísticas de transparência (segundas). Mais os posts que você compor em **Admin → Telegram**.
 - **Só você (admin):** resumos da Mente da IA, alertas do modo sombra (ex.: desligamento automático de estratégia) e problemas de coletor/ticks. **Nada disso vai a usuários nem ao canal.**
 - Nenhuma mensagem promete lucro; todas levam o aviso de risco.
 

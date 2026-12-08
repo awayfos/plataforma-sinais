@@ -1,4 +1,4 @@
-"""Tabelas do Telegram (SQLAlchemy Core). A migração 0019 é a fonte da verdade."""
+"""Tabelas do Telegram (SQLAlchemy Core). A migração 0010 é a fonte da verdade."""
 
 from __future__ import annotations
 

@@ -12,6 +12,7 @@ from sinais.api import erros
 from sinais.api.rotas import (
     admin,
     alertas,
+    aprender,
     auth,
     cadastro,
     diario,
@@ -24,6 +25,7 @@ from sinais.api.rotas import (
     site,
     sombra,
     telegram,
+    treino,
 )
 from sinais.api.servicos import Servicos
 from sinais.api.supervisao import supervisionar
@@ -73,7 +75,8 @@ def criar_app(servicos: Servicos) -> FastAPI:
             resposta.headers.setdefault(nome, valor)
         return resposta
 
-    for modulo in (auth, eu, mercado, alertas, diario, admin, sombra, ia, publico):
+    modulos = (auth, eu, mercado, alertas, diario, admin, sombra, ia, publico, aprender, treino)
+    for modulo in modulos:
         app.include_router(modulo.rotas)
     # Negócio (Fase 13): site público, cadastro, pagamentos, admin de negócio.
     for router in (

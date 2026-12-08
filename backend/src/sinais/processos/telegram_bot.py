@@ -117,14 +117,6 @@ async def principal() -> None:  # pragma: no cover - ligação de I/O
     async def relatorio(uid: int) -> Any:
         return relatorio_semanal(await diario.listar(uid), relogio.agora_ms())
 
-    async def licoes() -> list[dict[str, Any]]:
-        saida = []
-        corte = relogio.agora_ms() - 7 * 86_400_000
-        for id_, campos in await redis.xrevrange("educacao.licoes", count=20):
-            if int(str(id_).split("-")[0]) >= corte:
-                saida.append({"id": str(id_), **campos})
-        return saida
-
     async def saude() -> dict[str, Any]:
         _, completas = sondas_producao(engine, redis, simbolos, relogio, "/backups/ultimo.json")
         return await verificar_saude(completas)
@@ -156,7 +148,7 @@ async def principal() -> None:  # pragma: no cover - ligação de I/O
         )  # fmt: skip
         remetente = Remetente(fila, cli, notificador.desvincular_chat)
         canal = (
-            Canal(repo, fila, tg.canal_id, sinais, mercado, simbolos, licoes, cfg_url())
+            Canal(repo, fila, tg.canal_id, sinais, mercado, simbolos, cfg_url())
             if tg.canal_id
             else None
         )

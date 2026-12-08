@@ -30,6 +30,12 @@ class RegraVencimento:
         return vencimento - self.corte_ms - 1
 
 
+PAYOUT_PADRAO = 0.86
+"""Payout operacional padrão (fração), usado onde o produto precisa de um payout e não há
+entrada na tabela do admin (``/admin/corretoras/{corretora}/payout``). Vale até a tabela por
+horário ser cadastrada; qualquer entrada da tabela tem prioridade."""
+
+
 @dataclass(frozen=True)
 class PerfilCorretora:
     nome: str
@@ -51,7 +57,7 @@ EXNOVA = PerfilCorretora(
         Expiracao.M30: _regra(30, 600),  # hipótese
         Expiracao.H1: _regra(60, 1200),  # hipótese
     },
-    payout={e: 0.85 for e in Expiracao},  # hipotético até o cliente informar
+    payout={e: PAYOUT_PADRAO for e in Expiracao},
     hipoteses=frozenset({Expiracao.M5, Expiracao.M30, Expiracao.H1}),
 )
 
@@ -61,7 +67,7 @@ EXNOVA = PerfilCorretora(
 POLARIUM = PerfilCorretora(
     nome="Polarium",
     regras=EXNOVA.regras,
-    payout={e: 0.85 for e in Expiracao},  # hipotético: o payout real vem do cadastro do admin
+    payout={e: PAYOUT_PADRAO for e in Expiracao},  # o real vem do cadastro do admin
     hipoteses=frozenset(Expiracao),
 )
 

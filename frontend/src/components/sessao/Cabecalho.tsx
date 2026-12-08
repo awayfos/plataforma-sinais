@@ -12,6 +12,8 @@ export const ROTAS = [
   { href: "/historico", rotulo: "Histórico" },
   { href: "/diario", rotulo: "Diário" },
   { href: "/risco", rotulo: "Risco" },
+  { href: "/aprender", rotulo: "Aprender" },
+  { href: "/treino", rotulo: "Treino" },
   { href: "/perfil", rotulo: "Perfil" },
 ];
 

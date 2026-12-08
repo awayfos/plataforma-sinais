@@ -1,0 +1,80 @@
+{
+ "id": "fig-anatomia-candle",
+ "titulo": "Anatomia de um candle de alta e de um de baixa",
+ "legenda": "Corpo = abertura até fechamento; pavios = máxima e mínima do período. Verde: fechou acima da abertura. Vermelho: fechou abaixo.",
+ "origem": "ilustrativo",
+ "candles": [
+  null,
+  [
+   100,
+   106,
+   98,
+   104.5,
+   100
+  ],
+  null,
+  null,
+  [
+   104.5,
+   106.5,
+   99,
+   100.5,
+   100
+  ],
+  null
+ ],
+ "anotacoes": [
+  {
+   "tipo": "rotulo",
+   "i": 1,
+   "preco": 106.6,
+   "texto": "Máxima"
+  },
+  {
+   "tipo": "rotulo",
+   "i": 1,
+   "preco": 104.5,
+   "texto": "Fechamento",
+   "cor": "alta"
+  },
+  {
+   "tipo": "rotulo",
+   "i": 1,
+   "preco": 100,
+   "texto": "Abertura",
+   "cor": "alta"
+  },
+  {
+   "tipo": "rotulo",
+   "i": 1,
+   "preco": 97.4,
+   "texto": "Mínima"
+  },
+  {
+   "tipo": "rotulo",
+   "i": 4,
+   "preco": 107.1,
+   "texto": "Pavio superior"
+  },
+  {
+   "tipo": "rotulo",
+   "i": 4,
+   "preco": 104.5,
+   "texto": "Abertura",
+   "cor": "baixa"
+  },
+  {
+   "tipo": "rotulo",
+   "i": 4,
+   "preco": 100.5,
+   "texto": "Fechamento",
+   "cor": "baixa"
+  },
+  {
+   "tipo": "rotulo",
+   "i": 4,
+   "preco": 98.4,
+   "texto": "Pavio inferior"
+  }
+ ]
+}

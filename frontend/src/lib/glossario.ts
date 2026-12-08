@@ -1,3 +1,5 @@
+import glossarioAulas from "./glossarioAulas.json";
+
 // Textos do ícone "aprenda" (design §5, item 7). Linguagem simples, sem promessa de resultado.
 
 export const glossario = {
@@ -55,7 +57,7 @@ export const glossario = {
   },
   estocastico: {
     titulo: "Estocástico %K",
-    texto: "Posição do fechamento dentro da faixa máxima–mínima recente, de 0 a 100. Perto de 100, fechando no topo da faixa.",
+    texto: "Posição do fechamento dentro da faixa máxima–mínima recente, de 0 a 100. Perto de 100, o fechamento está no topo da faixa; perto de 0, no fundo.",
   },
   bollinger: {
     titulo: "Bandas de Bollinger",
@@ -75,7 +77,7 @@ export const glossario = {
   },
   probabilidade: {
     titulo: "Probabilidade calibrada",
-    texto: "Frequência com que sinais parecidos acertaram em dados que o modelo nunca viu. Calibrada significa que 57% acertaram perto de 57% das vezes. Não é garantia.",
+    texto: "Frequência com que sinais parecidos acertaram em dados que o modelo nunca viu. Calibrada significa que, quando a probabilidade é 57%, os sinais acertam perto de 57% das vezes. Não é garantia.",
   },
   amostra: {
     titulo: "Tamanho da amostra (n)",
@@ -112,3 +114,8 @@ export const glossario = {
 } as const satisfies Record<string, { titulo: string; texto: string }>;
 
 export type TermoGlossario = keyof typeof glossario;
+
+/** Aula de cada termo (gerado a partir do campo "termos" das aulas; o teste confere). */
+export function aulaDoTermo(termo: TermoGlossario): string | null {
+  return (glossarioAulas as Record<string, string>)[termo] ?? null;
+}

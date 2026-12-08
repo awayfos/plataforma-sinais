@@ -210,6 +210,22 @@ Toda mutação de admin exige CSRF e fica na auditoria (antes/depois).
 | Método e rota | Uso |
 |---|---|
 | `GET /api/publico/estatisticas` | `[{simbolo, expiracao, n, taxa, inicio, fim}]` agregadas por ativo e expiração, sem sinais individuais recentes: só sinais **públicos** decididos (`n` = WIN + LOSS), agregados no banco, guardados por 30 s e limitados a 60 pedidos por minuto por IP (`429`). Vazio até haver sinais públicos liquidados |
+
+## Educação (Fase 12)
+
+Exigem sessão, assinatura ativa e `recursos.cursos` no plano (`403 recurso_nao_incluido`); mutações com CSRF; nenhuma recebe id de usuário. Detalhes dos corpos em `docs/fases/fase-12-educacao.md`.
+
+| Método e rota | Uso |
+|---|---|
+| `GET /api/aprender/trilhas` | trilhas com aulas, progresso do usuário e certificado; `nota_minima` (0,7) |
+| `GET /api/aprender/progresso` | `{aulas: [{aula_id, versao, tentativas, melhor_nota, concluida_em}], certificados: [{trilha, codigo, emitido_em}]}` |
+| `GET /api/aprender/aulas/{aula_id}` | aula publicada (Markdown, figuras, resumo, fontes, quiz **sem gabarito**); `404 aula_inexistente` |
+| `POST /api/aprender/aulas/{aula_id}/quiz` | `{respostas: [int]}` → correção com gabarito e explicações, progresso e `certificado_novo`; `422 respostas_invalidas` |
+| `GET /api/treino/estatisticas` | taxa, Wilson 95%, equilíbrio, valor esperado, sequências e veredito do usuário |
+| `POST /api/treino/rodadas` | `{simbolo, tg: 1m\|5m\|15m}` → `201` com candles **só até o corte** e os vencimentos de 5/15/30 min; `404 historico_insuficiente` |
+| `POST /api/treino/rodadas/{id}/resposta` | `{decisao: COMPRA\|VENDA\|NAO_OPERAR, expiracao: 5m\|15m\|30m}` → resultado (WIN, LOSS, EMPATE, SEM_DADO, NAO_OPEROU), futuro, preços finais, análise daquele instante e estatísticas; uma vez só (`409 rodada_respondida`); de outro usuário `404 rodada_inexistente` |
+
+`503 treino_indisponivel` quando o processo da API não tem o serviço de treino configurado.
 | `GET /api/publico/planos` | Planos à venda (ativos e com preço > 0): `[{id, nome, duracao_dias, preco_centavos, recursos}]` |
 | `GET /api/publico/config` | `{cadastro, pagamentos, pagamentos_teste}`: o que está ligado no servidor (e-mail e Mercado Pago configurados) |
 | `GET /api/saude` | `{status: "ok"}` (200) ou `{status: "falha"}` (503): banco e Redis. Para healthchecks e monitores externos |
@@ -259,5 +275,5 @@ Sessão obrigatória; mutações exigem CSRF. Se o serviço `telegram_bot` não 
 - `GET|PUT /api/eu/contato`: `{telefone, consentimento, consentimento_em, revogado_em}`; PUT `{telefone, consentimento}`: telefone só com `consentimento=true` (422 sem); `consentimento=false` apaga o telefone e registra a revogação. Entra na exportação LGPD e é apagado na anonimização.
 - `POST /api/telegram/webhook` (fora do schema): exige `X-Telegram-Bot-Api-Secret-Token` (403); 404 se o webhook não está configurado; 204 e repassa a atualização ao bot pelo Redis.
 - Admin: `GET /api/admin/telegram` (`{ativo, aviso, modo, bot, canal_configurado, admin_configurado}`), `POST /api/admin/telegram/previa` `{texto}` → `{html, caracteres}`, `GET|POST /api/admin/telegram/posts` (`{texto, agendado_para?}`), `DELETE /api/admin/telegram/posts/{id}` (409 se não está mais agendado).
-- Redis: `telegram:status` (JSON, TTL 120 s, escrito pelo bot), `telegram:updates` (webhook), `telegram:fila` (saída), stream de entrada `educacao.licoes` (`titulo`, `resumo`, `url`).
+- Redis: `telegram:status` (JSON, TTL 120 s, escrito pelo bot), `telegram:updates` (webhook), `telegram:fila` (saída).
 - Conteúdo: usuários e canal só recebem sinais públicos aprovados; sombra, Mente da IA e saúde vão só ao `SINAIS_TELEGRAM_ADMIN_CHAT_ID`.

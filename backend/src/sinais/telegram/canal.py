@@ -2,12 +2,11 @@
 """Publicações automáticas e agendadas do canal. Só conteúdo público e descritivo.
 
 Resumo diário (Leitura da IA, "não é sinal"), resultados dos sinais públicos, estatísticas de
-transparência e lições novas. Nada de sombra, Mente da IA ou sinal não validado.
+transparência. Nada de sombra, Mente da IA ou sinal não validado.
 """
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
 from datetime import datetime
 from typing import Any
 
@@ -23,7 +22,6 @@ from sinais.telegram.repositorio import RepositorioTelegram
 MAX_POST = 3500
 NOMES = {"BTCUSDT": "Bitcoin (BTC)", "ETHUSDT": "Ethereum (ETH)"}
 HORA_DIARIO, HORA_RESULTADOS, HORA_ESTATISTICAS = 8, 21, 10
-type FonteLicoes = Callable[[], Awaitable[list[dict[str, Any]]]]
 
 
 def formatar_post(texto: str) -> str:
@@ -60,11 +58,10 @@ class Canal:
         sinais: RepositorioSinais,
         mercado: LeitorMercado,
         simbolos: tuple[str, ...],
-        licoes: FonteLicoes | None = None,
         url_publica: str = "",
     ) -> None:
         self._repo, self._fila, self._canal, self._sinais = repo, fila, canal_id, sinais
-        self._mercado, self._simbolos, self._licoes = mercado, simbolos, licoes
+        self._mercado, self._simbolos = mercado, simbolos
         self._url = url_publica
 
     async def _postar(self, texto: str, agora: int, chave: str | None) -> bool:
@@ -83,7 +80,7 @@ class Canal:
             n += await self.resultados(agora, dia)
         if local.weekday() == 0 and local.hour >= HORA_ESTATISTICAS:
             n += await self.estatisticas(agora, dia)
-        return n + await self.licoes_novas(agora)
+        return n
 
     async def posts_agendados(self, agora: int) -> int:
         n = 0
@@ -145,16 +142,3 @@ class Canal:
             linhas.append(f"Detalhes: {t.e(self._url)}/transparencia")
         linhas.append(f"<i>{t.e(t.AVISO_RISCO)}</i>")
         return int(await self._postar("\n".join(linhas), agora, f"canal:stats:{dia}"))
-
-    async def licoes_novas(self, agora: int) -> int:
-        if self._licoes is None:
-            return 0
-        n = 0
-        for lic in await self._licoes():
-            chave = f"canal:licao:{lic['id']}"
-            if await self._repo.ja_enviado(chave):
-                continue
-            url = lic.get("url") or (f"{self._url}/educacao" if self._url else "")
-            texto = f"<b>Nova lição na RAVORA</b>\n{t.e(lic.get('titulo', ''))}\n{t.e(lic.get('resumo', ''))}\n{t.e(url)}\n\n<i>{t.e(t.RODAPE_CURTO)}</i>"
-            n += await self._postar(texto, agora, chave)
-        return n

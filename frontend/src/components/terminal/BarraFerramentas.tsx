@@ -204,7 +204,7 @@ export function BarraFerramentas({
               {!temCamadas && <p className="px-2 pb-1 text-[11px] text-apagado">A análise atual ainda não trouxe as camadas.</p>}
             </fieldset>
           )}
-          {!avancado && <p className="px-2 pt-1 text-[11px] text-apagado">RSI e MACD ficam disponíveis no modo Avançado.</p>}
+          {!avancado && <p className="px-2 pt-1 text-[11px] text-apagado">RSI e MACD ficam disponíveis no modo avançado.</p>}
           <p className="px-2 pt-1 text-[11px] text-apagado">VWAP diário, reiniciado às 00:00 UTC (21:00 em Brasília); só em tempos intradiários.</p>
           {aoConfigurarIndicadores && (
             <button type="button" onClick={aoConfigurarIndicadores} className="mt-1 w-full rounded px-2 py-1.5 text-left text-[12px] text-ouro hover:bg-painel">

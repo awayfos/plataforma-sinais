@@ -11,6 +11,7 @@ from sinais.alertas.repositorio import RepositorioAlertas, RepositorioAlertasMem
 from sinais.api.sinais_ao_vivo import BuscaCampeao
 from sinais.api.velas import GestorVelas
 from sinais.api.ws_canais import Distribuidor, RedeIp
+from sinais.aprender.progresso import RepositorioProgressoMemoria, ServicoAprender
 from sinais.contas.admin import ServicoAdmin
 from sinais.contas.servico import ServicoContas
 from sinais.core.dominio import ATIVOS_V1, Ativo
@@ -22,6 +23,7 @@ from sinais.ia_trader.servico import FeedMemoria, LeitorFeed
 from sinais.operacoes.repositorio import RepositorioSinais, RepositorioSinaisMemoria
 from sinais.persistencia.analises import ArmazemAnalises, ArmazemAnalisesMemoria
 from sinais.persistencia.consultas_mercado import ConsultasMercado
+from sinais.treino.servico import ServicoTreino
 
 if TYPE_CHECKING:
     from sinais.negocio.servicos import ServicosNegocio
@@ -35,6 +37,10 @@ async def _sem_payout(corretora: str, simbolo: str, expiracao: object) -> float 
 
 def _diario_memoria() -> ServicoDiario:
     return ServicoDiario(RepositorioDiarioMemoria(), RelogioSistema(), lambda s: None, _sem_payout)
+
+
+def _aprender_memoria() -> ServicoAprender:
+    return ServicoAprender(RepositorioProgressoMemoria(), RelogioSistema())
 
 
 type FonteEventos = Callable[["Servicos"], Coroutine[Any, Any, None]]
@@ -69,6 +75,9 @@ class Servicos:
     diario: ServicoDiario = field(default_factory=_diario_memoria)
     # Respostas guardadas por pouco tempo (ex.: estatísticas públicas): chave → (instante, valor).
     cache: dict[str, tuple[float, Any]] = field(default_factory=dict)
+    # Educação (Fase 12): cursos e modo treino. Sem ``treino``, as rotas de treino respondem 503.
+    aprender: ServicoAprender = field(default_factory=_aprender_memoria)
+    treino: ServicoTreino | None = None
     # Negócio (cadastro, pagamentos, LGPD, saúde). None: rotas do negócio respondem 503.
     negocio: ServicosNegocio | None = None
     # Telegram (Fase 19): ligação de conta, preferências e canal. None: rotas respondem 503.

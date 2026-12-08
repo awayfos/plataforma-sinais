@@ -24,7 +24,7 @@ LEITURA = {
 }
 
 
-def canal_de(c: Any, licoes: Any = None) -> Canal:
+def canal_de(c: Any) -> Canal:
     async def ler(s: str) -> Mercado:
         m: Mercado = c.mercado[s]
         return m
@@ -36,7 +36,6 @@ def canal_de(c: Any, licoes: Any = None) -> Canal:
         c.sinais,
         ler,
         ("BTCUSDT", "ETHUSDT"),
-        licoes,
         "https://ravora.exemplo",
     )
 
@@ -88,20 +87,6 @@ def test_estatisticas_de_transparencia_na_segunda() -> None:
         assert await k.rodar(c.agora) >= 1
         assert any("Transparência" in t and "5m" in t for t in c.textos(CANAL))
         assert any("Amostras pequenas" in t for t in c.textos(CANAL))
-
-    asyncio.run(caso())
-
-
-def test_licoes_novas_nao_repetem() -> None:
-    async def caso() -> None:
-        c = await cena()
-
-        async def licoes() -> list[dict[str, Any]]:
-            return [{"id": "1-0", "titulo": "O que é suporte", "resumo": "Conceito.", "url": ""}]
-
-        k = canal_de(c, licoes)
-        assert await k.licoes_novas(c.agora) == 1 and await k.licoes_novas(c.agora) == 0
-        assert "O que é suporte" in c.textos(CANAL)[0]
 
     asyncio.run(caso())
 

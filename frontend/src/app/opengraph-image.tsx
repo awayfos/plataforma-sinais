@@ -29,8 +29,8 @@ export default function ImagemOg() {
           </div>
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ fontSize: 68, fontWeight: 600, lineHeight: 1.1 }}>Leia o mercado com clareza.</div>
-          <div style={{ fontSize: 40, color: "#a3acba", marginTop: 16 }}>Sinal só quando houver vantagem comprovada.</div>
+          <div style={{ fontSize: 68, fontWeight: 600, lineHeight: 1.1 }}>O mercado fala. A RAVORA traduz.</div>
+          <div style={{ fontSize: 40, color: "#a3acba", marginTop: 16 }}>Sinal só quando provado em meses novos.</div>
         </div>
         <div style={{ fontSize: 26, color: "#687385" }}>Bitcoin e Ethereum ao vivo · gráfico tick a tick · transparência pública</div>
       </div>

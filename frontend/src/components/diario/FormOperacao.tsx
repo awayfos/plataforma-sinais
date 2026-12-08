@@ -5,6 +5,7 @@ import { api } from "@/lib/api/endpoints";
 import { paraErroApi } from "@/lib/api/cliente";
 import { CORRETORAS, EXPIRACOES, type Corretora, type DirecaoOperacao, type Expiracao, type ResultadoOperacao } from "@/lib/api/tipos";
 import { lerReais } from "@/lib/dinheiro";
+import { PAYOUT_PADRAO } from "@/lib/risco";
 import { ROTULO_EXPIRACAO } from "@/lib/sinais";
 import { botao, campo, rotulo } from "@/components/ui/estilos";
 
@@ -123,7 +124,7 @@ export function FormOperacao({ aoSalvar, corretoraPadrao }: { aoSalvar: () => vo
       </label>
       <label>
         <span className={rotulo}>Payout (%)</span>
-        <input name="payout" inputMode="decimal" required className={campo} defaultValue="86" />
+        <input name="payout" inputMode="decimal" required className={campo} defaultValue={String(Math.round(PAYOUT_PADRAO * 100))} />
       </label>
       <label>
         <span className={rotulo}>Resultado (opcional)</span>
