@@ -809,7 +809,6 @@ export function Grafico({
       const p = ponto(e);
       if (arraste) {
         const { original } = arraste;
-        if (raiz.current) raiz.current.dataset.arrasteMoves = String(Number(raiz.current.dataset.arrasteMoves ?? 0) + 1);
         let novo: Desenho;
         if (arraste.modo === "alca") {
           const todas = ancoras(original);
@@ -819,7 +818,6 @@ export function Grafico({
           redesenharAncorados({ editando: [nova], medidaEm: original.id });
         } else {
           const a = ancoraEm(p, false);
-          if (raiz.current) raiz.current.dataset.arrasteAncora = JSON.stringify([a, arraste.inicio, p]);
           if (!a) return;
           novo = moverDesenho(original, a.t - arraste.inicio.t, e.shiftKey ? 0 : a.preco - arraste.inicio.preco);
           redesenharAncorados({ editando: ancoras(novo), medidaEm: original.id });
@@ -850,9 +848,7 @@ export function Grafico({
         travar(false);
         redesenharAncorados({ editando: [], medidaEm: null });
         // Clique sem mover: nada mudou, sem passo de desfazer nem salvamento.
-        const mudou = desenhosRef.current.find((x) => x.id === id) !== original;
-        if (raiz.current) raiz.current.dataset.arrasteMudou = String(mudou);
-        if (mudou) aoMudarRef.current?.(desenhosRef.current);
+        if (desenhosRef.current.find((x) => x.id === id) !== original) aoMudarRef.current?.(desenhosRef.current);
         return;
       }
       if (descida && ferramentaRef.current !== "cursor") {
@@ -1226,6 +1222,8 @@ export function Grafico({
   }
 
   useEffect(() => {
+    // Durante um arraste a lista local manda (um eco do servidor não pode desfazer o movimento em curso).
+    if (emArrasteRef.current) return;
     desenhosRef.current = desenhos;
     if (selecionadoRef.current && !desenhos.some((d) => d.id === selecionadoRef.current)) {
       selecionadoRef.current = null;
