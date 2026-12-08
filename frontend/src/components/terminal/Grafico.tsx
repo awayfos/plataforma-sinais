@@ -64,6 +64,11 @@ import { SerieAoVivo } from "@/lib/serieAoVivo";
 import type { Canal } from "@/lib/ws/cliente";
 import { useCanal } from "@/lib/ws/ProvedorTempoReal";
 import { LegendaGrafico, type ValorIndicador } from "./LegendaGrafico";
+import { DEF, type DefSaida } from "@/lib/grafico/indicadores/catalogo";
+import { moverPainel, visivelNoTempo, type InstanciaIndicador } from "@/lib/grafico/indicadores/instancias";
+import { MotorIndicador } from "@/lib/grafico/indicadores/motor";
+import { ConfigInstancia } from "./indicadores/ConfigInstancia";
+import { LinhaIndicador, type AcoesLegenda, type LinhaLegenda } from "./indicadores/LegendaIndicadores";
 import { PrimitivaDesenhos, ESTADO_VAZIO, type EstadoDesenhos } from "./primitivaDesenhos";
 import { DialogoDesenho } from "./desenho/DialogoDesenho";
 import { MenuContextoDesenho } from "./desenho/MenuContextoDesenho";
@@ -187,6 +192,34 @@ function atualizarIndicadores(
   s.macdHist?.update(p.macdHist === null ? { time } : { time, value: p.macdHist, color: corHist(p.macdHist) }, historico);
 }
 
+const SEM_INSTANCIAS: InstanciaIndicador[] = [];
+const ESTILO_LINHA = { solida: LineStyle.Solid, tracejada: LineStyle.Dashed, pontilhada: LineStyle.Dotted } as const;
+const ALTURA_PAINEL = 120;
+const ALTURA_MINIMIZADA = 30;
+const ALTURA_MAXIMIZADA = 340;
+
+/** Instância de indicador no gráfico: motor incremental, uma série por linha e o painel que ocupa. */
+interface InstanciaNoGrafico {
+  inst: InstanciaIndicador;
+  motor: MotorIndicador;
+  series: Record<string, ISeriesApi<SeriesType>>;
+  painel: number;
+}
+
+function corBarraIndicador(inst: InstanciaIndicador, v: number, subiu: boolean): string {
+  if (inst.tipo === "volume") return subiu ? "rgba(38, 181, 140, 0.55)" : "rgba(240, 97, 109, 0.55)";
+  return corHist(v);
+}
+
+/** Ponto de uma linha do indicador na barra `i` (histograma com cor por barra). */
+function pontoInstancia(e: InstanciaNoGrafico, saida: DefSaida, i: number, time: UTCTimestamp, candles: Candle[]) {
+  const v = e.motor.series()[saida.chave]?.[i] ?? null;
+  if (v === null) return { time };
+  if (saida.tipo === "linha") return { time, value: v };
+  const subiu = i === 0 || numero(candles[i]!.c) >= numero(candles[i - 1]!.c);
+  return { time, value: v, color: corBarraIndicador(e.inst, v, subiu) };
+}
+
 const SEM_ROTULO = { lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false } as const;
 const SEM_MARCACOES: Marcacoes = { marcadores: [], linhasEntrada: [], verticais: [] };
 
@@ -221,6 +254,8 @@ export function Grafico({
   aoTerminarDesenho,
   selecionado: selecionadoExterno,
   aoSelecionar,
+  instancias = SEM_INSTANCIAS,
+  aoMudarInstancias,
   buscarHistorico,
   rotulo,
   marcacoes,
@@ -257,6 +292,9 @@ export function Grafico({
   /** Desenho selecionado (controlado pelo Terminal, que o mostra na árvore de objetos). */
   selecionado?: string | null;
   aoSelecionar?: (id: string | null) => void;
+  /** Indicadores por instância (fase B): vários do mesmo tipo, com legenda, configurações e painéis. */
+  instancias?: InstanciaIndicador[];
+  aoMudarInstancias?: (lista: InstanciaIndicador[]) => void;
   /** Página anterior (REST com `ate`) para o histórico infinito. */
   buscarHistorico?: (ate: number, sinal: AbortSignal) => Promise<Candle[]>;
   rotulo: string;
@@ -294,6 +332,9 @@ export function Grafico({
   const estadoRef = useRef<EstadoDesenhos>(ESTADO_VAZIO);
   const aoSelecionarRef = useRef(aoSelecionar);
   const emArrasteRef = useRef(false);
+  const instRef = useRef<Map<string, InstanciaNoGrafico>>(new Map());
+  const aoMudarInstRef = useRef(aoMudarInstancias);
+  const instanciasRef = useRef(instancias);
   const historicoRef = useRef<CarregadorHistorico | null>(null);
   // Estado que o gráfico (imperativo) publica: sem setState dentro de efeitos.
   const [lojaLegenda] = useState(() => new Loja<{ resumo: ResumoLegenda | null; indice: number | null }>({ resumo: null, indice: null }));
@@ -302,6 +343,11 @@ export function Grafico({
   const [lojaMini] = useState(() => new Loja<Ponto | null>(null));
   const [lojaMenu] = useState(() => new Loja<{ x: number; y: number; id: string } | null>(null));
   const [lojaDialogo] = useState(() => new Loja<string | null>(null));
+  const [lojaCfgInd] = useState(() => new Loja<string | null>(null));
+  const [lojaPaineis] = useState(() => new Loja<Record<string, number>>({}));
+  const [estadoPainel, setEstadoPainel] = useState<Record<string, "max" | "min">>({});
+  const cfgIndId = useSyncExternalStore(lojaCfgInd.assinar, lojaCfgInd.ler, lojaCfgInd.ler);
+  const topoPaineis = useSyncExternalStore(lojaPaineis.assinar, lojaPaineis.ler, lojaPaineis.ler);
   const selId = useSyncExternalStore(lojaSel.assinar, lojaSel.ler, lojaSel.ler);
   const posMini = useSyncExternalStore(lojaMini.assinar, lojaMini.ler, lojaMini.ler);
   const menu = useSyncExternalStore(lojaMenu.assinar, lojaMenu.ler, lojaMenu.ler);
@@ -327,6 +373,8 @@ export function Grafico({
     aoMudarRef.current = aoMudarDesenhos;
     aoTerminarRef.current = aoTerminarDesenho;
     aoSelecionarRef.current = aoSelecionar;
+    aoMudarInstRef.current = aoMudarInstancias;
+    instanciasRef.current = instancias;
     buscarRef.current = buscarHistorico;
   });
 
@@ -395,7 +443,34 @@ export function Grafico({
     vol.setData(serie.candles.map((k, i) => barraVolume(k, tempos[i]!)));
     inc.carregar(serie.candles.map(numerico));
     preencherIndicadores(ind.current, inc, tempos);
+    preencherInstancias();
     desenharVerticais();
+  }
+
+  /** Carga completa das linhas de todos os indicadores por instância. */
+  function preencherInstancias() {
+    const tempos = serie.candles.map((k) => paraTempo(k.t));
+    for (const e of instRef.current.values()) {
+      e.motor.carregar(serie.candles.map(numerico));
+      for (const saida of DEF[e.inst.tipo].saidas) {
+        e.series[saida.chave]?.setData(tempos.map((t, i) => pontoInstancia(e, saida, i, t, serie.candles)) as never);
+      }
+    }
+  }
+
+  /** Ticks: cada motor recalcula só o que mudou; as séries recebem `update` (as deslocadas, desde `desde − deslocamento`). */
+  function atualizarInstancias(tocados: number[]) {
+    const ultimo = serie.candles.length - 1;
+    for (const e of instRef.current.values()) {
+      let desde = Infinity;
+      for (const i of tocados) desde = Math.min(desde, e.motor.aplicar(numerico(serie.candles[i]!)).desde);
+      for (const saida of DEF[e.inst.tipo].saidas) {
+        const d = saida.deslocada ? Number(e.inst.entradas.deslocamento ?? 0) : 0;
+        for (let i = Math.max(0, desde - d); i <= ultimo; i++) {
+          e.series[saida.chave]?.update(pontoInstancia(e, saida, i, paraTempo(serie.candles[i]!.t), serie.candles) as never, i < ultimo);
+        }
+      }
+    }
   }
 
   /**
@@ -421,6 +496,7 @@ export function Grafico({
       desde = Math.min(desde, inc.aplicar(numerico(k)).desde);
     }
     for (let i = desde; i <= ultimo; i++) atualizarIndicadores(ind.current, inc, i, tempos(i), i < ultimo);
+    atualizarInstancias(tocados);
     if (serie.candles.length !== n0) desenharVerticais();
     aposMudanca();
   }
@@ -941,6 +1017,83 @@ export function Grafico({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [indicadores.ema, indicadores.bollinger, indicadores.vwap, indicadores.rsi, indicadores.macd, paineis, diario, config, casas]);
 
+  /** Topo (px, dentro do gráfico) de cada painel de indicador, para posicionar a legenda do painel. */
+  function atualizarPaineis() {
+    const raizEl = raiz.current;
+    const panes = grafico.current?.panes?.() ?? [];
+    if (!raizEl) return;
+    const topo = raizEl.getBoundingClientRect().top;
+    const novo: Record<string, number> = {};
+    for (const e of instRef.current.values()) {
+      const el = panes[e.painel]?.getHTMLElement?.();
+      if (e.painel > 0 && el) novo[e.inst.id] = Math.round(el.getBoundingClientRect().top - topo);
+    }
+    if (JSON.stringify(novo) !== JSON.stringify(lojaPaineis.ler())) lojaPaineis.definir(novo);
+  }
+
+  // Indicadores por instância: uma série por linha; osciladores em painéis próprios (depois dos legados).
+  useEffect(() => {
+    const chart = grafico.current;
+    if (!chart) return;
+    for (const e of instRef.current.values()) for (const sr of Object.values(e.series)) chart.removeSeries(sr);
+    instRef.current = new Map();
+    let painel = 1 + (paineis && indicadores.rsi ? 1 : 0) + (paineis && indicadores.macd ? 1 : 0);
+    for (const inst of instancias) {
+      if (!visivelNoTempo(inst, tempo, diario)) continue;
+      const def = DEF[inst.tipo];
+      const proprio = def.painel === "proprio";
+      const idx = proprio ? painel++ : 0;
+      const e: InstanciaNoGrafico = { inst, motor: new MotorIndicador(inst.tipo, inst.entradas), series: {}, painel: idx };
+      for (const saida of def.saidas) {
+        const visible = !inst.oculto && (inst.estilo.visiveis[saida.chave] ?? true);
+        const cor = inst.estilo.cores[saida.chave] ?? saida.cor;
+        const base = { visible, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false };
+        e.series[saida.chave] =
+          saida.tipo === "linha"
+            ? (chart.addSeries(
+                LineSeries,
+                {
+                  ...base,
+                  color: cor,
+                  lineWidth: (inst.estilo.espessuras[saida.chave] ?? 1) as 1 | 2 | 3 | 4,
+                  lineStyle: ESTILO_LINHA[saida.estilo ?? "solida"],
+                  ...(proprio ? {} : { priceFormat: formatoPrecoSerie(casas) }),
+                },
+                idx,
+              ) as unknown as ISeriesApi<SeriesType>)
+            : (chart.addSeries(HistogramSeries, { ...base, color: cor }, idx) as unknown as ISeriesApi<SeriesType>);
+      }
+      const primeira = Object.values(e.series)[0];
+      if (proprio && primeira && inst.estilo.niveis) {
+        for (const n of inst.estilo.niveis) primeira.createPriceLine({ price: n, color: "#3a4556", lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false, title: "" });
+      }
+      instRef.current.set(inst.id, e);
+    }
+    preencherInstancias();
+    const panes = chart.panes?.() ?? [];
+    for (const e of instRef.current.values()) {
+      const estado = estadoPainel[e.inst.id];
+      if (e.painel > 0) panes[e.painel]?.setHeight(estado === "max" ? ALTURA_MAXIMIZADA : estado === "min" ? ALTURA_MINIMIZADA : ALTURA_PAINEL);
+    }
+    requestAnimationFrame(atualizarPaineis);
+    atualizarLegenda();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [instancias, tempo, diario, casas, paineis, indicadores.rsi, indicadores.macd, estadoPainel]);
+
+  // O divisor entre painéis é arrastável: reposiciona as legendas depois do arraste e ao redimensionar.
+  useEffect(() => {
+    const el = caixa.current;
+    if (!el) return;
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => atualizarPaineis());
+    ro?.observe(el);
+    window.addEventListener("pointerup", atualizarPaineis);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("pointerup", atualizarPaineis);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Formato de preço do ativo (B2) e eixo de tempo do tempo gráfico (B7).
   useEffect(() => {
     velas.current?.applyOptions({ priceFormat: formatoPrecoSerie(casas) });
@@ -1188,11 +1341,41 @@ export function Grafico({
   const selecionado = desenhos.find((d) => d.id === selId) ?? null;
   const desenhoDoMenu = menu ? (desenhos.find((d) => d.id === menu.id) ?? null) : null;
   const desenhoDoDialogo = dialogoId ? (desenhos.find((d) => d.id === dialogoId) ?? null) : null;
+  const alterarInst = (fn: (l: InstanciaIndicador[]) => InstanciaIndicador[]) => aoMudarInstRef.current?.(fn(instanciasRef.current));
+  const acoesLegenda: AcoesLegenda = {
+    alternarOculto: (id) => alterarInst((l) => l.map((x) => (x.id === id ? { ...x, oculto: !x.oculto } : x))),
+    configurar: (id) => lojaCfgInd.definir(id),
+    remover: (id) => alterarInst((l) => l.filter((x) => x.id !== id)),
+    mover: (id, delta) => alterarInst((l) => moverPainel(l, id, delta)),
+    alternarMaximizar: (id) => setEstadoPainel((s) => (s[id] === "max" ? {} : { [id]: "max" })),
+    alternarMinimizar: (id) => setEstadoPainel((s) => (s[id] === "min" ? {} : { ...s, [id]: "min" })),
+  };
+  const linhasLegenda: (LinhaLegenda & { painel: number })[] = instancias
+    .filter((i) => visivelNoTempo(i, tempo, diario))
+    .map((inst) => {
+      const e = instRef.current.get(inst.id);
+      const proprio = DEF[inst.tipo].painel === "proprio";
+      const p = e && legenda.indice !== null && legenda.indice >= 0 ? e.motor.ponto(legenda.indice) : {};
+      const numeros = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
+      return {
+        inst,
+        painel: proprio ? 1 : 0,
+        valores: DEF[inst.tipo].saidas
+          .filter((s) => inst.estilo.visiveis[s.chave] ?? true)
+          .map((s) => ({ chave: s.chave, cor: inst.estilo.cores[s.chave] ?? s.cor, texto: p[s.chave] == null ? "—" : proprio ? numeros.format(p[s.chave]!) : formatar(p[s.chave]!) })),
+      };
+    });
+  const instCfg = cfgIndId ? (instancias.find((i) => i.id === cfgIndId) ?? null) : null;
   const botao = "h-7 rounded border border-borda bg-painel/90 text-suave hover:text-texto";
   return (
     <div ref={raiz} data-testid="grafico" data-tempo={tempo} className="relative flex min-h-[340px] flex-1 flex-col">
       <div className="pointer-events-none absolute top-2 left-3 z-10 flex flex-col gap-1">
         <LegendaGrafico resumo={legenda.resumo} formatar={formatar} indicadores={valoresIndicadores} />
+        {linhasLegenda
+          .filter((l) => l.painel === 0)
+          .map((l) => (
+            <LinhaIndicador key={l.inst.id} linha={l} acoes={acoesLegenda} />
+          ))}
         {pendente !== null && (
           <span className="w-fit rounded bg-ouro/15 px-1.5 py-0.5 text-[11px] text-ouro">
             Ponto em {formatar(pendente.preco)}: clique no próximo (Esc cancela; Shift = horizontal; Ctrl alterna o ímã)
@@ -1220,6 +1403,21 @@ export function Grafico({
           Redefinir
         </button>
       </div>
+      {linhasLegenda
+        .filter((l) => l.painel === 1 && topoPaineis[l.inst.id] !== undefined)
+        .map((l) => (
+          <div key={l.inst.id} className="pointer-events-none absolute left-3 z-10" style={{ top: topoPaineis[l.inst.id]! + 4 }}>
+            <LinhaIndicador linha={l} acoes={acoesLegenda} painel maximizado={estadoPainel[l.inst.id] === "max"} minimizado={estadoPainel[l.inst.id] === "min"} />
+          </div>
+        ))}
+      {instCfg && (
+        <ConfigInstancia
+          key={instCfg.id}
+          inst={instCfg}
+          aoSalvar={(novo) => alterarInst((l) => l.map((x) => (x.id === novo.id ? novo : x)))}
+          aoFechar={() => lojaCfgInd.definir(null)}
+        />
+      )}
       {selecionado && posMini && !menu && <MiniBarraDesenho key={selecionado.id} d={selecionado} x={posMini.x} y={posMini.y} acoes={acoesDesenho} />}
       {menu && desenhoDoMenu && (
         <MenuContextoDesenho d={desenhoDoMenu} x={menu.x} y={menu.y} acoes={acoesDesenho} aoFechar={() => lojaMenu.definir(null)} />

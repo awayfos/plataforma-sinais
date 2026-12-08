@@ -59,6 +59,7 @@ export function BarraFerramentas({
   aoMudarSom,
   config = CONFIG_PADRAO,
   aoConfigurarIndicadores,
+  aoAbrirIndicadores,
   ima = false,
   aoMudarIma,
   podeDesfazer = false,
@@ -95,6 +96,8 @@ export function BarraFerramentas({
   aoMudarSom: (v: boolean) => void;
   config?: ConfigIndicadores;
   aoConfigurarIndicadores?: () => void;
+  /** Abre a janela "Indicadores" (busca, categorias, várias instâncias). */
+  aoAbrirIndicadores?: () => void;
   ima?: boolean;
   aoMudarIma?: (v: boolean) => void;
   podeDesfazer?: boolean;
@@ -179,6 +182,11 @@ export function BarraFerramentas({
         </div>
       )}
 
+      {aoAbrirIndicadores && (
+        <button type="button" onClick={aoAbrirIndicadores} aria-label="Abrir indicadores" className="rounded-md border border-borda bg-fundo px-2.5 py-1.5 text-[12px] font-medium text-suave hover:text-texto">
+          + Indicadores
+        </button>
+      )}
       <details className="relative">
         <summary className={`${grupo} cursor-pointer list-none px-2.5 py-1 text-[12px] font-medium text-suave hover:text-texto`}>
           Indicadores

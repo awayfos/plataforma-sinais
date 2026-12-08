@@ -80,6 +80,8 @@ export interface LayoutUsuario {
   indicadores?: Partial<IndicadoresGrafico>;
   /** Períodos e cores dos indicadores (lib/grafico/configIndicadores.ts, normalizado ao ler). */
   configIndicadores?: unknown;
+  /** Indicadores por instância (lib/grafico/indicadores/instancias.ts, validado ao ler). */
+  instanciasIndicadores?: unknown;
   /** Cursor com ímã (gruda no OHLC da barra). */
   ima?: boolean;
   /** Ativos favoritos na lista. */

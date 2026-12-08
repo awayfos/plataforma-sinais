@@ -37,7 +37,11 @@ import { aplicarTema } from "@/lib/hud/tema";
 import { AjudaAtalhos } from "@/components/hud/AjudaAtalhos";
 import { AppShell } from "@/components/hud/AppShell";
 import { BarraDesenho } from "@/components/hud/BarraDesenho";
+import { TEMPOS_DIARIOS } from "@/lib/candles";
 import { PainelObjetos } from "./desenho/PainelObjetos";
+import { DialogoIndicadores } from "./indicadores/DialogoIndicadores";
+import type { TipoIndicador } from "@/lib/grafico/indicadores/catalogo";
+import { MAX_INSTANCIAS, novaInstancia, validarInstancias } from "@/lib/grafico/indicadores/instancias";
 import { BarraSuperior } from "@/components/hud/BarraSuperior";
 import { BuscaAtivo } from "@/components/hud/BuscaAtivo";
 import { CartaoAtivo } from "@/components/hud/CartaoAtivo";
@@ -102,6 +106,7 @@ export function Terminal() {
   const [avisoDesenhos, setAvisoDesenhos] = useState(false);
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const [objetosAberto, setObjetosAberto] = useState(false);
+  const [indicadoresAberto, setIndicadoresAberto] = useState(false);
 
   const simbolo = useMemo(() => {
     const valido = (s: string | null | undefined) => !!s && ativos.some((a) => a.simbolo === s);
@@ -114,6 +119,12 @@ export function Terminal() {
   const casasAtivo = ativo?.precisao_preco ?? casasDoTick(ativo?.tick) ?? 2;
   const aberto = ativo?.aberto ?? false;
   const indicadores = useMemo(() => ({ ...INDICADORES_PADRAO, ...layout.indicadores }), [layout.indicadores]);
+  const instancias = useMemo(() => validarInstancias(layout.instanciasIndicadores), [layout.instanciasIndicadores]);
+  const contagemInstancias = useMemo(() => {
+    const c: Partial<Record<TipoIndicador, number>> = {};
+    for (const i of instancias) c[i.tipo] = (c[i.tipo] ?? 0) + 1;
+    return c;
+  }, [instancias]);
   const config = useMemo(() => normalizarConfig(layout.configIndicadores), [layout.configIndicadores]);
   const desenhos = useMemo(() => (simbolo ? validarDesenhos(layout.desenhos?.[simbolo]) : []), [layout.desenhos, simbolo]);
   const favoritos = useMemo(() => layout.favoritos ?? [], [layout.favoritos]);
@@ -484,6 +495,7 @@ export function Terminal() {
       aoMudarSom={setSom}
       config={config}
       aoConfigurarIndicadores={() => setConfigAberta(true)}
+      aoAbrirIndicadores={() => setIndicadoresAberto(true)}
       ima={ima}
       aoMudarIma={(v) => salvar({ ima: v })}
       podeDesfazer={historicoAtual?.podeDesfazer ?? false}
@@ -514,6 +526,14 @@ export function Terminal() {
     </div>
   ) : (
     <div className="relative flex min-h-0 flex-1 flex-col">
+      {indicadoresAberto && (
+        <DialogoIndicadores
+          contagem={contagemInstancias}
+          diario={TEMPOS_DIARIOS.includes(tempoGrafico)}
+          aoAdicionar={(t) => salvar({ instanciasIndicadores: [...instancias, novaInstancia(t, `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`)].slice(0, MAX_INSTANCIAS) })}
+          aoFechar={() => setIndicadoresAberto(false)}
+        />
+      )}
       {objetosAberto && (
         <PainelObjetos desenhos={simboloExibido === simbolo ? desenhos : SEM_DESENHOS} selecionado={selecionado} aoSelecionar={setSelecionado} aoMudar={mudarDesenhos} aoFechar={() => setObjetosAberto(false)} />
       )}
@@ -546,6 +566,8 @@ export function Terminal() {
         aoCriarDesenho={adicionarDesenho}
         aoMudarDesenhos={mudarDesenhos}
         aoTerminarDesenho={() => setFerramenta("cursor")}
+        instancias={instancias}
+        aoMudarInstancias={(l) => salvar({ instanciasIndicadores: l })}
         selecionado={selecionado}
         aoSelecionar={setSelecionado}
         buscarHistorico={buscarHistorico}
