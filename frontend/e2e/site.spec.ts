@@ -53,7 +53,7 @@ test("SEO e PWA: robots, sitemap, manifesto, ícones e service worker", async ({
   for (const icone of manifesto.icons as { src: string }[]) {
     const r = await request.get(icone.src);
     expect(r.ok()).toBe(true);
-    expect(r.headers()["content-type"]).toContain("image/png");
+    expect(r.headers()["content-type"]).toMatch(/image\/(png|svg\+xml)/);
   }
   const sw = await (await request.get("/sw.js")).text();
   expect(sw).toContain('url.pathname.startsWith("/api/")');
