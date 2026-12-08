@@ -30,8 +30,8 @@ from sinais.negocio.mercadopago import (
     PagamentoMp,
     PortaPagamentos,
     assinatura_webhook_valida,
-    webhook_recente,
     mapear_status,
+    webhook_recente,
 )
 from sinais.negocio.modelos import (
     REVERTIDOS,

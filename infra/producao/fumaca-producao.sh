@@ -121,6 +121,7 @@ echo "== backup e restauração"
 arquivo=$("${COMPOSE[@]}" exec -T backup /usr/local/bin/backup.sh agora | tail -n1)
 echo "backup: $arquivo"
 case "$arquivo" in *.dump.enc) ;; *) falha "backup sem a extensão .enc (cifra)" ;; esac
+# shellcheck disable=SC2016  # $1 expande dentro do contêiner
 "${COMPOSE[@]}" exec -T backup sh -c 'head -c 5 "$1" | grep -q PGDMP' _ "$arquivo" && falha "backup em claro (PGDMP)"
 "${COMPOSE[@]}" exec -T backup cat /backups/ultimo.json
 infra/producao/restaurar.sh "$(basename "$arquivo")" --sim

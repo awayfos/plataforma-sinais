@@ -43,6 +43,7 @@ info "Restaurando $arquivo"
 # Arquivos .enc são decifrados na hora (SINAIS_BACKUP_SENHA do contêiner); nada em claro vai ao disco.
 case "$arquivo" in
   *.enc)
+    # shellcheck disable=SC2016  # $1 e $2 expandem dentro do contêiner
     "${COMPOSE[@]}" exec -T backup sh -c \
       'openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:SINAIS_BACKUP_SENHA -in "/backups/$1" | pg_restore --no-owner -d "$2"' \
       _ "$arquivo" "$db" || true ;;
