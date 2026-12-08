@@ -1,4 +1,4 @@
-// Service worker da Plataforma Sinais: só o necessário para instalar como app e ter uma página
+// Service worker da RAVORA: só o necessário para instalar como app e ter uma página
 // "sem conexão". NUNCA guarda respostas da /api (dados da conta, preços, sinais): elas vão sempre
 // direto para a rede. Arquivos estáticos versionados do Next (/_next/static) ficam em cache.
 const VERSAO = "sinais-v1";

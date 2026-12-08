@@ -9,7 +9,7 @@ export default function LayoutConta({ children }: { children: React.ReactNode })
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="flex h-12 shrink-0 items-center gap-4 border-b border-borda bg-painel px-4">
-        <Link href="/" aria-label="Plataforma Sinais — início">
+        <Link href="/" aria-label="RAVORA — início">
           <Marca />
         </Link>
         <nav aria-label="Conta" className="ml-auto flex items-center gap-1 text-[13px]">

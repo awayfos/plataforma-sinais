@@ -67,7 +67,7 @@ export function Pwa() {
       <p className="font-semibold">Adicionar à tela inicial</p>
       <p className="mt-1 text-suave">
         {evento
-          ? "Instale a Plataforma Sinais como um app: abre mais rápido e em tela cheia."
+          ? "Instale a RAVORA como um app: abre mais rápido e em tela cheia."
           : "No iPhone: toque em Compartilhar (o quadrado com a seta) e depois em “Adicionar à Tela de Início”."}
       </p>
       <div className="mt-3 flex justify-end gap-2">

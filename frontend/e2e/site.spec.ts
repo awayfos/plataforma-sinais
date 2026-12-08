@@ -5,7 +5,7 @@ import { simularSitePublico } from "./site-mocks";
 test("landing para visitante: proposta, recursos, preços e perguntas", async ({ page }) => {
   await simularSitePublico(page);
   await page.goto("/");
-  await expect(page).toHaveTitle(/Plataforma Sinais/);
+  await expect(page).toHaveTitle(/RAVORA/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Leia o mercado com clareza");
   await expect(page.getByRole("heading", { name: "Gráfico tick a tick idêntico à Binance" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Sinais só quando comprovados" })).toBeVisible();

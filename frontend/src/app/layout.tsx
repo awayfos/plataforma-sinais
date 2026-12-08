@@ -10,12 +10,12 @@ const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500", "600"],
 
 export const metadata: Metadata = {
   metadataBase: new URL(URL_SITE),
-  title: { default: "Plataforma Sinais", template: "%s · Plataforma Sinais" },
+  title: { default: "RAVORA", template: "%s · RAVORA" },
   description: "Análise de mercado de cripto ao vivo e educação, com sinais só quando comprovados.",
-  applicationName: "Plataforma Sinais",
-  appleWebApp: { capable: true, title: "Sinais", statusBarStyle: "black-translucent" },
+  applicationName: "RAVORA",
+  appleWebApp: { capable: true, title: "RAVORA", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
-  openGraph: { type: "website", locale: "pt_BR", siteName: "Plataforma Sinais" },
+  openGraph: { type: "website", locale: "pt_BR", siteName: "RAVORA" },
   twitter: { card: "summary_large_image" },
 };
 

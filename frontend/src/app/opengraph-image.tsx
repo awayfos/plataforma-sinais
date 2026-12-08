@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "Plataforma Sinais — análise de mercado de cripto ao vivo, com honestidade";
+export const alt = "RAVORA — análise de mercado de cripto ao vivo, com honestidade";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -25,7 +25,7 @@ export default function ImagemOg() {
             <path d="M7 21l5-6 4 3 7-9" fill="none" stroke="#d6ad5c" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           <div style={{ fontSize: 40, fontWeight: 600, display: "flex" }}>
-            Plataforma<span style={{ color: "#d6ad5c", marginLeft: 12 }}>Sinais</span>
+            RAVORA
           </div>
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>

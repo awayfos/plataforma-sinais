@@ -3,7 +3,7 @@ import { TabelaPrecos } from "@/components/site/TabelaPrecos";
 
 export const metadata: Metadata = {
   title: "Preços",
-  description: "Planos da Plataforma Sinais: pagamento por Pix, sem renovação automática e sem fidelidade.",
+  description: "Planos da RAVORA: pagamento por Pix, sem renovação automática e sem fidelidade.",
   alternates: { canonical: "/precos" },
 };
 

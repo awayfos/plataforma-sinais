@@ -4,7 +4,7 @@ import { TabelaPrecos } from "@/components/site/TabelaPrecos";
 import { botao } from "@/components/ui/estilos";
 
 export const metadata: Metadata = {
-  title: { absolute: "Plataforma Sinais — análise de mercado de cripto ao vivo, com honestidade" },
+  title: { absolute: "RAVORA — análise de mercado de cripto ao vivo, com honestidade" },
   description:
     "Análise ao vivo de Bitcoin e Ethereum, gráfico tick a tick idêntico à Binance, diário de operações, gestão de risco e cursos. Sinais só quando comprovados, com histórico público.",
   alternates: { canonical: "/" },

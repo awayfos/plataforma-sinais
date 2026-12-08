@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Plataforma Sinais",
-    short_name: "Sinais",
+    name: "RAVORA",
+    short_name: "RAVORA",
     description: "Análise de mercado de cripto ao vivo, com honestidade.",
     lang: "pt-BR",
     start_url: "/terminal",

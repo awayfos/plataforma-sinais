@@ -7,7 +7,7 @@ export default function Privacidade() {
   return (
     <TextoLegal titulo="Política de Privacidade" versao="2026-12-01-rascunho">
       <p>
-        Esta Política explica como tratamos dados pessoais na Plataforma Sinais, conforme a Lei Geral de Proteção de Dados
+        Esta Política explica como tratamos dados pessoais na RAVORA, conforme a Lei Geral de Proteção de Dados
         (Lei nº 13.709/2018 — LGPD).
       </p>
       <h2>1. Controlador e encarregado</h2>

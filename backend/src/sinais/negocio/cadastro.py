@@ -32,7 +32,7 @@ VERSAO_TERMOS = "2026-12-01-rascunho"
 VERSAO_PRIVACIDADE = "2026-12-01-rascunho"
 TIPO_VERIFICACAO = "verificacao"
 TIPO_REDEFINICAO = "redefinicao"
-NOME_PRODUTO = "Plataforma Sinais"
+NOME_PRODUTO = "RAVORA"
 
 
 def _h(texto: str) -> str:

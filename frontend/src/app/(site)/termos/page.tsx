@@ -8,7 +8,7 @@ export default function Termos() {
   return (
     <TextoLegal titulo="Termos de Uso" versao="2026-12-01-rascunho">
       <p>
-        Estes Termos regulam o uso da Plataforma Sinais (&quot;Plataforma&quot;), oferecida por <strong>[RAZÃO SOCIAL]</strong>,
+        Estes Termos regulam o uso da RAVORA (&quot;Plataforma&quot;), oferecida por <strong>[RAZÃO SOCIAL]</strong>,
         inscrita no CNPJ <strong>[CNPJ]</strong>, com sede em <strong>[ENDEREÇO]</strong> (&quot;nós&quot;). Ao criar uma conta você
         declara ter lido e aceitado estes Termos, a <Link href="/privacidade" className="text-ouro">Política de Privacidade</Link> e
         o <Link href="/aviso-de-risco" className="text-ouro">Aviso de Risco</Link>.

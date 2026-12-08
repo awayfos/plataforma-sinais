@@ -13,7 +13,7 @@ export function CabecalhoSite() {
   return (
     <header className="sticky top-0 z-40 border-b border-borda/70 bg-fundo/85 backdrop-blur">
       <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-6 px-4">
-        <Link href="/" aria-label="Plataforma Sinais — início" className="shrink-0">
+        <Link href="/" aria-label="RAVORA — início" className="shrink-0">
           <Marca />
         </Link>
         <nav aria-label="Site" className="hidden items-center gap-1 md:flex">

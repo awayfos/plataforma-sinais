@@ -124,7 +124,7 @@ class ServicoPagamentos:
             pix = await mp.criar_pix(
                 referencia=p.referencia,
                 valor_centavos=p.valor_centavos,
-                descricao=f"Plataforma Sinais — {plano.nome} ({plano.duracao_dias} dias)",
+                descricao=f"RAVORA — {plano.nome} ({plano.duracao_dias} dias)",
                 email=ctx.usuario.email,
                 nome=ctx.usuario.nome,
                 expira_em=expira,

@@ -1,4 +1,4 @@
-# Colocar a Plataforma Sinais no ar (produção)
+# Colocar a RAVORA no ar (produção)
 
 Guia passo a passo para quem não é técnico. No fim você terá o site em `https://seu-endereco`, com HTTPS,
 backup diário, cadastro de clientes e pagamento por Pix. Reserve umas 2 horas na primeira vez.
@@ -196,7 +196,7 @@ ligar, use um provedor SMTP. Exemplo com o **Brevo** (grátis até 300 e-mails/d
    SINAIS_SMTP_PORTA=587
    SINAIS_SMTP_USUARIO=<login SMTP do Brevo>
    SINAIS_SMTP_SENHA=<chave SMTP do Brevo>
-   SINAIS_SMTP_REMETENTE=Plataforma Sinais <nao-responda@seudominio.com.br>
+   SINAIS_SMTP_REMETENTE=RAVORA <nao-responda@seudominio.com.br>
    SINAIS_SMTP_SEGURANCA=starttls
    ```
 3. Aplique: `sudo /opt/plataforma-sinais/infra/producao/atualizar.sh --sem-git`.
