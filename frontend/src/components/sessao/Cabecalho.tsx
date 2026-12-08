@@ -34,7 +34,7 @@ export function Cabecalho() {
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-4 border-b border-borda bg-painel px-3 sm:px-4">
-      <Link href="/terminal" aria-label="Plataforma Sinais — Terminal" className="shrink-0">
+      <Link href="/terminal" aria-label="RAVORA — Terminal" className="shrink-0">
         <span className="hidden sm:inline">
           <Marca />
         </span>

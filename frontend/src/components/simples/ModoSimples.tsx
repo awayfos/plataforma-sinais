@@ -125,7 +125,7 @@ export function ModoSimples() {
       ))}
       <div className="flex flex-col gap-3.5 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-x-8 lg:gap-y-5">
         <header className="flex items-center justify-between lg:col-span-2">
-          <h1 className="text-[15px] font-bold text-texto lg:text-lg">Plataforma Sinais</h1>
+          <h1 className="text-[15px] font-bold text-texto lg:text-lg">RAVORA</h1>
           <AlternadorSimples />
         </header>
 

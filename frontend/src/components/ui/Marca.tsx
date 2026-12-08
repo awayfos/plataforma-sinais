@@ -7,7 +7,7 @@ export function Marca({ compacta = false }: { compacta?: boolean }) {
       </svg>
       {!compacta && (
         <span className="text-sm font-semibold tracking-tight text-texto">
-          Plataforma <span className="text-ouro">Sinais</span>
+          <span className="text-ouro">RAVORA</span>
         </span>
       )}
     </span>

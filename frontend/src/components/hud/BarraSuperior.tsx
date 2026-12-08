@@ -72,9 +72,9 @@ export function BarraSuperior({
 
   return (
     <header className="flex h-[52px] shrink-0 items-center gap-3 border-b border-borda bg-painel px-3 lg:gap-4">
-      <Link href="/terminal" aria-label="Plataforma Sinais — Terminal" className="flex shrink-0 items-center gap-2 text-sm font-bold text-texto">
+      <Link href="/terminal" aria-label="RAVORA — Terminal" className="flex shrink-0 items-center gap-2 text-sm font-bold text-texto">
         <span className="size-[22px] rounded-md bg-[#2962ff]" aria-hidden="true" />
-        <span className="hidden min-[1500px]:inline">Plataforma Sinais</span>
+        <span className="hidden min-[1500px]:inline">RAVORA</span>
       </Link>
       <nav aria-label="Principal" className="hidden items-center gap-0.5 min-[1100px]:flex">
         {rotas.map((r) => {

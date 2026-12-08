@@ -1,4 +1,4 @@
-# PROGRESSO — Plataforma de Inteligência para Opções Binárias
+# PROGRESSO — RAVORA, Plataforma de Inteligência para Opções Binárias
 
 Documento central para retomar o desenvolvimento sem perder decisões. Atualizado ao fim de cada fase e a cada decisão importante.
 

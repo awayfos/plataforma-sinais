@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Backend local da Plataforma Sinais pelo Docker Compose (passo a passo em docs/COMO-RODAR-LOCAL.md).
+# Backend local da RAVORA pelo Docker Compose (passo a passo em docs/COMO-RODAR-LOCAL.md).
 #
 #   infra/dev.sh subir              cria o .env (se faltar), sobe tudo e espera a API responder
 #   infra/dev.sh admin EMAIL [NOME] cria/redefine o admin e mostra a URI do autenticador (2FA)

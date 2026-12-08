@@ -7,7 +7,7 @@ const sans = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"], v
 const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--fonte-mono" });
 
 export const metadata: Metadata = {
-  title: { default: "Plataforma Sinais", template: "%s · Plataforma Sinais" },
+  title: { default: "RAVORA", template: "%s · RAVORA" },
   description: "Análise de mercado e sinais validados estatisticamente.",
   robots: { index: false, follow: false },
 };
