@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { GraficoIlustracao } from "@/components/landing/GraficoIlustracao";
+import { AvisoSemSinais } from "@/components/landing/AvisoSemSinais";
 import { PlanosLanding } from "@/components/landing/Planos";
 import { RodapeLanding, TopoLanding } from "@/components/landing/Estrutura";
 
 export const metadata: Metadata = {
   title: { absolute: "RAVORA — o mercado fala, a RAVORA traduz" },
   description:
-    "Análise ao vivo de Bitcoin e Ethereum, gráfico tick a tick idêntico à Binance, leitura da IA, diário de operações e gestão de risco. Sinais só quando comprovados, com histórico público.",
+    "Análise ao vivo de Bitcoin e Ethereum, gráfico tick a tick idêntico à Binance, leitura da IA, diário de operações e gestão de risco. Sinais só quando comprovados; quando houver sinais, o histórico será público.",
   alternates: { canonical: "/" },
 };
 
@@ -15,7 +16,7 @@ const PROVAS = [
   ["Tick a tick", "conferido contra as velas oficiais da Binance"],
   ["2 anos de testes", "cada estratégia medida em dados reais"],
   ["Meses novos", "sinal só vale se provar onde a IA nunca viu"],
-  ["Histórico público", "vitórias e derrotas, sem esconder nada"],
+  ["Histórico público", "quando um sinal for publicado, entra com vitórias e derrotas"],
 ];
 
 const PERGUNTAS = [
@@ -129,9 +130,9 @@ export default function Inicio() {
               </Exemplo>
             </article>
             <article className="card">
-              <span className="kick">Mente da IA</span>
-              <h3>Ela observa, decide e aprende</h3>
-              <p>A IA faz operações simuladas, confere cada uma pelo preço do vencimento e ajusta o que funciona. Tudo registrado, nada escondido.</p>
+              <span className="kick">IA em pesquisa</span>
+              <h3>Ela estuda o mercado em modo sombra</h3>
+              <p>A IA aprende em modo sombra: faz operações simuladas e confere cada uma pelo preço do vencimento. Os resultados são publicados na transparência.</p>
               <Exemplo>
                 <div className="mono" style={{ color: "#9aa3b5" }}>02:52 · observando resistência (4º toque)</div>
                 <div className="mono" style={{ color: "#ff6b66" }}>02:53 · simulação: VENDA 15m · entrada 60.255</div>
@@ -141,7 +142,7 @@ export default function Inicio() {
             <article className="card">
               <span className="kick">Modo simples</span>
               <h3>Só o que fazer agora</h3>
-              <p>Para quem não quer análise: comprar, vender ou esperar — com a janela de entrada e o histórico real de cada sinal.</p>
+              <p>Para quem não quer análise: comprar, vender ou esperar — e, quando houver sinal, com a janela de entrada.</p>
               <div className="tres" aria-label="Os três estados do Modo Simples">
                 <div style={{ color: "#c3c8d2" }}>ESPERAR</div>
                 <div style={{ color: "#26d07c" }}>COMPRAR</div>
@@ -177,8 +178,9 @@ export default function Inicio() {
               <h2 id="titulo-transp" className="marca">Enquanto outros vendem sinais, a gente mede.</h2>
               <p>
                 Cada estratégia passa por testes rígidos em dados reais e precisa se confirmar em meses novos antes de virar
-                sinal. Se não passa, você vê ESPERAR — e o motivo. Todo sinal publicado fica no histórico, com acertos e erros.
+                sinal. Se não passa, você vê ESPERAR — e o motivo. Quando um sinal for publicado, ele entra no histórico público, com vitórias e derrotas.
               </p>
+              <AvisoSemSinais />
               <Link href="/transparencia" className="mais">
                 Ver as estatísticas públicas →
               </Link>

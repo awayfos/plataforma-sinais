@@ -6,7 +6,7 @@ const LINKS = [
   { href: "/#recursos", rotulo: "Recursos" },
   { href: "/precos", rotulo: "Preços" },
   { href: "/transparencia", rotulo: "Transparência" },
-  { href: "/#perguntas", rotulo: "Perguntas" },
+  { href: "/#faq", rotulo: "Perguntas" },
 ];
 
 export function CabecalhoSite() {
