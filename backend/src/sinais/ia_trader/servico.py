@@ -7,7 +7,7 @@ import json
 from collections import deque
 from collections.abc import Awaitable, Callable, Sequence
 from decimal import Decimal
-from typing import Protocol
+from typing import Any, Protocol
 
 from sinais.api.esquemas import Analise, SituacoesAgora
 from sinais.core.dominio import Direcao
@@ -28,26 +28,26 @@ _M = 60_000
 
 
 class Feed(Protocol):
-    async def publicar(self, pensamento: dict) -> None: ...
+    async def publicar(self, pensamento: dict[str, Any]) -> None: ...
 
 
 class LeitorFeed(Protocol):
-    async def recentes(self, n: int, simbolo: str | None = None) -> list[dict]: ...
+    async def recentes(self, n: int, simbolo: str | None = None) -> list[dict[str, Any]]: ...
 
 
 class FeedMemoria:
     def __init__(self, maximo: int = 2000) -> None:
-        self.itens: deque[dict] = deque(maxlen=maximo)
+        self.itens: deque[dict[str, Any]] = deque(maxlen=maximo)
 
-    async def publicar(self, pensamento: dict) -> None:
+    async def publicar(self, pensamento: dict[str, Any]) -> None:
         self.itens.append(pensamento)
 
-    async def recentes(self, n: int, simbolo: str | None = None) -> list[dict]:
+    async def recentes(self, n: int, simbolo: str | None = None) -> list[dict[str, Any]]:
         todos = [p for p in reversed(self.itens) if simbolo in (None, p["simbolo"])]
         return todos[:n]
 
 
-def pensamento_dict(p: Pensamento) -> dict:
+def pensamento_dict(p: Pensamento) -> dict[str, Any]:
     return {
         "t": p.t, "simbolo": p.simbolo, "decisao": p.decisao, "direcao": p.direcao,
         "pontuacao": p.pontuacao, "limiar": p.limiar, "pesos_versao": p.pesos_versao,
@@ -187,5 +187,5 @@ class ServicoIATrader:
         return escolhido
 
 
-def carregar_pensamento(texto: str) -> dict:
+def carregar_pensamento(texto: str) -> dict[str, Any]:
     return json.loads(texto)  # type: ignore[no-any-return]

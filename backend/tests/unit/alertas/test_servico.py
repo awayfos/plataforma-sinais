@@ -1,5 +1,6 @@
 import asyncio
 from collections import Counter
+from typing import Any
 
 import pytest
 from pydantic import ValidationError
@@ -19,8 +20,8 @@ def servico() -> ServicoAlertas:
     return ServicoAlertas(RepositorioAlertasMemoria(), limitar, lambda: 1_000)
 
 
-def novo(**kw: object) -> NovoAlerta:
-    base = {
+def novo(**kw: Any) -> NovoAlerta:
+    base: dict[str, Any] = {
         "simbolo": "BTCUSDT",
         "tipo": "preco",
         "parametros": {"nivel": 47000.0, "sentido": "acima"},
@@ -86,7 +87,7 @@ def test_limite_de_alertas_ativos_e_taxa_de_criacao() -> None:
         {"simbolo": "BTCUSDT", "tipo": "outro", "parametros": {}},
     ],
 )
-def test_parametros_invalidos_sao_recusados(corpo: dict) -> None:
+def test_parametros_invalidos_sao_recusados(corpo: dict[str, Any]) -> None:
     with pytest.raises(ValidationError):
         NovoAlerta.model_validate(corpo)
 

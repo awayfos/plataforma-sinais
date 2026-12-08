@@ -18,6 +18,7 @@ from sinais.api.esquemas_ia import (
     OperacaoIASaida,
     PensamentoIA,
     PesosIA,
+    RazaoIA,
 )
 from sinais.core.dominio import Expiracao
 from sinais.corretoras.regras import EXNOVA
@@ -61,7 +62,7 @@ async def operacoes(
             pontuacao=o.pontuacao,
             p_prevista=o.p_prevista,
             pesos_versao=o.pesos_versao,
-            razoes=o.razoes,
+            razoes=[RazaoIA(**r) for r in o.razoes],
             texto=o.texto,
         )  # fmt: skip
         for o in await s.ia.operacoes(limite)

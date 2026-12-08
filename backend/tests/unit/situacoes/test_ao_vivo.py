@@ -2,6 +2,7 @@
 
 import json
 import re
+from typing import Any
 
 import pytest
 
@@ -16,7 +17,7 @@ M = 60_000
 T = 1_795_575_600_000
 
 
-def _quadro(*linhas: dict) -> object:
+def _quadro(*linhas: dict[str, Any]) -> Any:
     return quadro_eventos(list(linhas))
 
 

@@ -8,6 +8,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import combinations
+from typing import Any
 
 from sinais.backtest.metricas import wilson
 from sinais.core.dominio import Expiracao
@@ -21,7 +22,7 @@ class OperacaoIA:
     simbolo: str
     direcao: int  # +1 compra, −1 venda (papel)
     expiracao: Expiracao
-    razoes: list[dict]  # {id, sinal, forca, texto, peso?}
+    razoes: list[dict[str, Any]]  # {id, sinal, forca, texto, peso?}
     pontuacao: float
     p_prevista: float
     pesos_versao: int

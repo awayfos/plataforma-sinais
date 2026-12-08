@@ -1,6 +1,7 @@
 import asyncio
 import json
 from decimal import Decimal
+from typing import Any
 
 from sinais.core.dominio import Expiracao
 from sinais.ia_trader.armazem import RepositorioIAMemoria
@@ -18,7 +19,7 @@ def evento() -> dict[str, str]:
     return {"analise": a.model_dump_json(), "simbolo": a.simbolo, "t": str(a.t)}
 
 
-def montar(ticks=None):
+def montar(ticks: Any = None) -> tuple[Any, Any, Any, Any, Any]:
     repo, sinais, feed = RepositorioIAMemoria(), RepositorioSinaisMemoria(), FeedMemoria()
     relogio = {"t": DECISAO}
     s = ServicoIATrader(repo, sinais, feed, lambda: relogio["t"], ticks)

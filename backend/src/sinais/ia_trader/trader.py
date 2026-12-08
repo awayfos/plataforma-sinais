@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from sinais.core.dominio import Direcao, Expiracao
 from sinais.corretoras.regras import EXNOVA
@@ -55,7 +55,7 @@ class Pensamento:
     limiar: float
     pesos_versao: int
     contexto: str
-    razoes: tuple[dict, ...]  # id, texto, sinal, forca, peso, contribuicao
+    razoes: tuple[dict[str, Any], ...]  # id, texto, sinal, forca, peso, contribuicao
     texto: str
 
 

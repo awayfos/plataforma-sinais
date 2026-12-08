@@ -1,3 +1,5 @@
+# mypy: ignore-errors
+# Dublês e internos da pesquisa sem tipagem útil; o que importa é o teste de paridade.
 """T1/T2/T3 ao vivo: paridade do vetor de features com a pesquisa e comportamento em sombra."""
 
 import numpy as np

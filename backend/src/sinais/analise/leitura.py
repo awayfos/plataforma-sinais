@@ -40,7 +40,12 @@ if TYPE_CHECKING:
 
 AVISO = "Leitura descritiva — não é sinal"
 
-PESOS_TEMPO = {"1m": 0.1, "5m": 0.2, "15m": 0.3, "1h": 0.4}
+PESOS_TEMPO: dict[Literal["1m", "5m", "15m", "1h"], float] = {
+    "1m": 0.1,
+    "5m": 0.2,
+    "15m": 0.3,
+    "1h": 0.4,
+}
 PESO_T, PESO_E, PESO_P, PESO_R = 0.35, 0.25, 0.20, 0.20
 LIMIAR_NEUTRO, LIMIAR_FRACO, LIMIAR_MODERADO = 0.15, 0.35, 0.6
 FAIXA_ATR_15M = 0.5  # S/R a menos de 0,5 ATR(15m) um do outro formam uma faixa só
@@ -231,8 +236,8 @@ def ler(a: Analise) -> Leitura:
 
     a_favor: list[str] = []
     contra: list[str] = []
-    for lado, texto in itens:
-        (a_favor if d != 0 and lado == d else contra).append(texto)
+    for lado_item, texto_item in itens:
+        (a_favor if d != 0 and lado_item == d else contra).append(texto_item)
 
     # --- notas que não apontam para um lado
     lateral_com_adx = a.price_action.lateral and adx is not None and adx >= ADX_FORTE
@@ -290,7 +295,9 @@ def ler(a: Analise) -> Leitura:
             else 0
         )
         nivel = max(0, nivel - contradicoes)
-    confianca: Literal["baixa", "media", "alta"] = ("baixa", "media", "alta")[nivel]  # type: ignore[assignment]
+    confianca: Literal["baixa", "media", "alta"] = (
+        "alta" if nivel >= 2 else "media" if nivel == 1 else "baixa"
+    )
 
     return Leitura(
         vies=vies,

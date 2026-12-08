@@ -3,6 +3,7 @@
 import copy
 import math
 from decimal import Decimal
+from typing import Any
 
 import pytest
 
@@ -29,8 +30,8 @@ T0 = 1_795_575_600_000  # alinhado a 1 h
 M = 60_000
 
 
-def analise_baixa(**sobre: object) -> e.Analise:
-    base: dict[str, object] = {
+def analise_baixa(**sobre: Any) -> e.Analise:
+    base: dict[str, Any] = {
         "simbolo": "BTCUSDT",
         "t": T0 + 52 * M,
         "preco": "47411.20",
@@ -151,7 +152,7 @@ def test_prequencial_atualizar_nao_muda_a_pontuacao_registrada_antes() -> None:
     assert op.p_prevista == registrado  # a previsão guardada é a de antes da atualização
 
 
-def rs_dict(rs: list) -> list[dict]:
+def rs_dict(rs: list[Any]) -> list[dict[str, Any]]:
     return [{"id": r.id, "sinal": r.sinal, "forca": r.forca, "texto": r.texto} for r in rs]
 
 
@@ -164,7 +165,7 @@ def test_limiar_por_frequencia_nao_olha_resultados() -> None:
     assert limiar_por_frequencia([], alvo_por_dia=48) == LIMIAR_INICIAL
 
 
-def _op(i: int, res: str, ids: list[str], direcao: int = -1) -> OperacaoIA:
+def _op(i: int, res: str | None, ids: list[str], direcao: int = -1) -> OperacaoIA:
     rs = [{"id": x, "sinal": direcao, "forca": 1.0, "texto": x} for x in ids]
     return OperacaoIA(f"id{i}", "BTCUSDT", direcao, Expiracao.M15, rs, 2.5, 0.6, 0, res)
 
