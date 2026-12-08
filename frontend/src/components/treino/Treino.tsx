@@ -208,7 +208,7 @@ export function Treino() {
               {revelacao ? (
                 <>Trecho de {formatarDataHora(revelacao.corte_t)} (horário de Brasília). </>
               ) : (
-                <>Data oculta até a resposta; preços e volume normalizados (entrada = 100). </>
+                <>Data oculta até a resposta. Preços e volume normalizados (entrada = 100). </>
               )}
               Preço de entrada: <span className="num text-texto">{formatarPreco(revelacao?.preco_entrada ?? rodada.preco_entrada)}</span> (fechamento do último
               candle visível).

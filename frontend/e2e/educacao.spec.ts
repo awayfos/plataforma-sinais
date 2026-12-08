@@ -127,18 +127,19 @@ test("/treino: passado primeiro, futuro só depois da resposta", async ({ page, 
     wilson_sup: null, payout: 0.86, equilibrio: 0.5376, valor_esperado: null, sequencia_atual: 0, melhor_sequencia: 0, veredito: "sem_dados",
   };
   const vencimentos = { "5m": T + 5 * M, "15m": T + 15 * M, "30m": T + 30 * M };
+  const relativos = { "5m": 5 * M, "15m": 15 * M, "30m": 30 * M };
   let respostas = 0;
   await page.route("**/api/treino/**", async (route) => {
     const caminho = new URL(route.request().url()).pathname;
     if (caminho === "/api/treino/estatisticas") return json(route, 200, estat);
     if (caminho === "/api/treino/rodadas") {
-      return json(route, 201, { id: 1, simbolo: "BTCUSDT", tg: "1m", corte_t: T, preco_entrada: "43012.00", candles: velas(120, T - 120 * M), vencimentos });
+      return json(route, 201, { id: 1, simbolo: "BTCUSDT", tg: "1m", preco_entrada: "100", candles: velas(120, -120 * M), vencimentos: relativos });
     }
     if (caminho === "/api/treino/rodadas/1/resposta") {
       respostas += 1;
       if (respostas > 1) return json(route, 409, { erro: { codigo: "rodada_respondida", mensagem: "Esta rodada já foi respondida." } });
       return json(route, 200, {
-        id: 1, decisao: "COMPRA", expiracao: "15m", vencimento_t: T + 15 * M, preco_entrada: "43012.00", preco_vencimento: "43050.00",
+        id: 1, decisao: "COMPRA", expiracao: "15m", corte_t: T, vencimento_t: T + 15 * M, preco_entrada: "43012.00", candles: velas(120, T - 120 * M), preco_vencimento: "43050.00",
         resultado: "WIN", finais: { "5m": "42990.00", "15m": "43050.00", "30m": "43100.00" }, vencimentos, futuro: velas(33, T),
         analise: { resumo: ["Tendência de alta em 1m e 5m (teste)"] },
         estatisticas: { ...estat, rodadas: 1, operadas: 1, vitorias: 1, taxa: 1, wilson_inf: 0.2065, wilson_sup: 1, veredito: "amostra_pequena", sequencia_atual: 1, melhor_sequencia: 1 },

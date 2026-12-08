@@ -16,9 +16,10 @@ const ESTAT = {
   sequencia_atual: 0, melhor_sequencia: 0, veredito: "sem_dados",
 };
 const RODADA = {
-  id: 7, simbolo: "BTCUSDT", tg: "1m", corte_t: T, preco_entrada: "100.40",
-  candles: velas(60, T - 60 * M), vencimentos: { "5m": T + 5 * M, "15m": T + 15 * M, "30m": T + 30 * M },
+  id: 7, simbolo: "BTCUSDT", tg: "1m", preco_entrada: "100",
+  candles: velas(60, -60 * M), vencimentos: { "5m": 5 * M, "15m": 15 * M, "30m": 30 * M },
 };
+const VENC_ABS = { "5m": T + 5 * M, "15m": T + 15 * M, "30m": T + 30 * M };
 
 describe("modo treino", () => {
   it("mostra só o passado, envia a decisão e revela resultado, futuro, análise e estatísticas", async () => {
@@ -30,9 +31,10 @@ describe("modo treino", () => {
       if (p === "/api/treino/rodadas/7/resposta")
         return {
           corpo: {
-            id: 7, decisao: "VENDA", expiracao: "15m", vencimento_t: T + 15 * M, preco_entrada: "100.40",
+            id: 7, decisao: "VENDA", expiracao: "15m", corte_t: T, vencimento_t: T + 15 * M, preco_entrada: "100.40",
+            candles: velas(60, T - 60 * M),
             preco_vencimento: "99.10", resultado: "WIN", finais: { "5m": "100.90", "15m": "99.10", "30m": null },
-            vencimentos: RODADA.vencimentos, futuro: velas(20, T),
+            vencimentos: VENC_ABS, futuro: velas(20, T),
             analise: { resumo: ["Tendência de baixa em 15m (teste)"] },
             estatisticas: { ...ESTAT, rodadas: 1, operadas: 1, vitorias: 1, taxa: 1, wilson_inf: 0.21, wilson_sup: 1, veredito: "amostra_pequena", sequencia_atual: 1, melhor_sequencia: 1 },
           },
