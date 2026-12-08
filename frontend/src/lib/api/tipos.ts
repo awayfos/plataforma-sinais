@@ -59,6 +59,10 @@ export interface LayoutUsuario {
   simbolo?: string;
   /** Estado do HUD (camadas, painéis, tema); normalizado ao ler (lib/hud/layout.ts). */
   hud?: unknown;
+  /** Modo Simples ligado (false/ausente = Completo, com Essencial/Avançado). */
+  simples?: boolean;
+  /** Modo Simples: avisar quando aparecer COMPRAR ou VENDER (aviso na tela e Notification API). */
+  avisarSinais?: boolean;
 }
 
 export interface Usuario {
@@ -306,6 +310,8 @@ export interface Sinal {
   tolerancia_preco?: number | null;
   /** Fora do contrato v1: preço de referência no momento da decisão. */
   preco_referencia?: Decimal | null;
+  /** Instante do vencimento (relógio do servidor); nulo/ausente em AGUARDAR e em servidores antigos. */
+  vencimento_t?: Ms | null;
 }
 
 /** "TIE" só por compatibilidade com a primeira versão do contrato; o backend envia "EMPATE". */

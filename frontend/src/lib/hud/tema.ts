@@ -31,3 +31,9 @@ export const CORES_GRAFICO: Record<TemaHud, CoresGrafico> = {
 };
 
 export const coresDoTema = (tema: TemaHud): CoresGrafico => CORES_GRAFICO[tema];
+
+/** Cores das etiquetas das camadas no canvas: preenchimento sólido (alta/baixa) e a cor do texto sobre ele. */
+export function coresCamadas(tema: TemaHud): { alta: string; baixa: string; texto: string } {
+  const c = coresDoTema(tema);
+  return { alta: c.alta, baixa: c.baixa, texto: tema === "claro" ? "#ffffff" : "#0b0e13" };
+}

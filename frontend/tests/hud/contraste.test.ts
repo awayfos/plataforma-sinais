@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CORES_GRAFICO } from "@/lib/hud/tema";
+import { coresCamadas, CORES_GRAFICO } from "@/lib/hud/tema";
 
 const css = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf8");
 
@@ -42,3 +42,15 @@ describe("contraste dos tokens (>= 4,5:1)", () => {
     expect(CORES_GRAFICO.escuro.fundo).toBe(TEMAS.escuro["color-fundo"]);
   });
 });
+
+describe("etiquetas das camadas no canvas (>= 4,5:1)", () => {
+  for (const tema of ["escuro", "claro"] as const) {
+    for (const tom of ["alta", "baixa"] as const) {
+      it(`${tema}: texto sobre o preenchimento sólido ${tom}`, () => {
+        const c = coresCamadas(tema);
+        expect(contraste(c.texto, c[tom])).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+  }
+});
+

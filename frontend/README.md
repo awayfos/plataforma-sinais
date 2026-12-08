@@ -1,4 +1,4 @@
-# Frontend — Plataforma Sinais
+# Frontend — RAVORA
 
 Next.js 16 (App Router) + React 19 + TypeScript estrito + Tailwind CSS v4 + TradingView Lightweight Charts 5.
 Toda a interface em português do Brasil. O frontend só fala com `/api` (contrato em `docs/api/contrato-v1.md`).

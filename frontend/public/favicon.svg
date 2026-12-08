@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100" role="img" aria-label="RAVORA">
+  <path d="M50 3 L91 26.5 L91 73.5 L50 97 L9 73.5 L9 26.5 Z" fill="#0b0e13" stroke="#f2f4f8" stroke-width="3.5"/>
+  <g transform="translate(22 22) scale(0.56)">
+    <path d="M18 88V12h32c16 0 25 9 25 22 0 11-7 18-16 20l18 34H59L43 57H34v31z" fill="#f2f4f8"/>
+    <path d="M34 27v16h15c5 0 8-3 8-8s-3-8-8-8z" fill="#0b0e13"/>
+  </g>
+  <line x1="64" y1="62" x2="64" y2="80" stroke="#26d07c" stroke-width="1.8"/>
+  <rect x="61.5" y="65" width="5" height="11" fill="#26d07c"/>
+  <line x1="71" y1="52" x2="71" y2="74" stroke="#26d07c" stroke-width="1.8"/>
+  <rect x="68.5" y="56" width="5" height="13" fill="#26d07c"/>
+  <line x1="78" y1="40" x2="78" y2="66" stroke="#f5b400" stroke-width="1.8"/>
+  <rect x="75.5" y="44" width="5" height="16" fill="#f5b400"/>
+</svg>

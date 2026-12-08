@@ -38,7 +38,7 @@ def criar_app(servicos: Servicos) -> FastAPI:
                 await tarefa
 
     app = FastAPI(
-        title="Plataforma Sinais — API",
+        title="RAVORA — API",
         version=VERSAO_API,
         lifespan=ciclo,
         openapi_url="/api/openapi.json" if servicos.documentacao else None,

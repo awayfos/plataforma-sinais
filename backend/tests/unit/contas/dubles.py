@@ -57,7 +57,7 @@ class TotpFalso:
         return None
 
     def uri(self, segredo: str, email: str) -> str:
-        return f"otpauth://totp/Sinais:{email}?secret={segredo}"
+        return f"otpauth://totp/RAVORA:{email}?secret={segredo}"
 
 
 @dataclass

@@ -1,15 +1,10 @@
-export function Marca({ compacta = false }: { compacta?: boolean }) {
+/** Marca RAVORA: logotipo (SVG do cliente) + nome em Anton. `compacta` mostra só o logotipo. */
+export function Marca({ compacta = false, className = "" }: { compacta?: boolean; className?: string }) {
   return (
-    <span className="inline-flex items-center gap-2">
-      <svg viewBox="0 0 32 32" aria-hidden="true" className="size-6">
-        <rect width="32" height="32" rx="7" fill="#131922" />
-        <path d="M7 21l5-6 4 3 7-9" fill="none" stroke="#d6ad5c" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-      {!compacta && (
-        <span className="text-sm font-semibold tracking-tight text-texto">
-          Plataforma <span className="text-ouro">Sinais</span>
-        </span>
-      )}
+    <span className={`inline-flex items-center gap-2 ${className}`}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/ravora-logo.svg" alt={compacta ? "RAVORA" : ""} width={28} height={28} data-testid="logo-ravora" className="size-7 shrink-0" />
+      {!compacta && <span className="font-marca text-lg leading-none tracking-wide text-texto">RAVORA</span>}
     </span>
   );
 }

@@ -8,7 +8,7 @@ from typing import Protocol
 from sinais.core.tempo import InstanteMs
 
 PASSO_S = 30
-EMISSOR = "Sinais"
+EMISSOR = "RAVORA"
 
 
 class VerificadorTotp(Protocol):
