@@ -255,6 +255,7 @@ def test_canais_livro_e_negocios_foto_lote_plano_e_limite() -> None:
             )
         )
         app.servicos.livro.adicionar_negocio("BTCUSDT", Neg(1, Dec("100"), Dec("1"), 1000, True))
+        app.servicos.livro.descarregar()  # o laço de 250 ms já enviou o que veio antes
         with app.cliente() as c:
             entrar(c, "ana@exemplo.com", SENHA)
             with c.websocket_connect("/api/ws", headers=cabecalho(c)) as ws:
@@ -292,7 +293,7 @@ def test_livro_e_negocios_contam_no_limite_de_20_canais() -> None:
             canais = [f"candles:BTCUSDT:{tg}" for tg in ("1m", "3m", "5m", "15m", "30m", "1h")]
             canais += ["analise:BTCUSDT", "sinais:BTCUSDT", "preco:BTCUSDT", "ticker:BTCUSDT"]
             canais += [f"{t}:ETHUSDT" for t in ("analise", "sinais", "preco", "ticker")]
-            canais += ["candles:ETHUSDT:1m", "candles:ETHUSDT:5m", "candles:ETHUSDT:15m"]
+            canais += [f"candles:ETHUSDT:{tg}" for tg in ("1m", "5m", "15m", "30m")]
             canais += ["situacoes:BTCUSDT", "livro:BTCUSDT"]
             assert len(canais) == MAX_CANAIS
             for canal in canais:
