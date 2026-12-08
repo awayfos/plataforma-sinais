@@ -11,6 +11,8 @@ test("linha de tendência: dois cliques, mover, trocar a cor na mini-barra e des
   const x = (f: number) => area.x + area.width * f;
   const y = (f: number) => area.y + area.height * f;
 
+  // Sem ímã, a linha passa exatamente pelos pontos clicados (o arraste pelo meio acerta).
+  await page.getByRole("button", { name: "Ímã" }).click();
   // Dois cliques desenham; o desenho nasce selecionado, com a mini-barra.
   await page.getByRole("button", { name: "Linha de tendência" }).click();
   await page.mouse.click(x(0.4), y(0.45));
