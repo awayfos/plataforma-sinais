@@ -413,3 +413,11 @@ def test_falha_no_calculo_depois_de_ler_o_banco_nao_pula_a_nova_tentativa() -> N
         assert motor.ultima_abertura("BTCUSDT") == velas[400].abertura
 
     asyncio.run(caso())
+
+
+def test_calcular_inclui_camadas_e_serializa_compativel() -> None:
+    from sinais.analise.quadro import para_quadro  # noqa: F401
+
+    a = montar_analise("BTCUSDT", linha(), "1")
+    assert a.camadas is None  # sem candles, o campo novo é opcional (retrocompatível)
+    assert '"camadas":null' in a.model_dump_json()

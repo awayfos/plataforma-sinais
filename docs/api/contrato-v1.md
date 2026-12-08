@@ -56,6 +56,12 @@ Ativo desconhecido → `404 ativo_desconhecido`; fora do plano → `403 ativo_na
 
 `Analise = {simbolo, t, preco, tendencia: {"1m"|"5m"|"15m"|"1h": -1|0|1}, forca_tendencia: number|null (ADX), regioes: {resistencia: {preco, distancia_atr, toques}|null, suporte: {...}|null}, estrutura: {ultimo_evento: "BOS_ALTA"|"BOS_BAIXA"|"CHOCH_ALTA"|"CHOCH_BAIXA"|null, topo: number|null, fundo: number|null}, volume: {relativo, pressao_compradora}, indicadores: {rsi, macd_hist, estoc_k, bb_pct, atr}, price_action: {impulso, desaceleracao, lateral: bool}, resumo: string[]}`
 
+**Campo opcional `camadas` (HUD, adicionado de forma retrocompatível; `null` quando a análise não traz candles).** Alimenta as camadas do gráfico, calculadas pelas mesmas funções do motor (`pivos`, `estrutura`, `Niveis`) e só com dados já confirmados (sem vazamento do futuro). Todos os instantes em ms UTC, do candle de 1m:
+
+`camadas = {pivos: [{t, preco, rotulo: "HH"|"HL"|"LH"|"LL"}], eventos: [{tipo: "BOS"|"CHOCH", sentido: 1|-1, preco, t_origem, t}], zonas: [{tipo: "oferta"|"demanda", de, ate, toques, forca: "fraca"|"moderada"|"forte", t_inicio}], regimes: [{t_ini, t_fim, tendencia: 1|-1}]}`
+
+`pivos`: `t` é o candle do pivô (não o da confirmação). `eventos`: linha do nível rompido de `t_origem` (pivô) até `t` (rompimento). `zonas`: faixa de preço (±0,25 ATR em torno do nível), só com 2+ toques, até 3 por lado; `forca` forte >= 4 toques, moderada 3, fraca < 3. `regimes`: faixas de tendência (HH/HL = 1, LH/LL = -1); lateral não gera faixa. Listas limitadas (40 pivôs, 24 eventos, 24 regimes) e ordenadas no tempo.
+
 `resumo` traz frases curtas montadas por template só a partir desses números (ex.: "Tendência de alta em 15m e 1h", "Preço a 0,4 ATR de uma resistência tocada 5 vezes"). Nenhum número é inventado; tempo gráfico sem histórico aparece como "Sem dados de tendência em …".
 
 **Enquanto nenhum modelo estiver aprovado**, `/api/sinais` devolve `AGUARDAR` em todas as expirações, com `motivo: "Nenhum modelo validado para esta expiração"` e `probabilidade: null`. Quando existir um sinal **público** (estratégia aprovada, não desligada) ainda antes do vencimento, a linha da expiração vira `COMPRA`/`VENDA` com `janela_ate`, `preco_referencia`, `tolerancia_preco` e `modelo` = nome da estratégia. Sinais do modo sombra nunca aparecem em `/api/sinais`.

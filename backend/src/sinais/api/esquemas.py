@@ -152,6 +152,46 @@ class PriceAction(_Saida):
     lateral: bool
 
 
+class PivoCamada(_Saida):
+    t: int
+    preco: float
+    rotulo: Literal["HH", "HL", "LH", "LL"]
+
+
+class EventoCamada(_Saida):
+    """BOS/CHoCH: linha do nível rompido, de ``t_origem`` (pivô) até ``t`` (rompimento)."""
+
+    tipo: Literal["BOS", "CHOCH"]
+    sentido: Literal[-1, 1]
+    preco: float
+    t_origem: int
+    t: int
+
+
+class ZonaCamada(_Saida):
+    tipo: Literal["oferta", "demanda"]
+    de: float
+    ate: float
+    toques: int
+    forca: Literal["fraca", "moderada", "forte"]
+    t_inicio: int
+
+
+class RegimeCamada(_Saida):
+    t_ini: int
+    t_fim: int
+    tendencia: Literal[-1, 1]
+
+
+class Camadas(_Saida):
+    """Dados para as camadas do gráfico (HUD); listas curtas, ordenadas no tempo."""
+
+    pivos: list[PivoCamada] = Field(default_factory=list)
+    eventos: list[EventoCamada] = Field(default_factory=list)
+    zonas: list[ZonaCamada] = Field(default_factory=list)
+    regimes: list[RegimeCamada] = Field(default_factory=list)
+
+
 class Analise(_Saida):
     simbolo: str
     t: int
@@ -164,6 +204,7 @@ class Analise(_Saida):
     indicadores: Indicadores
     price_action: PriceAction
     resumo: list[str]
+    camadas: Camadas | None = None
 
 
 class Sinal(_Saida):
