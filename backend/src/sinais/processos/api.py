@@ -63,6 +63,8 @@ def montar_servicos() -> Any:  # pragma: no cover - ligação de I/O
     from sinais.diario.servico import ServicoDiario
     from sinais.operacoes.payouts import payout_vigente
     from sinais.persistencia.repositorio_diario_pg import RepositorioDiarioPg
+    from sinais.ia_trader.feed_redis import FeedRedis
+    from sinais.persistencia.repositorio_ia_pg import RepositorioAlertasPg, RepositorioIAPg
     from sinais.persistencia.repositorio_sinais_pg import RepositorioSinaisPg
 
     relogio = RelogioSistema()
@@ -83,6 +85,9 @@ def montar_servicos() -> Any:  # pragma: no cover - ligação de I/O
         admin=ServicoAdmin(contas, [a.simbolo for a in ATIVOS_V1]),
         mercado=ConsultasMercadoPg(engine),
         analises=ArmazemAnalisesRedis(redis),
+        alertas=RepositorioAlertasPg(engine),
+        ia=RepositorioIAPg(engine),
+        feed_ia=FeedRedis(redis),
         situacoes=ArmazemAnalisesRedis(redis, CHAVE_SITUACOES),
         campeao=campeao_do_registro(api.registro_modelos),
         cookie_seguro=api.cookie_seguro,
