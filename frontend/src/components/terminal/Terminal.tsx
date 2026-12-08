@@ -611,7 +611,10 @@ export function Terminal() {
       </Secao>
       {areaSecao}
       <Secao id="analise" titulo="Análise" {...sec("analise")}>
-        <div className={`-mx-4 -mb-3 transition-opacity ${desatualizado ? "opacity-50" : ""}`}>
+        <section aria-labelledby="t-analise" className={`-mx-4 -mb-3 transition-opacity ${desatualizado ? "opacity-50" : ""}`}>
+          <h2 id="t-analise" className="sr-only">
+            Análise detalhada
+          </h2>
           <PainelAnalise
             analise={analise}
             semLeitura
@@ -620,7 +623,7 @@ export function Terminal() {
             erro={analiseQ.erro && !analise ? analiseQ.erro.message : null}
             aoTentarDeNovo={analiseQ.recarregar}
           />
-        </div>
+        </section>
       </Secao>
       {simbolo && aberto && (
         <section className="px-4 py-3" aria-labelledby="t-entrei">
