@@ -97,7 +97,7 @@ ficam (obrigação fiscal) sem QR codes.
 
 ### 7. Banco
 
-Migração **0007** (`down_revision = "0006"`): `pagamentos` refeita (a da 0002 nunca foi usada), `eventos_pagamento`,
+Migração **0008** (`down_revision = "0007"`): `pagamentos` refeita (a da 0002 nunca foi usada), `eventos_pagamento`,
 `cadastros`, `tokens_conta`. O teste `test_alembic_tem_uma_head` garante uma única head.
 
 ## Decisões (rulings)
