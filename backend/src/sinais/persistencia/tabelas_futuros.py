@@ -21,9 +21,12 @@ def _d(*nomes: str) -> list[Column]:  # type: ignore[type-arg]
     return [Column(n, Double, nullable=False) for n in nomes]
 
 
-_VELA = (*_d("o", "h", "l", "c", "v", "vb"), Column("n", Integer, nullable=False))
-futuros_klines_1m = _t("futuros_klines_1m", "abertura", *_VELA)
-futuros_premio_1m = _t("futuros_premio_1m", "abertura", *_VELA)
+def _vela() -> list[Column]:  # type: ignore[type-arg]
+    return [*_d("o", "h", "l", "c", "v", "vb"), Column("n", Integer, nullable=False)]
+
+
+futuros_klines_1m = _t("futuros_klines_1m", "abertura", *_vela())
+futuros_premio_1m = _t("futuros_premio_1m", "abertura", *_vela())
 futuros_funding = _t("futuros_funding", "calc_time", *_d("taxa", "intervalo_h"))
 futuros_metricas = _t(
     "futuros_metricas",
