@@ -19,6 +19,8 @@ export function DockInferior({
   aoAlternar,
   conteudo,
   resumo,
+  abas = ABAS_DOCA,
+  sempreMontadas = [],
 }: {
   aba: AbaDoca;
   aoMudarAba: (a: AbaDoca) => void;
@@ -26,13 +28,17 @@ export function DockInferior({
   aoAlternar: () => void;
   conteudo: Record<AbaDoca, ReactNode>;
   resumo?: ReactNode;
+  /** Abas disponíveis para este usuário (a Mente da IA é só do admin). */
+  abas?: readonly AbaDoca[];
+  /** Abas cujo conteúdo continua montado (e funcionando, ex.: avaliador de alertas) quando inativas. */
+  sempreMontadas?: readonly AbaDoca[];
 }) {
   function teclas(e: React.KeyboardEvent) {
-    const i = ABAS_DOCA.indexOf(aba);
+    const i = abas.indexOf(aba);
     const n = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : null;
     if (n === null) return;
     e.preventDefault();
-    const prox = ABAS_DOCA[(n + ABAS_DOCA.length) % ABAS_DOCA.length]!;
+    const prox = abas[(n + abas.length) % abas.length]!;
     aoMudarAba(prox);
     document.getElementById(`doca-aba-${prox}`)?.focus();
   }
@@ -40,7 +46,7 @@ export function DockInferior({
     <section aria-label="Painéis inferiores" className="flex shrink-0 flex-col border-t border-borda bg-painel" data-testid="doca">
       <div className="flex h-9 items-center gap-1 overflow-x-auto border-b border-borda px-2">
         <div role="tablist" aria-label="Painéis" className="flex" onKeyDown={teclas}>
-          {ABAS_DOCA.map((a) => (
+          {abas.map((a) => (
             <button
               key={a}
               id={`doca-aba-${a}`}
@@ -67,7 +73,13 @@ export function DockInferior({
         </div>
       </div>
       <div id="doca-painel" role="tabpanel" aria-labelledby={`doca-aba-${aba}`} hidden={!aberta} className="max-h-[168px] min-h-[120px] overflow-y-auto px-3.5 py-2.5 text-xs">
-        {conteudo[aba]}
+        {abas.map((a) =>
+          a === aba || sempreMontadas.includes(a) ? (
+            <div key={a} hidden={a !== aba}>
+              {conteudo[a]}
+            </div>
+          ) : null,
+        )}
       </div>
     </section>
   );

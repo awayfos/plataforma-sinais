@@ -31,7 +31,7 @@ export const glossario = {
   },
   pressao_compradora: {
     titulo: "Pressão compradora",
-    texto: "Parte do volume executada por quem comprou a mercado (agressão). Acima de 50%, compradores mais agressivos que vendedores.",
+    texto: "Parcela do volume agressor que foi de compradores, de 0 a 100%. A linha do meio é 50% (equilíbrio): abaixo dela os vendedores dominam, acima os compradores.",
   },
   impulso: {
     titulo: "Impulso",

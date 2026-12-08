@@ -61,6 +61,49 @@ Ativo desconhecido → `404 ativo_desconhecido`; fora do plano → `403 ativo_na
 `camadas = {pivos: [{t, preco, rotulo: "HH"|"HL"|"LH"|"LL"}], eventos: [{tipo: "BOS"|"CHOCH", sentido: 1|-1, preco, t_origem, t}], zonas: [{tipo: "oferta"|"demanda", de, ate, toques, forca: "fraca"|"moderada"|"forte", t_inicio}], regimes: [{t_ini, t_fim, tendencia: 1|-1}]}`
 
 `pivos`: `t` é o candle do pivô (não o da confirmação). `eventos`: linha do nível rompido de `t_origem` (pivô) até `t` (rompimento). `zonas`: faixa de preço (±0,25 ATR em torno do nível), só com 2+ toques, até 3 por lado; `forca` forte >= 4 toques, moderada 3, fraca < 3. `regimes`: faixas de tendência (HH/HL = 1, LH/LL = -1); lateral não gera faixa. Listas limitadas (40 pivôs, 24 eventos, 24 regimes) e ordenadas no tempo.
+**Acréscimos da Fase 14 (todos opcionais; payloads antigos continuam válidos):**
+- `Analise.forca_tendencia_tempo: "1m"|"5m"|"15m"|"1h"` (padrão `"1m"`): tempo gráfico do ADX de `forca_tendencia`.
+- `Analise.volume.parcela_compradora: number|null` (0 a 1; 0,5 = equilíbrio) = `(pressao_compradora + 1) / 2`. **`volume.pressao_compradora` continua sendo o SALDO da agressão, de -1 a +1** (nome histórico, mantido por compatibilidade): não é uma porcentagem e pode ser negativo. A tela mostra a parcela (0–100%, linha em 50%), nunca o saldo.
+- `Analise.estrutura.evento_ha_min: int|null`: minutos de 1m desde o último BOS/CHoCH.
+- `Analise.indicadores.atr_15m: number|null`: ATR(14) do 15m em preço.
+- `Analise.regioes.faixa: {inferior, superior, largura_atr_15m, toques_inferior, toques_superior}|null`: suporte e resistência a ≤ 0,5 ATR(15m) um do outro formam uma **faixa de consolidação** (a tela mostra uma linha só, não dois "difícil de romper"). A fusão de pivôs em `analise/regioes.py` não mudou (tolerância 0,5 ATR de 1m; mudar alteraria as features `fs-1` dos modelos congelados).
+- `Analise.price_action.fase: string|null`: impulso e desaceleração numa frase ("Impulso forte perdendo força"). `desaceleracao < 0` = perdendo força.
+- `Analise.leitura: Leitura|null` (**Leitura da IA**, descritiva, nunca um sinal): `{vies: "comprador"|"vendedor"|"neutro", forca: "fraco"|"moderado"|"forte", contexto: "tendencia"|"lateral"|"zona_de_decisao"|"exaustao", pontuacao: -1..1, pontos_a_favor: string[], pontos_contra: string[], o_que_esperar: string, nivel_de_confianca_da_leitura: "baixa"|"media"|"alta", sinais_concordantes, sinais_considerados, aviso: "Leitura descritiva — não é sinal"}`. O nível de confiança mede só a concordância entre os sinais da leitura; **não é probabilidade de acerto**. Pesos e limiares: `backend/src/sinais/analise/leitura.py` (de exibição, não validados). Os números dos textos vêm da própria `Analise`. A regra do AGUARDAR não muda: `/api/sinais` segue como está.
+
+### Situação agora (Fase 14)
+
+| Método e rota | Resposta |
+|---|---|
+| `GET /api/situacoes?simbolo=BTCUSDT` | `SituacoesAgora = {simbolo, t, itens: [SituacaoAtiva], aviso: "Descritivo — não é sinal"}`, as situações S1–S8 (incl. S3b, S6a) dos últimos 15 min sobre os candles fechados. **Só planos com modo avançado** (`403 recurso_nao_incluido` fora dele). Ativo fora do plano → `403 ativo_nao_incluido`. Sem situação: `itens: []` |
+
+`SituacaoAtiva = {variacao, nome, aponta_para: "alta"|"baixa", fundamento: string, decisao_t, ha_min, nivel: number|null, conflito: bool, confluencias: int, historico: HistoricoSituacao|null}`. `HistoricoSituacao = {rotulo: "Histórico fora da amostra — não validado", expiracao: "15m", n, taxa, wilson_inf, wilson_sup, ponto_equilibrio, elegivel}`: resultado da Fase 6c (camada A, 15 min), de `situacoes/historico_6c.json`. Nenhuma situação passou nos critérios; não há botão nem texto de compra/venda.
+
+### Alertas do usuário (Fase 14)
+
+Definições guardadas por usuário (isoladas: o id de outro usuário dá `404 alerta_desconhecido`); a avaliação roda no navegador com a aba aberta (toast, som e Notification API). Web push fica para depois da hospedagem online.
+
+| Método e rota | Corpo | Resposta |
+|---|---|---|
+| `GET /api/alertas` | — | `[Alerta]` do próprio usuário |
+| `POST /api/alertas` | `{simbolo, tipo: "preco"\|"situacao"\|"regiao"\|"rompimento", parametros}` | `201 Alerta`. `preco`: `{nivel > 0, sentido: "acima"\|"abaixo"}`; `regiao`: `{margem_atr?: 0,1–3}` (região de ≥ 3 toques); `situacao`: `{variacao?: S1..S8\|null}`; `rompimento`: `{}`. Parâmetros inválidos → `422`; ativo fora do plano → `403`; mais de 30 ativos → `409 limite_alertas`; mais de 60 criações por hora → `429 limite_taxa` |
+| `POST /api/alertas/{id}/disparado` | — | `200 Alerta` com `disparado_em`; o de preço desativa (`ativo: false`), os demais continuam |
+| `DELETE /api/alertas/{id}` | — | `204` |
+
+`Alerta = {id, simbolo, tipo, parametros, ativo, criado_em, disparado_em|null}`.
+
+### Mente da IA (Fase 14, só admin)
+
+Operações de **paper trading** da IA (sinais não validados): nunca aparecem para clientes (`ia_trader/visibilidade.py`; hoje só admin, e só mudaria com uma estratégia aprovada no registro). Todas exigem admin (`403` para cliente, `401` sem sessão).
+
+| Método e rota | Resposta |
+|---|---|
+| `GET /api/admin/ia/feed?simbolo=&limite=100` | `[PensamentoIA]`: `{t, simbolo, decisao: "opera"\|"observa"\|"veta", direcao: -1\|0\|1, pontuacao, limiar, pesos_versao, contexto, razoes: [{id, texto, sinal, forca, peso, contribuicao}], texto}` |
+| `GET /api/admin/ia/operacoes?limite=200` | `[OperacaoIA]`: decisão, entrada pelo tick (`preco_entrada_tick`), vencimento, `resultado` (liquidado pelo liquidador), `p_prevista` e `pontuacao` **de antes** da operação, razões |
+| `GET /api/admin/ia/estatisticas` | acerto **prequencial** (cada operação pontuada pelos pesos de antes dela): `{n, wins, taxa, wilson_inf, wilson_sup, equilibrio, brier, por_razao, por_combinacao, aviso}` |
+| `GET /api/admin/ia/pesos?limite=100` | histórico versionado dos pesos e do limiar, com data e motivo |
+
+Canal WebSocket `situacoes:SIMB` (ver "Tempo real"): mesma regra do plano.
+
 
 `resumo` traz frases curtas montadas por template só a partir desses números (ex.: "Tendência de alta em 15m e 1h", "Preço a 0,4 ATR de uma resistência tocada 5 vezes"). Nenhum número é inventado; tempo gráfico sem histórico aparece como "Sem dados de tendência em …".
 
@@ -114,6 +157,7 @@ O cliente envia `{"acao": "assinar", "canal": ...}` e `{"acao": "cancelar", "can
 | `candles:SIMB:TG` | `{t, o, h, l, c, v, fechado: bool}`; com `fechado: true`, também `n` e `parcial` | a vela em formação, se houver |
 | `preco:SIMB` | `{preco, t}` (último negócio) | o último preço, se houver |
 | `ticker:SIMB` | o mesmo objeto de `/api/ticker24h`, no máximo 1 vez por segundo | o valor atual, se houver |
+| `situacoes:SIMB` | `SituacoesAgora` a cada fechamento de 1m (Fase 14); só plano com modo avançado (senão `{canal, erro: {codigo: "recurso_nao_incluido"}}`) | o último valor, se houver |
 | `analise:SIMB` | `Analise` | a última análise, se houver |
 | `sinais:SIMB` | a lista de `/api/sinais` (filtrada pelas expirações do plano) | a lista atual |
 

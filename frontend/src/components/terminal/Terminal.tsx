@@ -24,7 +24,9 @@ import { CartaoSinal } from "./CartaoSinal";
 import { ConfigIndicadoresDialogo } from "./ConfigIndicadores";
 import { CanalTicker, Estatisticas24h, Variacao24h } from "./Estatisticas24h";
 import { Grafico, type AcoesGrafico } from "./Grafico";
-import { PainelAnalise } from "./PainelAnalise";
+import { PainelAlertas } from "./PainelAlertas";
+import { LeituraIA, PainelAnalise } from "./PainelAnalise";
+import { SituacaoAgora } from "./SituacaoAgora";
 import { CanalPreco, PrecoAoVivo } from "./PrecoAoVivo";
 import { TabelaSinais } from "./TabelaSinais";
 import { acaoDoAtalho } from "@/lib/hud/atalhos";
@@ -42,8 +44,10 @@ import { DockInferior } from "@/components/hud/DockInferior";
 import { EsqueletoPainel } from "@/components/hud/Esqueleto";
 import { Favoritos } from "@/components/hud/Favoritos";
 import { PresetsPeriodo } from "@/components/hud/PresetsPeriodo";
+import { MenteDaIADoca } from "@/components/hud/MenteDaIADoca";
 import { Secao } from "@/components/hud/Secao";
 import { publicarTicker } from "@/lib/grafico/tickers";
+import { ABAS_DOCA } from "@/lib/hud/layout";
 import type { ReactNode } from "react";
 
 const INDICADORES_PADRAO: IndicadoresGrafico = { ema: true, bollinger: false, vwap: false, rsi: true, macd: false };
@@ -60,19 +64,7 @@ function maisRecente(a: Analise | null | undefined, b: Analise | null | undefine
   return b.t > a.t ? b : a;
 }
 
-/** Encaixes para componentes de outras frentes (Leitura da IA, Situação agora, Mente da IA, alertas). */
-export interface EncaixesTerminal {
-  leitura?: ReactNode;
-  situacao?: ReactNode;
-  mente?: ReactNode;
-  alertas?: ReactNode;
-  /** Quantidade de alertas ativos (selo no sino da barra superior). */
-  alertasAtivos?: number;
-}
-
-const SEM_ENCAIXES: EncaixesTerminal = {};
-
-export function Terminal({ encaixes = SEM_ENCAIXES }: { encaixes?: EncaixesTerminal } = {}) {
+export function Terminal() {
   const { usuario, layout, salvarLayout } = useSessao();
   const avancado = usuario?.modo === "avancado";
   const status = useStatusTempoReal();
@@ -184,7 +176,7 @@ export function Terminal({ encaixes = SEM_ENCAIXES }: { encaixes?: EncaixesTermi
   const admin = usuario?.papel === "admin";
   const areaQ = useDados(simbolo ? `area:${simbolo}` : null, (s) => api.areaSinais({ simbolo: simbolo!, limite: 50 }, s), reconexoes + ciclo);
   const sombraQ = useDados(
-    admin && verSombra && simbolo ? `sombra:${simbolo}` : null,
+    admin && simbolo ? `sombra:${simbolo}` : null,
     (s) => api.admin.sombraSinais({ simbolo: simbolo!, modo: "sombra", limite: 50 }, s),
     reconexoes + ciclo,
   );
@@ -192,7 +184,12 @@ export function Terminal({ encaixes = SEM_ENCAIXES }: { encaixes?: EncaixesTermi
     () => [...(areaQ.dados ?? []), ...(verSombra ? (sombraQ.dados ?? []) : [])].filter((x) => x.simbolo === simbolo),
     [areaQ.dados, sombraQ.dados, verSombra, simbolo],
   );
-  const marcacoes = useMemo(() => marcacoesDeSinais(area, tempoGrafico), [area, tempoGrafico]);
+  // Só admin: operações de papel da IA (estratégia ia_trader, modo sombra) marcadas no gráfico.
+  const operacoesIA = useMemo(
+    () => (admin ? (sombraQ.dados ?? []).filter((x) => x.simbolo === simbolo && x.estrategia.startsWith("ia_trader") && !area.some((a) => a.id === x.id)) : []),
+    [admin, sombraQ.dados, simbolo, area],
+  );
+  const marcacoes = useMemo(() => marcacoesDeSinais([...area, ...operacoesIA], tempoGrafico), [area, operacoesIA, tempoGrafico]);
 
   // Desenhos com desfazer/refazer por ativo (o histórico recomeça se a lista mudar por fora).
   // Mapa mutável estável (não é estado de tela): a versão abaixo força a re-renderização dos botões.
@@ -416,6 +413,11 @@ export function Terminal({ encaixes = SEM_ENCAIXES }: { encaixes?: EncaixesTermi
     );
   }
 
+  const alertasQ = useDados("alertas:sino", (sinal) => api.alertas.listar(sinal), reconexoes + Math.floor(agora / 60_000));
+  const alertasAtivos = (alertasQ.dados ?? []).filter((a) => a.ativo).length;
+  // "Mente da IA" é só do admin (paper trading não validado).
+  const abasDoca = admin ? ABAS_DOCA : ABAS_DOCA.filter((a) => a !== "mente");
+  const abaDoca = abasDoca.includes(hud.doca) ? hud.doca : abasDoca[0]!;
   const simbolosAoVivo = [...new Set([...(simbolo ? [simbolo] : []), ...favoritos])].filter((s) => ativos.find((a) => a.simbolo === s)?.aberto);
   const sec = (id: keyof LayoutHud["secoes"]) => ({ aberta: hud.secoes[id], aoAlternar: () => mudarHud(alternarSecao(hud, id)) });
 
@@ -601,12 +603,8 @@ export function Terminal({ encaixes = SEM_ENCAIXES }: { encaixes?: EncaixesTermi
       <Secao id="ativo" titulo="Ativo" {...sec("ativo")}>
         <CartaoAtivo ativo={ativo} />
       </Secao>
-      <Secao id="leitura" titulo="Leitura da IA" nota="descritiva · não é sinal" {...sec("leitura")}>
-        {encaixes.leitura ?? nota("A leitura descritiva da IA aparece aqui assim que estiver disponível.")}
-      </Secao>
-      <Secao id="situacao" titulo="Situação agora" {...sec("situacao")}>
-        {encaixes.situacao ?? nota("As situações detectadas no momento aparecem aqui.")}
-      </Secao>
+      {analise?.leitura && <LeituraIA leitura={analise.leitura} />}
+      {simbolo && <SituacaoAgora simbolo={simbolo} aberto={aberto} />}
       <Secao id="sinais" titulo="Sinais por expiração" {...sec("sinais")}>
         {sinaisConteudo}
       </Secao>
@@ -615,6 +613,7 @@ export function Terminal({ encaixes = SEM_ENCAIXES }: { encaixes?: EncaixesTermi
         <div className={`-mx-4 -mb-3 transition-opacity ${desatualizado ? "opacity-50" : ""}`}>
           <PainelAnalise
             analise={analise}
+            semLeitura
             modo={usuario?.modo ?? "essencial"}
             aberto={aberto || !ativo}
             erro={analiseQ.erro && !analise ? analiseQ.erro.message : null}
@@ -635,7 +634,7 @@ export function Terminal({ encaixes = SEM_ENCAIXES }: { encaixes?: EncaixesTermi
   );
 
   const conteudoDoca: Record<AbaDoca, ReactNode> = {
-    mente: encaixes.mente ?? nota("As operações mentais da IA (simulação) aparecem aqui assim que estiverem disponíveis."),
+    mente: admin ? <MenteDaIADoca /> : null,
     livro: nota("Livro de ofertas indisponível: esta plataforma ainda não recebe a profundidade de mercado."),
     negocios: nota("Sinais publicados e resultados ficam em “Área de sinais” (painel direito); o histórico completo está em Histórico, no menu superior."),
     diario: simbolo && aberto ? (
@@ -646,11 +645,14 @@ export function Terminal({ encaixes = SEM_ENCAIXES }: { encaixes?: EncaixesTermi
     ) : (
       nota("Mercado fechado: sem registro de operação agora.")
     ),
-    alertas: encaixes.alertas ?? (
-      <label className="flex items-center gap-2 text-suave">
-        <input type="checkbox" checked={som} onChange={(e) => setSom(e.target.checked)} />
-        Alerta sonoro quando surgir um sinal
-      </label>
+    alertas: (
+      <div className="space-y-2">
+        {simbolo && <PainelAlertas simbolo={simbolo} />}
+        <label className="flex items-center gap-2 text-suave">
+          <input type="checkbox" checked={som} onChange={(e) => setSom(e.target.checked)} />
+          Alerta sonoro quando surgir um sinal
+        </label>
+      </div>
     ),
   };
 
@@ -677,7 +679,7 @@ export function Terminal({ encaixes = SEM_ENCAIXES }: { encaixes?: EncaixesTermi
             }
             estatisticas={simbolo && ativo?.aberto ? <Estatisticas24h simbolo={simbolo} base={simbolo.replace(/USDT$|BRL$|USD$/, "") || undefined} compacto /> : null}
             latenciaMs={latenciaMs}
-            alertas={encaixes.alertasAtivos ?? 0}
+            alertas={alertasAtivos}
             aoAbrirAlertas={() => mudarHud({ ...hud, doca: "alertas", docaAberta: true })}
             tema={hud.tema}
             aoMudarTema={mudarTema}
@@ -703,7 +705,9 @@ export function Terminal({ encaixes = SEM_ENCAIXES }: { encaixes?: EncaixesTermi
         periodos={<PresetsPeriodo aoEscolher={escolherPeriodo} relogio={relogio} />}
         doca={
           <DockInferior
-            aba={hud.doca}
+            abas={abasDoca}
+            sempreMontadas={["alertas"]}
+            aba={abaDoca}
             aoMudarAba={(a) => mudarHud({ ...hud, doca: a })}
             aberta={hud.docaAberta}
             aoAlternar={() => mudarHud({ ...hud, docaAberta: !hud.docaAberta })}

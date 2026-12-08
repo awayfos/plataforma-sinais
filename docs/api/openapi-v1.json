@@ -147,18 +147,59 @@
         "title": "AlertaAdmin",
         "type": "object"
       },
-      "Analise": {
+      "AlertaSaida": {
         "properties": {
-          "camadas": {
+          "ativo": {
+            "title": "Ativo",
+            "type": "boolean"
+          },
+          "criado_em": {
+            "title": "Criado Em",
+            "type": "integer"
+          },
+          "disparado_em": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Camadas"
+                "type": "integer"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Disparado Em"
           },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "parametros": {
+            "additionalProperties": true,
+            "title": "Parametros",
+            "type": "object"
+          },
+          "simbolo": {
+            "title": "Simbolo",
+            "type": "string"
+          },
+          "tipo": {
+            "title": "Tipo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "simbolo",
+          "tipo",
+          "parametros",
+          "ativo",
+          "criado_em",
+          "disparado_em"
+        ],
+        "title": "AlertaSaida",
+        "type": "object"
+      },
+      "Analise": {
+        "properties": {
           "estrutura": {
             "$ref": "#/components/schemas/Estrutura"
           },
@@ -173,8 +214,22 @@
             ],
             "title": "Forca Tendencia"
           },
+          "forca_tendencia_tempo": {
+            "$ref": "#/components/schemas/TempoTendencia",
+            "default": "1m"
+          },
           "indicadores": {
             "$ref": "#/components/schemas/Indicadores"
+          },
+          "leitura": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Leitura"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "preco": {
             "title": "Preco",
@@ -396,41 +451,6 @@
           "tick"
         ],
         "title": "Ativo",
-        "type": "object"
-      },
-      "Camadas": {
-        "description": "Dados para as camadas do gráfico (HUD); listas curtas, ordenadas no tempo.",
-        "properties": {
-          "eventos": {
-            "items": {
-              "$ref": "#/components/schemas/EventoCamada"
-            },
-            "title": "Eventos",
-            "type": "array"
-          },
-          "pivos": {
-            "items": {
-              "$ref": "#/components/schemas/PivoCamada"
-            },
-            "title": "Pivos",
-            "type": "array"
-          },
-          "regimes": {
-            "items": {
-              "$ref": "#/components/schemas/RegimeCamada"
-            },
-            "title": "Regimes",
-            "type": "array"
-          },
-          "zonas": {
-            "items": {
-              "$ref": "#/components/schemas/ZonaCamada"
-            },
-            "title": "Zonas",
-            "type": "array"
-          }
-        },
-        "title": "Camadas",
         "type": "object"
       },
       "CandleSaida": {
@@ -719,8 +739,122 @@
         "title": "EstatisticaPublica",
         "type": "object"
       },
+      "EstatisticasIA": {
+        "description": "Prequencial: cada operação foi pontuada pelos pesos de antes dela (fora da amostra).",
+        "properties": {
+          "abertas": {
+            "title": "Abertas",
+            "type": "integer"
+          },
+          "aviso": {
+            "title": "Aviso",
+            "type": "string"
+          },
+          "brier": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brier"
+          },
+          "empates": {
+            "title": "Empates",
+            "type": "integer"
+          },
+          "equilibrio": {
+            "title": "Equilibrio",
+            "type": "number"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "por_combinacao": {
+            "items": {
+              "$ref": "#/components/schemas/LinhaCombinacaoIA"
+            },
+            "title": "Por Combinacao",
+            "type": "array"
+          },
+          "por_razao": {
+            "items": {
+              "$ref": "#/components/schemas/LinhaRazaoIA"
+            },
+            "title": "Por Razao",
+            "type": "array"
+          },
+          "taxa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxa"
+          },
+          "wilson_inf": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wilson Inf"
+          },
+          "wilson_sup": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wilson Sup"
+          },
+          "wins": {
+            "title": "Wins",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n",
+          "wins",
+          "taxa",
+          "wilson_inf",
+          "wilson_sup",
+          "equilibrio",
+          "brier",
+          "abertas",
+          "empates",
+          "por_razao",
+          "por_combinacao",
+          "aviso"
+        ],
+        "title": "EstatisticasIA",
+        "type": "object"
+      },
       "Estrutura": {
         "properties": {
+          "evento_ha_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evento Ha Min"
+          },
           "fundo": {
             "anyOf": [
               {
@@ -760,48 +894,6 @@
           "fundo"
         ],
         "title": "Estrutura",
-        "type": "object"
-      },
-      "EventoCamada": {
-        "description": "BOS/CHoCH: linha do nível rompido, de ``t_origem`` (pivô) até ``t`` (rompimento).",
-        "properties": {
-          "preco": {
-            "title": "Preco",
-            "type": "number"
-          },
-          "sentido": {
-            "enum": [
-              -1,
-              1
-            ],
-            "title": "Sentido",
-            "type": "integer"
-          },
-          "t": {
-            "title": "T",
-            "type": "integer"
-          },
-          "t_origem": {
-            "title": "T Origem",
-            "type": "integer"
-          },
-          "tipo": {
-            "enum": [
-              "BOS",
-              "CHOCH"
-            ],
-            "title": "Tipo",
-            "type": "string"
-          }
-        },
-        "required": [
-          "tipo",
-          "sentido",
-          "preco",
-          "t_origem",
-          "t"
-        ],
-        "title": "EventoCamada",
         "type": "object"
       },
       "EventoEstrutura": {
@@ -867,6 +959,40 @@
           "60m"
         ],
         "type": "string"
+      },
+      "FaixaConsolidacao": {
+        "description": "Suporte e resistência a menos de 0,5 ATR(15m) um do outro: uma faixa só, não dois níveis.",
+        "properties": {
+          "inferior": {
+            "title": "Inferior",
+            "type": "number"
+          },
+          "largura_atr_15m": {
+            "title": "Largura Atr 15M",
+            "type": "number"
+          },
+          "superior": {
+            "title": "Superior",
+            "type": "number"
+          },
+          "toques_inferior": {
+            "title": "Toques Inferior",
+            "type": "integer"
+          },
+          "toques_superior": {
+            "title": "Toques Superior",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "inferior",
+          "superior",
+          "largura_atr_15m",
+          "toques_inferior",
+          "toques_superior"
+        ],
+        "title": "FaixaConsolidacao",
+        "type": "object"
       },
       "Grupo": {
         "properties": {
@@ -1010,6 +1136,55 @@
         "title": "GrupoAgregado",
         "type": "object"
       },
+      "HistoricoSituacao": {
+        "description": "Resultado fora da amostra da Fase 6c (15 min, camada A) da mesma situação, ativo e espelho.\nHistórico de pesquisa, não validado: nenhuma situação passou nos critérios.",
+        "properties": {
+          "elegivel": {
+            "title": "Elegivel",
+            "type": "boolean"
+          },
+          "expiracao": {
+            "title": "Expiracao",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "ponto_equilibrio": {
+            "title": "Ponto Equilibrio",
+            "type": "number"
+          },
+          "rotulo": {
+            "title": "Rotulo",
+            "type": "string"
+          },
+          "taxa": {
+            "title": "Taxa",
+            "type": "number"
+          },
+          "wilson_inf": {
+            "title": "Wilson Inf",
+            "type": "number"
+          },
+          "wilson_sup": {
+            "title": "Wilson Sup",
+            "type": "number"
+          }
+        },
+        "required": [
+          "rotulo",
+          "expiracao",
+          "n",
+          "taxa",
+          "wilson_inf",
+          "wilson_sup",
+          "ponto_equilibrio",
+          "elegivel"
+        ],
+        "title": "HistoricoSituacao",
+        "type": "object"
+      },
       "ImportacaoEntrada": {
         "additionalProperties": false,
         "properties": {
@@ -1067,6 +1242,17 @@
             ],
             "title": "Atr"
           },
+          "atr_15m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Atr 15M"
+          },
           "bb_pct": {
             "anyOf": [
               {
@@ -1122,6 +1308,135 @@
         "title": "Indicadores",
         "type": "object"
       },
+      "Leitura": {
+        "description": "Síntese descritiva da ``Analise`` (``sinais.analise.leitura``). Não é sinal nem\nprobabilidade: o nível de confiança mede só a concordância dos sinais da própria leitura.",
+        "properties": {
+          "aviso": {
+            "title": "Aviso",
+            "type": "string"
+          },
+          "contexto": {
+            "enum": [
+              "tendencia",
+              "lateral",
+              "zona_de_decisao",
+              "exaustao"
+            ],
+            "title": "Contexto",
+            "type": "string"
+          },
+          "forca": {
+            "enum": [
+              "fraco",
+              "moderado",
+              "forte"
+            ],
+            "title": "Forca",
+            "type": "string"
+          },
+          "nivel_de_confianca_da_leitura": {
+            "enum": [
+              "baixa",
+              "media",
+              "alta"
+            ],
+            "title": "Nivel De Confianca Da Leitura",
+            "type": "string"
+          },
+          "o_que_esperar": {
+            "title": "O Que Esperar",
+            "type": "string"
+          },
+          "pontos_a_favor": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pontos A Favor",
+            "type": "array"
+          },
+          "pontos_contra": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pontos Contra",
+            "type": "array"
+          },
+          "pontuacao": {
+            "title": "Pontuacao",
+            "type": "number"
+          },
+          "sinais_concordantes": {
+            "title": "Sinais Concordantes",
+            "type": "integer"
+          },
+          "sinais_considerados": {
+            "title": "Sinais Considerados",
+            "type": "integer"
+          },
+          "vies": {
+            "enum": [
+              "comprador",
+              "vendedor",
+              "neutro"
+            ],
+            "title": "Vies",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vies",
+          "forca",
+          "contexto",
+          "pontuacao",
+          "pontos_a_favor",
+          "pontos_contra",
+          "o_que_esperar",
+          "nivel_de_confianca_da_leitura",
+          "sinais_concordantes",
+          "sinais_considerados",
+          "aviso"
+        ],
+        "title": "Leitura",
+        "type": "object"
+      },
+      "LinhaCombinacaoIA": {
+        "properties": {
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "razoes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Razoes",
+            "type": "array"
+          },
+          "taxa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxa"
+          },
+          "wins": {
+            "title": "Wins",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "razoes",
+          "n",
+          "wins",
+          "taxa"
+        ],
+        "title": "LinhaCombinacaoIA",
+        "type": "object"
+      },
       "LinhaPrevia": {
         "properties": {
           "colunas": {
@@ -1175,6 +1490,41 @@
           "dados"
         ],
         "title": "LinhaPrevia",
+        "type": "object"
+      },
+      "LinhaRazaoIA": {
+        "properties": {
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "razao": {
+            "title": "Razao",
+            "type": "string"
+          },
+          "taxa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxa"
+          },
+          "wins": {
+            "title": "Wins",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "razao",
+          "n",
+          "wins",
+          "taxa"
+        ],
+        "title": "LinhaRazaoIA",
         "type": "object"
       },
       "LinhaResumoSombra": {
@@ -1414,6 +1764,38 @@
           "colunas"
         ],
         "title": "MapeamentoColunas",
+        "type": "object"
+      },
+      "NovoAlerta": {
+        "additionalProperties": false,
+        "properties": {
+          "parametros": {
+            "additionalProperties": true,
+            "title": "Parametros",
+            "type": "object"
+          },
+          "simbolo": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Simbolo",
+            "type": "string"
+          },
+          "tipo": {
+            "enum": [
+              "preco",
+              "situacao",
+              "regiao",
+              "rompimento"
+            ],
+            "title": "Tipo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "simbolo",
+          "tipo"
+        ],
+        "title": "NovoAlerta",
         "type": "object"
       },
       "NovoUsuarioEntrada": {
@@ -1903,6 +2285,118 @@
         "title": "OperacaoEntrada",
         "type": "object"
       },
+      "OperacaoIASaida": {
+        "properties": {
+          "decisao_t": {
+            "title": "Decisao T",
+            "type": "integer"
+          },
+          "direcao": {
+            "title": "Direcao",
+            "type": "integer"
+          },
+          "entrada_t": {
+            "title": "Entrada T",
+            "type": "integer"
+          },
+          "expiracao": {
+            "title": "Expiracao",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "p_prevista": {
+            "title": "P Prevista",
+            "type": "number"
+          },
+          "pesos_versao": {
+            "title": "Pesos Versao",
+            "type": "integer"
+          },
+          "pontuacao": {
+            "title": "Pontuacao",
+            "type": "number"
+          },
+          "preco_entrada_tick": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preco Entrada Tick"
+          },
+          "preco_final": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preco Final"
+          },
+          "preco_referencia": {
+            "title": "Preco Referencia",
+            "type": "string"
+          },
+          "razoes": {
+            "items": {
+              "$ref": "#/components/schemas/RazaoIA"
+            },
+            "title": "Razoes",
+            "type": "array"
+          },
+          "resultado": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resultado"
+          },
+          "simbolo": {
+            "title": "Simbolo",
+            "type": "string"
+          },
+          "texto": {
+            "title": "Texto",
+            "type": "string"
+          },
+          "vencimento_t": {
+            "title": "Vencimento T",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "simbolo",
+          "direcao",
+          "expiracao",
+          "decisao_t",
+          "entrada_t",
+          "vencimento_t",
+          "preco_referencia",
+          "preco_entrada_tick",
+          "resultado",
+          "preco_final",
+          "pontuacao",
+          "p_prevista",
+          "pesos_versao",
+          "razoes",
+          "texto"
+        ],
+        "title": "OperacaoIASaida",
+        "type": "object"
+      },
       "OperacaoImportada": {
         "properties": {
           "direcao": {
@@ -1994,33 +2488,109 @@
         "title": "Payout",
         "type": "object"
       },
-      "PivoCamada": {
+      "PensamentoIA": {
         "properties": {
-          "preco": {
-            "title": "Preco",
+          "contexto": {
+            "title": "Contexto",
+            "type": "string"
+          },
+          "decisao": {
+            "title": "Decisao",
+            "type": "string"
+          },
+          "direcao": {
+            "title": "Direcao",
+            "type": "integer"
+          },
+          "limiar": {
+            "title": "Limiar",
             "type": "number"
           },
-          "rotulo": {
-            "enum": [
-              "HH",
-              "HL",
-              "LH",
-              "LL"
-            ],
-            "title": "Rotulo",
+          "pesos_versao": {
+            "title": "Pesos Versao",
+            "type": "integer"
+          },
+          "pontuacao": {
+            "title": "Pontuacao",
+            "type": "number"
+          },
+          "razoes": {
+            "items": {
+              "$ref": "#/components/schemas/RazaoIA"
+            },
+            "title": "Razoes",
+            "type": "array"
+          },
+          "simbolo": {
+            "title": "Simbolo",
             "type": "string"
           },
           "t": {
             "title": "T",
             "type": "integer"
+          },
+          "texto": {
+            "title": "Texto",
+            "type": "string"
           }
         },
         "required": [
           "t",
-          "preco",
-          "rotulo"
+          "simbolo",
+          "decisao",
+          "direcao",
+          "pontuacao",
+          "limiar",
+          "pesos_versao",
+          "contexto",
+          "razoes",
+          "texto"
         ],
-        "title": "PivoCamada",
+        "title": "PensamentoIA",
+        "type": "object"
+      },
+      "PesosIA": {
+        "properties": {
+          "criado_em": {
+            "title": "Criado Em",
+            "type": "integer"
+          },
+          "limiar": {
+            "title": "Limiar",
+            "type": "number"
+          },
+          "motivo": {
+            "title": "Motivo",
+            "type": "string"
+          },
+          "n": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "N",
+            "type": "object"
+          },
+          "valores": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Valores",
+            "type": "object"
+          },
+          "versao": {
+            "title": "Versao",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "versao",
+          "criado_em",
+          "motivo",
+          "limiar",
+          "valores",
+          "n"
+        ],
+        "title": "PesosIA",
         "type": "object"
       },
       "Plano": {
@@ -2334,6 +2904,17 @@
             ],
             "title": "Desaceleracao"
           },
+          "fase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fase"
+          },
           "impulso": {
             "anyOf": [
               {
@@ -2388,6 +2969,56 @@
           "criado_em"
         ],
         "title": "Print",
+        "type": "object"
+      },
+      "RazaoIA": {
+        "properties": {
+          "contribuicao": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contribuicao"
+          },
+          "forca": {
+            "title": "Forca",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "peso": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peso"
+          },
+          "sinal": {
+            "title": "Sinal",
+            "type": "integer"
+          },
+          "texto": {
+            "title": "Texto",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "texto",
+          "sinal",
+          "forca"
+        ],
+        "title": "RazaoIA",
         "type": "object"
       },
       "Rearme": {
@@ -2475,35 +3106,18 @@
         "title": "Regiao",
         "type": "object"
       },
-      "RegimeCamada": {
-        "properties": {
-          "t_fim": {
-            "title": "T Fim",
-            "type": "integer"
-          },
-          "t_ini": {
-            "title": "T Ini",
-            "type": "integer"
-          },
-          "tendencia": {
-            "enum": [
-              -1,
-              1
-            ],
-            "title": "Tendencia",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "t_ini",
-          "t_fim",
-          "tendencia"
-        ],
-        "title": "RegimeCamada",
-        "type": "object"
-      },
       "Regioes": {
         "properties": {
+          "faixa": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FaixaConsolidacao"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "resistencia": {
             "anyOf": [
               {
@@ -3247,6 +3861,112 @@
         "title": "SinalHistorico",
         "type": "object"
       },
+      "SituacaoAtiva": {
+        "properties": {
+          "aponta_para": {
+            "enum": [
+              "alta",
+              "baixa"
+            ],
+            "title": "Aponta Para",
+            "type": "string"
+          },
+          "conflito": {
+            "title": "Conflito",
+            "type": "boolean"
+          },
+          "confluencias": {
+            "title": "Confluencias",
+            "type": "integer"
+          },
+          "decisao_t": {
+            "title": "Decisao T",
+            "type": "integer"
+          },
+          "fundamento": {
+            "title": "Fundamento",
+            "type": "string"
+          },
+          "ha_min": {
+            "title": "Ha Min",
+            "type": "integer"
+          },
+          "historico": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HistoricoSituacao"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nivel": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel"
+          },
+          "nome": {
+            "title": "Nome",
+            "type": "string"
+          },
+          "variacao": {
+            "title": "Variacao",
+            "type": "string"
+          }
+        },
+        "required": [
+          "variacao",
+          "nome",
+          "aponta_para",
+          "fundamento",
+          "decisao_t",
+          "ha_min",
+          "nivel",
+          "conflito",
+          "confluencias",
+          "historico"
+        ],
+        "title": "SituacaoAtiva",
+        "type": "object"
+      },
+      "SituacoesAgora": {
+        "properties": {
+          "aviso": {
+            "title": "Aviso",
+            "type": "string"
+          },
+          "itens": {
+            "items": {
+              "$ref": "#/components/schemas/SituacaoAtiva"
+            },
+            "title": "Itens",
+            "type": "array"
+          },
+          "simbolo": {
+            "title": "Simbolo",
+            "type": "string"
+          },
+          "t": {
+            "title": "T",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "simbolo",
+          "t",
+          "itens",
+          "aviso"
+        ],
+        "title": "SituacoesAgora",
+        "type": "object"
+      },
       "TempoTendencia": {
         "enum": [
           "1m",
@@ -3438,6 +4158,17 @@
       },
       "VolumeAnalise": {
         "properties": {
+          "parcela_compradora": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parcela Compradora"
+          },
           "pressao_compradora": {
             "anyOf": [
               {
@@ -3466,53 +4197,6 @@
           "pressao_compradora"
         ],
         "title": "VolumeAnalise",
-        "type": "object"
-      },
-      "ZonaCamada": {
-        "properties": {
-          "ate": {
-            "title": "Ate",
-            "type": "number"
-          },
-          "de": {
-            "title": "De",
-            "type": "number"
-          },
-          "forca": {
-            "enum": [
-              "fraca",
-              "moderada",
-              "forte"
-            ],
-            "title": "Forca",
-            "type": "string"
-          },
-          "t_inicio": {
-            "title": "T Inicio",
-            "type": "integer"
-          },
-          "tipo": {
-            "enum": [
-              "oferta",
-              "demanda"
-            ],
-            "title": "Tipo",
-            "type": "string"
-          },
-          "toques": {
-            "title": "Toques",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "tipo",
-          "de",
-          "ate",
-          "toques",
-          "forca",
-          "t_inicio"
-        ],
-        "title": "ZonaCamada",
         "type": "object"
       },
       "sinais__api__esquemas__PreferenciasEntrada": {
@@ -4492,6 +5176,362 @@
         ]
       }
     },
+    "/api/admin/ia/estatisticas": {
+      "get": {
+        "operationId": "estatisticas_api_admin_ia_estatisticas_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstatisticasIA"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Estatisticas",
+        "tags": [
+          "administração"
+        ]
+      }
+    },
+    "/api/admin/ia/feed": {
+      "get": {
+        "operationId": "feed_api_admin_ia_feed_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "simbolo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Simbolo"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limite",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limite",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PensamentoIA"
+                  },
+                  "title": "Response Feed Api Admin Ia Feed Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Feed",
+        "tags": [
+          "administração"
+        ]
+      }
+    },
+    "/api/admin/ia/operacoes": {
+      "get": {
+        "operationId": "operacoes_api_admin_ia_operacoes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limite",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limite",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OperacaoIASaida"
+                  },
+                  "title": "Response Operacoes Api Admin Ia Operacoes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Operacoes",
+        "tags": [
+          "administração"
+        ]
+      }
+    },
+    "/api/admin/ia/pesos": {
+      "get": {
+        "operationId": "pesos_api_admin_ia_pesos_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limite",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limite",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PesosIA"
+                  },
+                  "title": "Response Pesos Api Admin Ia Pesos Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Pesos",
+        "tags": [
+          "administração"
+        ]
+      }
+    },
     "/api/admin/planos": {
       "get": {
         "operationId": "listar_planos_api_admin_planos_get",
@@ -5454,6 +6494,317 @@
         "summary": "Editar Usuario",
         "tags": [
           "administração"
+        ]
+      }
+    },
+    "/api/alertas": {
+      "get": {
+        "operationId": "listar_api_alertas_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AlertaSaida"
+                  },
+                  "title": "Response Listar Api Alertas Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Listar",
+        "tags": [
+          "alertas"
+        ]
+      },
+      "post": {
+        "operationId": "criar_api_alertas_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NovoAlerta"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertaSaida"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Criar",
+        "tags": [
+          "alertas"
+        ]
+      }
+    },
+    "/api/alertas/{id_}": {
+      "delete": {
+        "operationId": "remover_api_alertas__id___delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id_",
+            "required": true,
+            "schema": {
+              "title": "Id ",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Remover",
+        "tags": [
+          "alertas"
+        ]
+      }
+    },
+    "/api/alertas/{id_}/disparado": {
+      "post": {
+        "operationId": "disparado_api_alertas__id___disparado_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id_",
+            "required": true,
+            "schema": {
+              "title": "Id ",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertaSaida"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Disparado",
+        "tags": [
+          "alertas"
         ]
       }
     },
@@ -7958,6 +9309,91 @@
           }
         },
         "summary": "Historico",
+        "tags": [
+          "mercado"
+        ]
+      }
+    },
+    "/api/situacoes": {
+      "get": {
+        "description": "Situações detectadas agora (S1–S8), descritivas, com o histórico fora da amostra (Fase 6c,\nnão validado). Só planos com modo avançado. Ao vivo: canal ``situacoes:SIMB``.",
+        "operationId": "situacoes_api_situacoes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "simbolo",
+            "required": true,
+            "schema": {
+              "maxLength": 32,
+              "minLength": 1,
+              "title": "Simbolo",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SituacoesAgora"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Situacoes",
         "tags": [
           "mercado"
         ]
