@@ -146,6 +146,7 @@ class Execucao:
 
 
 EXECUCAO = Execucao()
+# Mesmo valor de corretoras.regras.PAYOUT_PADRAO, mas pré-registrado e independente: não importar.
 PAYOUT = 0.86
 
 # Avaliação (design §6, §9b e §13.3)
