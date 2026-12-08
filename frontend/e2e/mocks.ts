@@ -53,7 +53,7 @@ export const analiseTeste = {
     suporte: { preco: 43_010, distancia_atr: 1.2, toques: 2 },
   },
   estrutura: { ultimo_evento: "BOS_ALTA", topo: 43_380, fundo: 42_900 },
-  volume: { relativo: 1.8, pressao_compradora: 0.62 },
+  volume: { relativo: 1.8, pressao_compradora: 0.24, parcela_compradora: 0.62 },
   indicadores: { rsi: 61.2, macd_hist: 4.1, estoc_k: 78, bb_pct: 0.81, atr: 38.5 },
   price_action: { impulso: 0.7, desaceleracao: 0.2, lateral: false },
   resumo: ["Tendência de alta em 1m e 5m (teste)", "Preço a 0,4 ATR de uma resistência tocada 5 vezes (teste)"],
