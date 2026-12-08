@@ -37,6 +37,7 @@ import { aplicarTema } from "@/lib/hud/tema";
 import { AjudaAtalhos } from "@/components/hud/AjudaAtalhos";
 import { AppShell } from "@/components/hud/AppShell";
 import { BarraDesenho } from "@/components/hud/BarraDesenho";
+import { PainelObjetos } from "./desenho/PainelObjetos";
 import { BarraSuperior } from "@/components/hud/BarraSuperior";
 import { BuscaAtivo } from "@/components/hud/BuscaAtivo";
 import { CartaoAtivo } from "@/components/hud/CartaoAtivo";
@@ -56,7 +57,22 @@ const LIMITE_CANDLES = 500;
 const LIMITE_PAGINA = 1000;
 const SEM_CANDLES: never[] = [];
 const SEM_DESENHOS: Desenho[] = [];
-const TECLAS_FERRAMENTA: Record<string, Ferramenta> = { t: "tendencia", r: "raio", h: "linha", j: "raioH", z: "zona" };
+const TECLAS_FERRAMENTA: Record<string, Ferramenta> = {
+  t: "tendencia",
+  r: "raio",
+  e: "reta",
+  h: "linha",
+  j: "raioH",
+  v: "vertical",
+  c: "canal",
+  z: "zona",
+  x: "retangulo",
+  f: "fib",
+  n: "texto",
+  m: "regua",
+  l: "long",
+  s: "short",
+};
 
 function maisRecente(a: Analise | null | undefined, b: Analise | null | undefined): Analise | null {
   if (!a) return b ?? null;
@@ -84,6 +100,8 @@ export function Terminal() {
   const [som, setSom] = useState(false);
   const [erroSalvar, setErroSalvar] = useState(false);
   const [avisoDesenhos, setAvisoDesenhos] = useState(false);
+  const [selecionado, setSelecionado] = useState<string | null>(null);
+  const [objetosAberto, setObjetosAberto] = useState(false);
 
   const simbolo = useMemo(() => {
     const valido = (s: string | null | undefined) => !!s && ativos.some((a) => a.simbolo === s);
@@ -99,7 +117,7 @@ export function Terminal() {
   const config = useMemo(() => normalizarConfig(layout.configIndicadores), [layout.configIndicadores]);
   const desenhos = useMemo(() => (simbolo ? validarDesenhos(layout.desenhos?.[simbolo]) : []), [layout.desenhos, simbolo]);
   const favoritos = useMemo(() => layout.favoritos ?? [], [layout.favoritos]);
-  const ima = layout.ima ?? false;
+  const ima = layout.ima ?? true;
   const [configAberta, setConfigAberta] = useState(false);
 
   function salvar(parcial: Parameters<typeof salvarLayout>[0]) {
@@ -496,6 +514,9 @@ export function Terminal() {
     </div>
   ) : (
     <div className="relative flex min-h-0 flex-1 flex-col">
+      {objetosAberto && (
+        <PainelObjetos desenhos={simboloExibido === simbolo ? desenhos : SEM_DESENHOS} selecionado={selecionado} aoSelecionar={setSelecionado} aoMudar={mudarDesenhos} aoFechar={() => setObjetosAberto(false)} />
+      )}
       {configAberta && <ConfigIndicadoresDialogo config={config} aoSalvar={(c) => salvar({ configIndicadores: c })} aoFechar={() => setConfigAberta(false)} />}
       {candlesQ.carregando && !candlesQ.dados && (
         <div className="absolute inset-0 z-20 flex flex-col gap-3 bg-painel/80 p-6" role="status">
@@ -525,6 +546,8 @@ export function Terminal() {
         aoCriarDesenho={adicionarDesenho}
         aoMudarDesenhos={mudarDesenhos}
         aoTerminarDesenho={() => setFerramenta("cursor")}
+        selecionado={selecionado}
+        aoSelecionar={setSelecionado}
         buscarHistorico={buscarHistorico}
         rotulo={`Gráfico de candles de ${simbolo ?? ""} em ${tempo}`}
         marcacoes={simboloExibido === simbolo ? marcacoes : undefined}
@@ -712,6 +735,8 @@ export function Terminal() {
             aoRefazer={refazer}
             quantidade={desenhos.length}
             aoLimpar={() => mudarDesenhos([])}
+            objetosAberto={objetosAberto}
+            aoAlternarObjetos={() => setObjetosAberto((v) => !v)}
           />
         }
         barraGrafico={barra}
