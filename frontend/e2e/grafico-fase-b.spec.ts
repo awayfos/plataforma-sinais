@@ -28,11 +28,13 @@ test("linha de tendência: dois cliques, mover, trocar a cor na mini-barra e des
   expect(antes).toMatch(/Tendência/);
   await page.screenshot({ path: "capturas/grafico-b-tendencia.jpg", type: "jpeg", quality: 70 });
 
-  // Arrasta pelo corpo da linha (ponto médio) para cima.
+  // Arrasta pelo corpo da linha (centro da caixa da seleção = ponto médio da reta) para baixo.
   await page.getByRole("button", { name: "Fechar objetos" }).click();
-  await page.mouse.move(x(0.5), y(0.4));
+  const [bx1, by1, bx2, by2] = (await grafico.getAttribute("data-caixa-sel"))!.split(",").map(Number) as [number, number, number, number];
+  const meio = { x: area.x + (bx1 + bx2) / 2, y: area.y + (by1 + by2) / 2 };
+  await page.mouse.move(meio.x, meio.y);
   await page.mouse.down();
-  await page.mouse.move(x(0.5), y(0.55), { steps: 8 });
+  await page.mouse.move(meio.x, meio.y + 60, { steps: 8 });
   await page.mouse.up();
   await page.getByRole("button", { name: "Objetos" }).click();
   await expect(item).not.toHaveText(antes);

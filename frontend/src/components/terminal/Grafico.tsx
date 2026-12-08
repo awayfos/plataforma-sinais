@@ -579,9 +579,12 @@ export function Grafico({
     const s = emArrasteRef.current ? null : cenaDoSelecionado();
     if (!s?.cena || s.d.oculto) {
       lojaMini.definir(null);
+      delete raiz.current?.dataset.caixaSel;
       return;
     }
     const c = caixaDaCena(s.cena);
+    // Ajuda dos testes e2e: caixa (px do gráfico) do desenho selecionado.
+    if (raiz.current) raiz.current.dataset.caixaSel = [c.x1, c.y1, c.x2, c.y2].map(Math.round).join(",");
     const larg = areaPreco().largura;
     const x = Math.round(Math.min(Math.max((c.x1 + c.x2) / 2, 150), Math.max(150, larg - 150)));
     const y = Math.round(Math.max(c.y1 - 46, 6));
