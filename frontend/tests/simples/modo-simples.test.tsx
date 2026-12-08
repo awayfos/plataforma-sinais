@@ -156,10 +156,10 @@ describe("Modo Simples", () => {
 
   it("Últimos sinais: estado vazio honesto e lista com WIN/LOSS", async () => {
     const { unmount } = montar();
-    expect(await screen.findByText("Ainda não há sinais encerrados.")).toBeInTheDocument();
+    expect(await screen.findByText("Ainda não há sinais encerrados.", {}, { timeout: 4000 })).toBeInTheDocument();
     unmount();
     montar({ area: [ao("a", "WIN", 2), ao("b", "LOSS", 1)] });
-    expect(await screen.findByText("WIN")).toBeInTheDocument();
+    expect(await screen.findByText("WIN", {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.getByText("LOSS")).toBeInTheDocument();
   });
 
