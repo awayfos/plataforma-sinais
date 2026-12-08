@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { glossario, type TermoGlossario } from "@/lib/glossario";
+import Link from "next/link";
+import { aulaDoTermo, glossario, type TermoGlossario } from "@/lib/glossario";
 
 /** Ícone "aprenda" ao lado de cada termo técnico (design §5, item 7). */
 export function Dica({ termo, lado = "baixo" }: { termo: TermoGlossario; lado?: "baixo" | "cima" }) {
@@ -9,6 +10,7 @@ export function Dica({ termo, lado = "baixo" }: { termo: TermoGlossario; lado?: 
   const id = useId();
   const raiz = useRef<HTMLSpanElement>(null);
   const item = glossario[termo];
+  const aula = aulaDoTermo(termo);
 
   useEffect(() => {
     if (!aberta) return;
@@ -48,6 +50,11 @@ export function Dica({ termo, lado = "baixo" }: { termo: TermoGlossario; lado?: 
         >
           <span className="mb-1 block text-[11px] font-semibold tracking-wide text-ouro uppercase">Aprenda · {item.titulo}</span>
           {item.texto}
+          {aula && (
+            <Link href={`/aprender/${aula}`} className="mt-2 block font-medium text-ouro hover:text-ouro-claro">
+              Ver aula completa →
+            </Link>
+          )}
         </span>
       )}
     </span>

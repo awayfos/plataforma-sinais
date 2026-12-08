@@ -478,6 +478,193 @@
         "title": "Ativo",
         "type": "object"
       },
+      "AulaPublica": {
+        "description": "A aula sem o gabarito do quiz.",
+        "properties": {
+          "anterior": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anterior"
+          },
+          "atualizado_em": {
+            "title": "Atualizado Em",
+            "type": "string"
+          },
+          "corpo": {
+            "title": "Corpo",
+            "type": "string"
+          },
+          "descricao": {
+            "title": "Descricao",
+            "type": "string"
+          },
+          "figuras": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Figuras",
+            "type": "object"
+          },
+          "fontes": {
+            "items": {
+              "$ref": "#/components/schemas/FonteSaida"
+            },
+            "title": "Fontes",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "minutos": {
+            "title": "Minutos",
+            "type": "integer"
+          },
+          "objetivos": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Objetivos",
+            "type": "array"
+          },
+          "ordem": {
+            "title": "Ordem",
+            "type": "integer"
+          },
+          "progresso": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProgressoAula"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proxima": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proxima"
+          },
+          "quiz": {
+            "items": {
+              "$ref": "#/components/schemas/PerguntaPublica"
+            },
+            "title": "Quiz",
+            "type": "array"
+          },
+          "resumo": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Resumo",
+            "type": "array"
+          },
+          "termos": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Termos",
+            "type": "array"
+          },
+          "titulo": {
+            "title": "Titulo",
+            "type": "string"
+          },
+          "trilha": {
+            "$ref": "#/components/schemas/Nivel"
+          },
+          "versao": {
+            "title": "Versao",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "trilha",
+          "ordem",
+          "titulo",
+          "descricao",
+          "versao",
+          "atualizado_em",
+          "minutos",
+          "objetivos",
+          "termos",
+          "resumo",
+          "fontes",
+          "corpo",
+          "figuras",
+          "quiz",
+          "anterior",
+          "proxima",
+          "progresso"
+        ],
+        "title": "AulaPublica",
+        "type": "object"
+      },
+      "AulaResumo": {
+        "properties": {
+          "concluida": {
+            "title": "Concluida",
+            "type": "boolean"
+          },
+          "descricao": {
+            "title": "Descricao",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "melhor_nota": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Melhor Nota"
+          },
+          "minutos": {
+            "title": "Minutos",
+            "type": "integer"
+          },
+          "titulo": {
+            "title": "Titulo",
+            "type": "string"
+          },
+          "versao": {
+            "title": "Versao",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "titulo",
+          "descricao",
+          "minutos",
+          "versao",
+          "concluida",
+          "melhor_nota"
+        ],
+        "title": "AulaResumo",
+        "type": "object"
+      },
       "CadastroEntrada": {
         "additionalProperties": false,
         "properties": {
@@ -595,6 +782,49 @@
         "title": "CandleSaida",
         "type": "object"
       },
+      "Catalogo": {
+        "properties": {
+          "nota_minima": {
+            "title": "Nota Minima",
+            "type": "number"
+          },
+          "trilhas": {
+            "items": {
+              "$ref": "#/components/schemas/TrilhaSaida"
+            },
+            "title": "Trilhas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "trilhas",
+          "nota_minima"
+        ],
+        "title": "Catalogo",
+        "type": "object"
+      },
+      "CertificadoSaida": {
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "emitido_em": {
+            "title": "Emitido Em",
+            "type": "integer"
+          },
+          "trilha": {
+            "$ref": "#/components/schemas/Nivel"
+          }
+        },
+        "required": [
+          "trilha",
+          "codigo",
+          "emitido_em"
+        ],
+        "title": "CertificadoSaida",
+        "type": "object"
+      },
       "CheckoutEntrada": {
         "additionalProperties": false,
         "properties": {
@@ -668,10 +898,46 @@
         "title": "CorpoErro",
         "type": "object"
       },
+      "CorrecaoPergunta": {
+        "properties": {
+          "acertou": {
+            "title": "Acertou",
+            "type": "boolean"
+          },
+          "correta": {
+            "title": "Correta",
+            "type": "integer"
+          },
+          "escolhida": {
+            "title": "Escolhida",
+            "type": "integer"
+          },
+          "explicacao": {
+            "title": "Explicacao",
+            "type": "string"
+          }
+        },
+        "required": [
+          "escolhida",
+          "correta",
+          "acertou",
+          "explicacao"
+        ],
+        "title": "CorrecaoPergunta",
+        "type": "object"
+      },
       "CorretoraRotulo": {
         "enum": [
           "exnova",
           "polarium"
+        ],
+        "type": "string"
+      },
+      "DecisaoTreino": {
+        "enum": [
+          "COMPRA",
+          "VENDA",
+          "NAO_OPERAR"
         ],
         "type": "string"
       },
@@ -1006,6 +1272,129 @@
         "title": "EstatisticasIA",
         "type": "object"
       },
+      "EstatisticasTreino": {
+        "properties": {
+          "derrotas": {
+            "title": "Derrotas",
+            "type": "integer"
+          },
+          "empates": {
+            "title": "Empates",
+            "type": "integer"
+          },
+          "equilibrio": {
+            "title": "Equilibrio",
+            "type": "number"
+          },
+          "melhor_sequencia": {
+            "title": "Melhor Sequencia",
+            "type": "integer"
+          },
+          "nao_operar": {
+            "title": "Nao Operar",
+            "type": "integer"
+          },
+          "operadas": {
+            "title": "Operadas",
+            "type": "integer"
+          },
+          "payout": {
+            "title": "Payout",
+            "type": "number"
+          },
+          "rodadas": {
+            "title": "Rodadas",
+            "type": "integer"
+          },
+          "sem_dado": {
+            "title": "Sem Dado",
+            "type": "integer"
+          },
+          "sequencia_atual": {
+            "title": "Sequencia Atual",
+            "type": "integer"
+          },
+          "taxa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxa"
+          },
+          "valor_esperado": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valor Esperado"
+          },
+          "veredito": {
+            "enum": [
+              "sem_dados",
+              "amostra_pequena",
+              "acima",
+              "abaixo",
+              "inconclusivo"
+            ],
+            "title": "Veredito",
+            "type": "string"
+          },
+          "vitorias": {
+            "title": "Vitorias",
+            "type": "integer"
+          },
+          "wilson_inf": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wilson Inf"
+          },
+          "wilson_sup": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wilson Sup"
+          }
+        },
+        "required": [
+          "rodadas",
+          "operadas",
+          "vitorias",
+          "derrotas",
+          "empates",
+          "sem_dado",
+          "nao_operar",
+          "taxa",
+          "wilson_inf",
+          "wilson_sup",
+          "payout",
+          "equilibrio",
+          "valor_esperado",
+          "sequencia_atual",
+          "melhor_sequencia",
+          "veredito"
+        ],
+        "title": "EstatisticasTreino",
+        "type": "object"
+      },
       "Estrutura": {
         "properties": {
           "evento_ha_min": {
@@ -1166,6 +1555,14 @@
         ],
         "type": "string"
       },
+      "ExpiracaoTreino": {
+        "enum": [
+          "5m",
+          "15m",
+          "30m"
+        ],
+        "type": "string"
+      },
       "FaixaConsolidacao": {
         "description": "Suporte e resistência a menos de 0,5 ATR(15m) um do outro: uma faixa só, não dois níveis.",
         "properties": {
@@ -1198,6 +1595,29 @@
           "toques_superior"
         ],
         "title": "FaixaConsolidacao",
+        "type": "object"
+      },
+      "FonteSaida": {
+        "properties": {
+          "editora": {
+            "title": "Editora",
+            "type": "string"
+          },
+          "titulo": {
+            "title": "Titulo",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "titulo",
+          "editora",
+          "url"
+        ],
+        "title": "FonteSaida",
         "type": "object"
       },
       "Grupo": {
@@ -2079,6 +2499,34 @@
           "ultimos_pagamentos"
         ],
         "title": "MetricasNegocio",
+        "type": "object"
+      },
+      "Nivel": {
+        "enum": [
+          "iniciante",
+          "intermediario",
+          "avancado"
+        ],
+        "type": "string"
+      },
+      "NovaRodadaEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "simbolo": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Simbolo",
+            "type": "string"
+          },
+          "tg": {
+            "$ref": "#/components/schemas/TempoTreino",
+            "default": "1m"
+          }
+        },
+        "required": [
+          "simbolo"
+        ],
+        "title": "NovaRodadaEntrada",
         "type": "object"
       },
       "NovoAlerta": {
@@ -3101,6 +3549,27 @@
         "title": "PensamentoIA",
         "type": "object"
       },
+      "PerguntaPublica": {
+        "properties": {
+          "alternativas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Alternativas",
+            "type": "array"
+          },
+          "pergunta": {
+            "title": "Pergunta",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pergunta",
+          "alternativas"
+        ],
+        "title": "PerguntaPublica",
+        "type": "object"
+      },
       "PesosIA": {
         "properties": {
           "criado_em": {
@@ -3584,6 +4053,70 @@
         "title": "Print",
         "type": "object"
       },
+      "Progresso": {
+        "properties": {
+          "aulas": {
+            "items": {
+              "$ref": "#/components/schemas/ProgressoAula"
+            },
+            "title": "Aulas",
+            "type": "array"
+          },
+          "certificados": {
+            "items": {
+              "$ref": "#/components/schemas/CertificadoSaida"
+            },
+            "title": "Certificados",
+            "type": "array"
+          }
+        },
+        "required": [
+          "aulas",
+          "certificados"
+        ],
+        "title": "Progresso",
+        "type": "object"
+      },
+      "ProgressoAula": {
+        "properties": {
+          "aula_id": {
+            "title": "Aula Id",
+            "type": "string"
+          },
+          "concluida_em": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concluida Em"
+          },
+          "melhor_nota": {
+            "title": "Melhor Nota",
+            "type": "number"
+          },
+          "tentativas": {
+            "title": "Tentativas",
+            "type": "integer"
+          },
+          "versao": {
+            "title": "Versao",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "aula_id",
+          "versao",
+          "tentativas",
+          "melhor_nota",
+          "concluida_em"
+        ],
+        "title": "ProgressoAula",
+        "type": "object"
+      },
       "RazaoIA": {
         "properties": {
           "contribuicao": {
@@ -3935,6 +4468,42 @@
         "title": "RespostaLogin",
         "type": "object"
       },
+      "RespostaQuiz": {
+        "additionalProperties": false,
+        "properties": {
+          "respostas": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Respostas",
+            "type": "array"
+          }
+        },
+        "required": [
+          "respostas"
+        ],
+        "title": "RespostaQuiz",
+        "type": "object"
+      },
+      "RespostaTreino": {
+        "additionalProperties": false,
+        "properties": {
+          "decisao": {
+            "$ref": "#/components/schemas/DecisaoTreino"
+          },
+          "expiracao": {
+            "$ref": "#/components/schemas/ExpiracaoTreino"
+          }
+        },
+        "required": [
+          "decisao",
+          "expiracao"
+        ],
+        "title": "RespostaTreino",
+        "type": "object"
+      },
       "ResultadoImportacao": {
         "properties": {
           "ignoradas": {
@@ -3951,6 +4520,57 @@
           "ignoradas"
         ],
         "title": "ResultadoImportacao",
+        "type": "object"
+      },
+      "ResultadoQuiz": {
+        "properties": {
+          "acertos": {
+            "title": "Acertos",
+            "type": "integer"
+          },
+          "aprovada": {
+            "title": "Aprovada",
+            "type": "boolean"
+          },
+          "certificado_novo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CertificadoSaida"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "correcao": {
+            "items": {
+              "$ref": "#/components/schemas/CorrecaoPergunta"
+            },
+            "title": "Correcao",
+            "type": "array"
+          },
+          "nota": {
+            "title": "Nota",
+            "type": "number"
+          },
+          "progresso": {
+            "$ref": "#/components/schemas/ProgressoAula"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "acertos",
+          "total",
+          "nota",
+          "aprovada",
+          "correcao",
+          "progresso",
+          "certificado_novo"
+        ],
+        "title": "ResultadoQuiz",
         "type": "object"
       },
       "ResultadoRotulo": {
@@ -3970,6 +4590,16 @@
           "SEM_DADO",
           "FORA_DA_JANELA",
           "FORA_DA_TOLERANCIA"
+        ],
+        "type": "string"
+      },
+      "ResultadoTreino": {
+        "enum": [
+          "WIN",
+          "LOSS",
+          "EMPATE",
+          "SEM_DADO",
+          "NAO_OPEROU"
         ],
         "type": "string"
       },
@@ -4155,6 +4785,164 @@
           "por_setup"
         ],
         "title": "ResumoDiario",
+        "type": "object"
+      },
+      "RevelacaoTreino": {
+        "properties": {
+          "analise": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Analise"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "candles": {
+            "items": {
+              "$ref": "#/components/schemas/CandleSaida"
+            },
+            "title": "Candles",
+            "type": "array"
+          },
+          "corte_t": {
+            "title": "Corte T",
+            "type": "integer"
+          },
+          "decisao": {
+            "$ref": "#/components/schemas/DecisaoTreino"
+          },
+          "estatisticas": {
+            "$ref": "#/components/schemas/EstatisticasTreino"
+          },
+          "expiracao": {
+            "$ref": "#/components/schemas/ExpiracaoTreino"
+          },
+          "finais": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/ExpiracaoTreino"
+            },
+            "title": "Finais",
+            "type": "object"
+          },
+          "futuro": {
+            "items": {
+              "$ref": "#/components/schemas/CandleSaida"
+            },
+            "title": "Futuro",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "preco_entrada": {
+            "title": "Preco Entrada",
+            "type": "string"
+          },
+          "preco_vencimento": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preco Vencimento"
+          },
+          "resultado": {
+            "$ref": "#/components/schemas/ResultadoTreino"
+          },
+          "vencimento_t": {
+            "title": "Vencimento T",
+            "type": "integer"
+          },
+          "vencimentos": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/ExpiracaoTreino"
+            },
+            "title": "Vencimentos",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "decisao",
+          "expiracao",
+          "corte_t",
+          "vencimento_t",
+          "preco_entrada",
+          "candles",
+          "preco_vencimento",
+          "resultado",
+          "finais",
+          "vencimentos",
+          "futuro",
+          "analise",
+          "estatisticas"
+        ],
+        "title": "RevelacaoTreino",
+        "type": "object"
+      },
+      "RodadaTreino": {
+        "properties": {
+          "candles": {
+            "items": {
+              "$ref": "#/components/schemas/CandleSaida"
+            },
+            "title": "Candles",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "preco_entrada": {
+            "title": "Preco Entrada",
+            "type": "string"
+          },
+          "simbolo": {
+            "title": "Simbolo",
+            "type": "string"
+          },
+          "tg": {
+            "$ref": "#/components/schemas/TempoTreino"
+          },
+          "vencimentos": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/ExpiracaoTreino"
+            },
+            "title": "Vencimentos",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "simbolo",
+          "tg",
+          "preco_entrada",
+          "candles",
+          "vencimentos"
+        ],
+        "title": "RodadaTreino",
         "type": "object"
       },
       "Saude": {
@@ -4748,6 +5536,14 @@
         ],
         "type": "string"
       },
+      "TempoTreino": {
+        "enum": [
+          "1m",
+          "5m",
+          "15m"
+        ],
+        "type": "string"
+      },
       "Ticker24h": {
         "description": "Janela móvel dos últimos 1440 minutos (inclui o minuto atual).",
         "properties": {
@@ -4816,6 +5612,52 @@
           "token"
         ],
         "title": "TokenEntrada",
+        "type": "object"
+      },
+      "TrilhaSaida": {
+        "properties": {
+          "aulas": {
+            "items": {
+              "$ref": "#/components/schemas/AulaResumo"
+            },
+            "title": "Aulas",
+            "type": "array"
+          },
+          "certificado": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CertificadoSaida"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "concluidas": {
+            "title": "Concluidas",
+            "type": "integer"
+          },
+          "descricao": {
+            "title": "Descricao",
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/Nivel"
+          },
+          "titulo": {
+            "title": "Titulo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "titulo",
+          "descricao",
+          "aulas",
+          "concluidas",
+          "certificado"
+        ],
+        "title": "TrilhaSaida",
         "type": "object"
       },
       "Usuario": {
@@ -8061,6 +8903,348 @@
         "summary": "Analise",
         "tags": [
           "mercado"
+        ]
+      }
+    },
+    "/api/aprender/aulas/{aula_id}": {
+      "get": {
+        "operationId": "aula_api_aprender_aulas__aula_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "aula_id",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "minLength": 1,
+              "pattern": "^[a-z0-9-]+$",
+              "title": "Aula Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AulaPublica"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Aula",
+        "tags": [
+          "aprender"
+        ]
+      }
+    },
+    "/api/aprender/aulas/{aula_id}/quiz": {
+      "post": {
+        "operationId": "quiz_api_aprender_aulas__aula_id__quiz_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "aula_id",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "minLength": 1,
+              "pattern": "^[a-z0-9-]+$",
+              "title": "Aula Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RespostaQuiz"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoQuiz"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Quiz",
+        "tags": [
+          "aprender"
+        ]
+      }
+    },
+    "/api/aprender/progresso": {
+      "get": {
+        "operationId": "progresso_api_aprender_progresso_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Progresso"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Progresso",
+        "tags": [
+          "aprender"
+        ]
+      }
+    },
+    "/api/aprender/trilhas": {
+      "get": {
+        "operationId": "trilhas_api_aprender_trilhas_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Catalogo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Trilhas",
+        "tags": [
+          "aprender"
         ]
       }
     },
@@ -11667,6 +12851,281 @@
         "summary": "Ticker24H",
         "tags": [
           "mercado"
+        ]
+      }
+    },
+    "/api/treino/estatisticas": {
+      "get": {
+        "operationId": "estatisticas_api_treino_estatisticas_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstatisticasTreino"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Estatisticas",
+        "tags": [
+          "treino"
+        ]
+      }
+    },
+    "/api/treino/rodadas": {
+      "post": {
+        "operationId": "nova_rodada_api_treino_rodadas_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NovaRodadaEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RodadaTreino"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Nova Rodada",
+        "tags": [
+          "treino"
+        ]
+      }
+    },
+    "/api/treino/rodadas/{rodada_id}/resposta": {
+      "post": {
+        "operationId": "responder_api_treino_rodadas__rodada_id__resposta_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rodada_id",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Rodada Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RespostaTreino"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevelacaoTreino"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Responder",
+        "tags": [
+          "treino"
         ]
       }
     }
