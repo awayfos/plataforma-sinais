@@ -228,10 +228,16 @@ class ServicoTreino:
         self._payout = payout
         self._janela = janela_analise
 
+    async def _candles(
+        self, simbolo: str, tg: TempoGrafico, ate: InstanteMs, n: int, agora: InstanteMs
+    ) -> list[Candle]:
+        velas = await self._mercado.candles(simbolo, tg, ate, n, agora)
+        return [v.candle for v in velas]
+
     async def _minutos(self, simbolo: str, de: InstanteMs, ate: InstanteMs) -> dict[int, Candle]:
         """Candles de 1m com abertura em ``[de, ate)``, por abertura."""
         n = max(1, (ate - de) // _M)
-        lista = await self._mercado.candles(simbolo, TempoGrafico.M1, ate, n, ate)
+        lista = await self._candles(simbolo, TempoGrafico.M1, ate, n, ate)
         return {c.abertura: c for c in lista if c.abertura >= de}
 
     async def nova_rodada(self, usuario_id: int, simbolo: str, tg: TempoTreino) -> RodadaAberta:
@@ -248,7 +254,7 @@ class ServicoTreino:
         for _ in range(TENTATIVAS_SORTEIO):
             bruto = self._aleatorio.randrange(minimo, maximo)
             corte = bruto - bruto % tempo.duracao_ms
-            contexto = await self._mercado.candles(simbolo, tempo, corte, CONTEXTO_CANDLES, corte)
+            contexto = await self._candles(simbolo, tempo, corte, CONTEXTO_CANDLES, corte)
             if len(contexto) < CONTEXTO_MINIMO or contexto[-1].abertura != corte - tempo.duracao_ms:
                 continue
             vencs = vencimentos(corte)
@@ -304,10 +310,10 @@ class ServicoTreino:
         n = (fim - corte) // tempo.duracao_ms + 1
         futuro = [
             c
-            for c in await self._mercado.candles(rodada.simbolo, tempo, fim, n, fim)
+            for c in await self._candles(rodada.simbolo, tempo, fim, n, fim)
             if c.abertura >= corte
         ]
-        janela = await self._mercado.candles(
+        janela = await self._candles(
             rodada.simbolo, TempoGrafico.M1, corte, self._janela, corte
         )
         analise = await asyncio.to_thread(_analise, rodada.simbolo, janela)
