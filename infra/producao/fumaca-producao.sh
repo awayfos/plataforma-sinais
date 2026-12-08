@@ -50,7 +50,7 @@ for h in strict-transport-security content-security-policy x-frame-options x-con
   grep -qi "^$h:" "$TMP/cab" || falha "falta o cabeçalho $h"
 done
 grep -qi '^server:' "$TMP/cab" && falha "cabeçalho Server exposto"
-grep -q "Plataforma Sinais" "$TMP/pagina" || falha "página inicial sem a marca"
+grep -q "RAVORA" "$TMP/pagina" || falha "página inicial sem a marca"
 "${C[@]}" -f -o /dev/null "$URL/manifest.webmanifest" || falha "manifesto PWA"
 "${C[@]}" -f -o /dev/null "$URL/sw.js" || falha "service worker"
 "${C[@]}" -f "$URL/robots.txt" | grep -q "Sitemap:" || falha "robots.txt"

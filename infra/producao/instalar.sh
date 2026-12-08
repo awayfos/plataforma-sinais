@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Instala (ou reinstala, sem perder dados) a Plataforma Sinais numa VM Ubuntu/Debian.
+# Instala (ou reinstala, sem perder dados) a RAVORA numa VM Ubuntu/Debian.
 # Funciona em ARM64 (Oracle Cloud Always Free, Ampere A1) e x86-64. Pode rodar quantas vezes
 # quiser: cada passo confere o que já foi feito.
 #
@@ -190,7 +190,7 @@ passo_env() {
 
   {
     if [ "$novo" = 1 ]; then
-      echo "# Produção da Plataforma Sinais. Gerado por infra/producao/instalar.sh em $(date -u +%F)."
+      echo "# Produção da RAVORA. Gerado por infra/producao/instalar.sh em $(date -u +%F)."
       echo "# NUNCA envie este arquivo para o Git nem por mensagem: ele tem as senhas do banco e a chave de cifra."
     fi
   } >>"$ENV_FILE"
