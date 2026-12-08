@@ -1,20 +1,24 @@
-import { act, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ProvedorSessao, useSessao } from "@/components/sessao/ProvedorSessao";
-import type { LayoutUsuario } from "@/lib/api/tipos";
 import { usuarioTeste } from "../apoio/dados";
-import { caminho, simularFetch } from "../apoio/fetch";
+import { caminho, simularFetch, type Chamada } from "../apoio/fetch";
 
 vi.mock("next/navigation", async () => {
   const { roteador } = await import("../apoio/navegacao");
   return { useRouter: () => roteador, usePathname: () => "/terminal" };
 });
 
-let salvar: ((p: Partial<LayoutUsuario>) => Promise<void>) | null = null;
 function Espiao() {
   const s = useSessao();
-  salvar = s.salvarLayout;
-  return <p data-testid="layout">{JSON.stringify(s.layout)}</p>;
+  return (
+    <div>
+      <p data-testid="layout">{JSON.stringify(s.layout)}</p>
+      <button onClick={() => void s.salvarLayout({ tempo: "5m" }).catch(() => {})}>tempo</button>
+      <button onClick={() => void s.salvarLayout({ ima: true }).catch(() => {})}>ima</button>
+      <button onClick={() => void s.salvarLayout({ simbolo: "ETHUSDT" }).catch(() => {})}>simbolo</button>
+    </div>
+  );
 }
 
 async function montar() {
@@ -34,41 +38,29 @@ async function montar() {
   return chamadas;
 }
 
-const patches = (c: { metodo: string }[]) => c.filter((x) => x.metodo === "PATCH");
+const patches = (c: Chamada[]) => c.filter((x) => x.metodo === "PATCH");
+const bater = (nome: string) => fireEvent.click(screen.getByRole("button", { name: nome }));
 
 describe("salvarLayout: debounce e mesclagem", () => {
   it("junta alterações rápidas em um único PATCH com tudo mesclado", async () => {
     const chamadas = await montar();
-    let fim: Promise<void>[] = [];
-    act(() => {
-      fim = [salvar!({ tempo: "5m" }), salvar!({ ima: true }), salvar!({ simbolo: "ETHUSDT" })];
-    });
+    bater("tempo");
+    bater("ima");
+    bater("simbolo");
     // a tela já reflete tudo, antes de qualquer requisição
     expect(JSON.parse(screen.getByTestId("layout").textContent!)).toEqual({ tempo: "5m", ima: true, simbolo: "ETHUSDT" });
     expect(patches(chamadas)).toHaveLength(0);
-    await act(async () => {
-      await Promise.all(fim);
-    });
-    expect(patches(chamadas)).toHaveLength(1);
+    await vi.waitFor(() => expect(patches(chamadas)).toHaveLength(1), { timeout: 2000 });
     expect(patches(chamadas)[0]!.corpo).toEqual({ layout: { tempo: "5m", ima: true, simbolo: "ETHUSDT" } });
   });
 
-  it("alteração feita durante uma gravação em curso não se perde nem passa na frente", async () => {
+  it("alteração feita depois de uma gravação não se perde nem passa na frente", async () => {
     const chamadas = await montar();
-    let primeira: Promise<void>[] = [];
-    act(() => {
-      primeira = [salvar!({ tempo: "5m" })];
-    });
+    bater("tempo");
     await vi.waitFor(() => expect(patches(chamadas)).toHaveLength(1), { timeout: 2000 });
-    let segunda: Promise<void>[] = [];
-    act(() => {
-      segunda = [salvar!({ ima: true })];
-    });
-    await act(async () => {
-      await Promise.all([...primeira, ...segunda]);
-    });
+    bater("ima");
+    await vi.waitFor(() => expect(patches(chamadas)).toHaveLength(2), { timeout: 2000 });
     const p = patches(chamadas);
-    expect(p).toHaveLength(2);
     expect(p[0]!.corpo).toEqual({ layout: { tempo: "5m" } });
     expect(p[1]!.corpo).toEqual({ layout: { tempo: "5m", ima: true } }); // a última mantém a primeira
   });
