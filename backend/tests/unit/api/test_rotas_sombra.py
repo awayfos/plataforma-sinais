@@ -10,6 +10,7 @@ pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
 from sinais.core.dominio import Direcao, Expiracao  # noqa: E402
+from sinais.corretoras.regras import PAYOUT_PADRAO  # noqa: E402
 from sinais.operacoes.liquidacao import ResultadoOperacao  # noqa: E402
 from sinais.operacoes.modelos import PUBLICO, SOMBRA, Modo, NovoSinal  # noqa: E402
 
@@ -86,7 +87,7 @@ def test_publico_vira_venda_na_tabela_e_na_area_com_resultado() -> None:
     assert (e["n"], e["taxa"], e["expiracao"]) == (1, 1.0, "15m")
     [r] = adm.get("/api/admin/sombra/resumo").json()
     assert r["win"] == 1 and r["modo"] == "publico" and r["ligada"] is True
-    assert r["p_estrela"] == pytest.approx(1 / 1.85)
+    assert r["p_estrela"] == pytest.approx(1 / (1 + PAYOUT_PADRAO))
 
 
 def test_alertas_e_payout_da_polarium() -> None:
