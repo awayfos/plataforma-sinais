@@ -201,7 +201,10 @@ def test_renovacao_soma_os_dias_restantes() -> None:
     c.mp.mudar("1001", "approved")
     webhook(c, "1001")
     atual = asyncio.run(c.n.amb.repo.assinatura_atual(cx.usuario.id, T0 + 10 * D))
-    assert atual is not None and atual.fim == T0 + 60 * D
+    assert atual is not None and atual.fim == T0 + 30 * D  # a vigente é a primeira
+    # A segunda fica empilhada: começa onde a primeira termina e soma os 30 dias.
+    depois = asyncio.run(c.n.amb.repo.assinatura_atual(cx.usuario.id, T0 + 40 * D))
+    assert depois is not None and (depois.inicio, depois.fim) == (T0 + 30 * D, T0 + 60 * D)
 
 
 def test_estorno_encerra_so_o_periodo_daquele_pagamento() -> None:
