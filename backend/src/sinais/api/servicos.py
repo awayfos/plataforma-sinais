@@ -71,6 +71,8 @@ class Servicos:
     cache: dict[str, tuple[float, Any]] = field(default_factory=dict)
     # Negócio (cadastro, pagamentos, LGPD, saúde). None: rotas do negócio respondem 503.
     negocio: ServicosNegocio | None = None
+    # Telegram (Fase 19): ligação de conta, preferências e canal. None: rotas respondem 503.
+    telegram: Any = None
 
     @property
     def simbolos(self) -> tuple[str, ...]:

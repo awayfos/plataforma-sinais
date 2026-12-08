@@ -9,6 +9,8 @@ import { api } from "@/lib/api/endpoints";
 import { diasAte, formatarData, formatarPercentual, periodoAteAgora } from "@/lib/formato";
 import { estatisticas } from "@/lib/sinais";
 import { useDados } from "@/lib/useDados";
+import { ConectarTelegram } from "./ConectarTelegram";
+import { ContatoMensagens } from "./ContatoMensagens";
 import { FormSenha } from "./FormSenha";
 
 const COR_STATUS = { ativa: "text-alta", vencida: "text-alerta", bloqueada: "text-baixa" } as const;
@@ -121,6 +123,20 @@ export function Perfil() {
               Seu histórico de sinais
             </h2>
             <ResumoHistorico />
+          </section>
+
+          <section className={`${painel} p-5`} aria-labelledby="t-telegram">
+            <h2 id="t-telegram" className={`${tituloPainel} mb-4`}>
+              Telegram
+            </h2>
+            <ConectarTelegram />
+          </section>
+
+          <section className={`${painel} p-5`} aria-labelledby="t-contato">
+            <h2 id="t-contato" className={`${tituloPainel} mb-4`}>
+              Contato para mensagens
+            </h2>
+            <ContatoMensagens />
           </section>
 
           <section className={`${painel} p-5 md:col-span-2`} aria-labelledby="t-senha">

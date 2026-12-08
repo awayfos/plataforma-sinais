@@ -23,6 +23,7 @@ from sinais.api.rotas import (
     publico,
     site,
     sombra,
+    telegram,
 )
 from sinais.api.servicos import Servicos
 from sinais.api.supervisao import supervisionar
@@ -81,6 +82,7 @@ def criar_app(servicos: Servicos) -> FastAPI:
         cadastro.rotas_eu,
         pagamentos.rotas,
         negocio_admin.rotas,
+        telegram.rotas,
     ):
         app.include_router(router)
     app.add_api_websocket_route("/api/ws", rota_ws)
