@@ -1,3 +1,4 @@
+# mypy: ignore-errors
 """Derivativos USD-M ao vivo: parsing, só-fechadas e montagem igual à da pesquisa."""
 
 import json

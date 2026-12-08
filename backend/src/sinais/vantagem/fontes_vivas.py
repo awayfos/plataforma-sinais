@@ -68,7 +68,7 @@ class ProvedorFontesBanco:
         )
         fim = decisao  # nada com tempo ≥ decisão (a vela em formação nem existe como linha)
         lido = {
-            tipo: await self._futuros.listar(tipo, simbolo, inicio, fim)  # type: ignore[arg-type]
+            tipo: await self._futuros.listar(tipo, simbolo, inicio, fim)
             for tipo in ("klines", "premio", "metricas")
         }
         funding = await self._futuros.listar(

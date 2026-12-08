@@ -15,6 +15,7 @@ import json
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pandas as pd
@@ -49,7 +50,7 @@ async def gravar(saida: Path, dia: str) -> int:
     fim = ini + DIA
     async with httpx.AsyncClient() as http:
         rest = ClienteRestFuturos(BASE_REST, http)
-        bruto: dict[str, list] = {"klines": [], "premio": []}
+        bruto: dict[str, list[Any]] = {"klines": [], "premio": []}
         for nome, caminho in (
             ("klines", "/fapi/v1/klines"),
             ("premio", "/fapi/v1/premiumIndexKlines"),
@@ -85,7 +86,7 @@ async def gravar(saida: Path, dia: str) -> int:
         for n in ("klines", "premio")
     }
     cols = ["o", "h", "l", "c", "v", "vb", "n"]
-    relatorio: dict = {
+    relatorio: dict[str, Any] = {
         "dia": dia,
         "klines_divergentes": _igual(vivo["klines"], arq_k, cols),
         "premio_divergentes": _igual(vivo["premio"], arq_p, ["o", "h", "l", "c"]),
@@ -113,7 +114,7 @@ async def gravar(saida: Path, dia: str) -> int:
     return 1 if ruim else 0
 
 
-def vars_(v: object) -> dict:
+def vars_(v: object) -> dict[str, Any]:
     return {k: getattr(v, k) for k in ("abertura", "o", "h", "l", "c", "v", "vb", "n")}
 
 

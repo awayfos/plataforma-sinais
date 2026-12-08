@@ -110,7 +110,7 @@ def _num(valor: object, campo: str) -> float:
 
 def _inteiro(valor: object, campo: str) -> int:
     try:
-        return int(valor)  # type: ignore[call-overload]
+        return int(str(valor))
     except (TypeError, ValueError):
         raise ErroFuturos(f"campo {campo} não inteiro") from None
 
@@ -123,10 +123,13 @@ def de_linha_klines(simbolo: str, linha: Sequence[Any]) -> VelaFuturos:
     return VelaFuturos(
         simbolo,
         _inteiro(linha[0], "abertura"),
-        *(_num(linha[i], "ohlc") for i in (1, 2, 3, 4)),
-        v=_num(linha[5], "v"),
-        vb=_num(linha[9], "vb"),
-        n=_inteiro(linha[8], "n"),
+        _num(linha[1], "o"),
+        _num(linha[2], "h"),
+        _num(linha[3], "l"),
+        _num(linha[4], "c"),
+        _num(linha[5], "v"),
+        _num(linha[9], "vb"),
+        _inteiro(linha[8], "n"),
     )
 
 
@@ -188,7 +191,8 @@ def juntar_metricas(
         Metrica(
             simbolo,
             t - deslocamento_ms,
-            *oi[t],
+            oi[t][0],
+            oi[t][1],
             top[t][0],
             cont[t][0],
             tk[t][0],

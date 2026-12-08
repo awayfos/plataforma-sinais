@@ -38,7 +38,9 @@ def _lista(dados: Any, contexto: str) -> list[Any]:
 
 
 class ClienteRestFuturos(ClienteRestBinance):
-    async def _velas(self, caminho: str, simbolo: str, inicio: InstanteMs, fim: InstanteMs):  # type: ignore[no-untyped-def]
+    async def _velas(
+        self, caminho: str, simbolo: str, inicio: InstanteMs, fim: InstanteMs
+    ) -> list[VelaFuturos]:
         params = {
             "symbol": simbolo,
             "interval": "1m",
@@ -73,8 +75,9 @@ class ClienteRestFuturos(ClienteRestBinance):
         self, simbolo: str, observado_em: InstanteMs, limite: int = 12
     ) -> list[Metrica]:
         """Últimas ``limite`` janelas de 5 min das quatro séries, juntadas pelo carimbo."""
-        series = []
+        series: list[list[Any]] = []
         for caminho in HISTORICOS:
             params = {"symbol": simbolo, "period": "5m", "limit": str(limite)}
             series.append(_lista(await self._get(caminho, params), caminho))
-        return juntar_metricas(simbolo, *series, observado_em=observado_em)
+        oi, top, cont, taker = series
+        return juntar_metricas(simbolo, oi, top, cont, taker, observado_em=observado_em)
