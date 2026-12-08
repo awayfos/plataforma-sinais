@@ -35,7 +35,7 @@ Fonte da verdade compartilhada entre o backend (FastAPI) e o frontend (Next.js).
 | `POST /api/eu/senha` | `{senha_atual, senha_nova}` (nova com 10 a 256 caracteres) | `204`; derruba as outras sessões. Até 5 tentativas por sessão a cada 15 min |
 | `PATCH /api/eu/preferencias` | `{modo?: "essencial"\|"avancado", layout?: object}` | `200 Usuario`. `layout` é livre (definido pelo frontend), até 64 KiB e 16 níveis. Modo avançado fora do plano → `403 recurso_nao_incluido` |
 
-`Usuario = {id, email, nome, papel: "cliente"|"admin", modo: "essencial"|"avancado", layout: object, assinatura: {plano: string|null, status: "ativa"|"vencida"|"bloqueada", vence_em: int|null}}` (`layout` é `{}` quando nada foi salvo).
+`Usuario = {id, email, nome, papel: "cliente"|"admin", modo: "essencial"|"avancado", layout: object, assinatura: {plano: string|null, status: "ativa"|"vencida"|"bloqueada", vence_em: int|null}}` (`layout` é `{}` quando nada foi salvo). Chaves usadas pelo frontend em `layout` (objeto livre, até 64 KB): `desenhos`, `indicadores`, `configIndicadores`, `ima`, `favoritos`, `tempo`, `simbolo`, `hud` e, desde a fase 16, `simples` (boolean: Modo Simples ligado; ausente = Completo) e `avisarSinais` (boolean: avisar COMPRAR/VENDER no Modo Simples). `modo` (Essencial/Avançado) vale dentro do Completo e não muda.
 
 ## Mercado
 
@@ -51,7 +51,7 @@ Fonte da verdade compartilhada entre o backend (FastAPI) e o frontend (Next.js).
 
 Ativo desconhecido → `404 ativo_desconhecido`; fora do plano → `403 ativo_nao_incluido`.
 
-`Sinal = {expiracao: "1m"|"5m"|"15m"|"30m"|"60m", direcao: "COMPRA"|"VENDA"|"AGUARDAR", probabilidade: number|null, n_validacao: int|null, motivo: string, janela_ate: int|null, invalidacao: string|null, modelo: string|null, tolerancia_preco: number|null, preco_referencia: string|null}`. `tolerancia_preco` (k × ATR, em preço) e `preco_referencia` (string decimal) descrevem a janela de entrada (design §12.6); são `null` enquanto a direção for `AGUARDAR`.
+`Sinal = {expiracao: "1m"|"5m"|"15m"|"30m"|"60m", direcao: "COMPRA"|"VENDA"|"AGUARDAR", probabilidade: number|null, n_validacao: int|null, motivo: string, janela_ate: int|null, invalidacao: string|null, modelo: string|null, tolerancia_preco: number|null, preco_referencia: string|null, vencimento_t: int|null}`. `tolerancia_preco` (k × ATR, em preço) e `preco_referencia` (string decimal) descrevem a janela de entrada (design §12.6); são `null` enquanto a direção for `AGUARDAR`. `vencimento_t` (ms, relógio do servidor; opcional, `null` em `AGUARDAR`) é o vencimento do sinal; o Modo Simples mostra "vence HH:MM" só quando ele vem.
 
 `SinalHistorico = {id, simbolo, expiracao, direcao, gerado_em, preco_referencia, resultado: "WIN"|"LOSS"|"EMPATE"|"SEM_DADO"|null, apertado: bool|null, estrategia?, janela_ate?, vencimento_t?, preco_entrada?, preco_final?}` (acréscimos opcionais da área de sinais; `resultado` usa `EMPATE` desde a Fase 11 — `TIE` nunca chegou a ser emitido). Só sinais **públicos**; os do modo sombra ficam no admin.
 

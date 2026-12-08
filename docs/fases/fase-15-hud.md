@@ -28,7 +28,7 @@ Aprovada pelo cliente em 2026-12-08. Referências: `docs/design/2026-12-08-hud-c
 - Livro de ofertas: não há fonte de profundidade de mercado; a aba explica isso.
 - Tipo de gráfico: velas e velas vazadas. Linha, área e barras OHLC exigem outra série e ficam para depois.
 - Latência: ida e volta do ticker de 24 h a cada 30 s (não há ping no WebSocket).
-- Barra de 1m da análise é projetada na barra do tempo gráfico atual; em 1w/1d a posição é aproximada ao início da barra.
+- ~~Barra de 1m da análise projetada na barra do tempo gráfico atual~~: resolvido na fase 16 (`/api/camadas` calcula as camadas no próprio tempo gráfico).
 
 ## Testes
 
