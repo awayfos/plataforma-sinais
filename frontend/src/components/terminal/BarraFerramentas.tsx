@@ -214,7 +214,6 @@ export function BarraFerramentas({
         </div>
       </details>
 
-      {!semDesenho && (
       <details className="relative">
         <summary className={`${grupo} cursor-pointer list-none px-2.5 py-1 text-[12px] font-medium text-suave hover:text-texto`}>
           Desenhos <span className="num ml-1 text-apagado">{desenhos.length}</span>
@@ -244,7 +243,6 @@ export function BarraFerramentas({
           )}
         </div>
       </details>
-      )}
 
       {(aoAlternarPainel || aoAlternarDoca) && (
         <details className="relative">

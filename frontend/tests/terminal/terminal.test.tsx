@@ -131,7 +131,9 @@ describe("Terminal com tempo real", () => {
     act(() => sockets[0]!.receber({ canal: "sinais:BTCUSDT", dados: [compra] }));
     expect(await screen.findByRole("heading", { name: /COMPRA/ })).toBeInTheDocument();
 
+    await user.click(screen.getByRole("button", { name: "Buscar ativo" }));
     await user.click(screen.getByRole("button", { name: /Ethereum/ }));
+    await user.click(screen.getByRole("button", { name: "Buscar ativo" }));
     await user.click(screen.getByRole("button", { name: /Bitcoin/ }));
 
     await vi.waitFor(() => expect(screen.getAllByText("AGUARDAR")).toHaveLength(5));

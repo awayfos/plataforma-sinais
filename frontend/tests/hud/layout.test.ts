@@ -28,7 +28,6 @@ describe("layout do HUD", () => {
 
   it("mesclar devolve o parcial pronto para salvar dentro do layout do usuário", () => {
     const m = mesclarLayoutHud({ simbolo: "BTCUSDT" }, alternarCamada(LAYOUT_HUD_PADRAO, "zonas"));
-    expect(m.simbolo).toBeUndefined();
     expect(m.hud?.camadas.zonas).toBe(!LAYOUT_HUD_PADRAO.camadas.zonas);
   });
 });

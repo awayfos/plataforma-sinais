@@ -7,7 +7,6 @@ import {
   HistogramSeries,
   LineSeries,
   LineStyle,
-  PriceScaleMode,
   createChart,
   createSeriesMarkers,
   type IChartApi,
@@ -91,6 +90,11 @@ const COR = {
 const RAIO_SELECAO = 6;
 /** Lacunas marcadas no gráfico (as mais recentes). */
 const MAX_LACUNAS = 50;
+
+/** PriceScaleMode do lightweight-charts (Normal, Logarithmic, Percentage). */
+const MODO_NORMAL = 0;
+const MODO_LOG = 1;
+const MODO_PORCENTAGEM = 2;
 
 function coresCamadas(tema: TemaHud) {
   const c = coresDoTema();
@@ -826,7 +830,7 @@ export function Grafico({
       layout: { background: { type: ColorType.Solid, color: c.fundo }, textColor: c.texto, panes: { separatorColor: c.borda, separatorHoverColor: c.borda, enableResize: true } },
       grid: { vertLines: { color: c.grade }, horzLines: { color: c.grade } },
       crosshair: { vertLine: { color: c.cursor, labelBackgroundColor: c.borda }, horzLine: { color: c.cursor, labelBackgroundColor: c.borda } },
-      rightPriceScale: { borderColor: c.borda, mode: porcentagem ? PriceScaleMode.Percentage : log ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal },
+      rightPriceScale: { borderColor: c.borda, mode: porcentagem ? MODO_PORCENTAGEM : log ? MODO_LOG : MODO_NORMAL },
       timeScale: { borderColor: c.borda },
     });
     const vazada = tipo === "vazadas";
