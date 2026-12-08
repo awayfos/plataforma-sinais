@@ -169,6 +169,7 @@ export function PainelAnalise({
   carregando = false,
   erro,
   aoTentarDeNovo,
+  semLeitura = false,
 }: {
   analise: Analise | null;
   modo: Modo;
@@ -176,6 +177,8 @@ export function PainelAnalise({
   carregando?: boolean;
   erro?: string | null;
   aoTentarDeNovo?: () => void;
+  /** A Leitura da IA é mostrada em outro lugar (seção própria do HUD). */
+  semLeitura?: boolean;
 }) {
   if (!aberto) {
     return (
@@ -206,7 +209,7 @@ export function PainelAnalise({
         </span>
       </div>
 
-      {analise.leitura && <LeituraIA leitura={analise.leitura} />}
+      {analise.leitura && !semLeitura && <LeituraIA leitura={analise.leitura} />}
 
       {analise.resumo.length > 0 && (
         <section className="px-4 pb-3" aria-label="Leitura do momento">

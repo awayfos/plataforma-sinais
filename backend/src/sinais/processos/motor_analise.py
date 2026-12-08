@@ -25,10 +25,12 @@ from typing import Any
 
 import pandas as pd
 
+from sinais.analise.camadas import montar_camadas
 from sinais.analise.leitura import faixa_de, fase_price_action, ler
 from sinais.analise.quadro import para_quadro
 from sinais.api.esquemas import (
     Analise,
+    Camadas,
     Estrutura,
     EventoEstrutura,
     Indicadores,
@@ -110,7 +112,11 @@ def _ultimo_evento(snapshot: pd.DataFrame) -> EventoEstrutura | None:
 
 
 def montar_analise(
-    simbolo: str, snapshot: pd.DataFrame, preco: str, casas_preco: int = 2
+    simbolo: str,
+    snapshot: pd.DataFrame,
+    preco: str,
+    casas_preco: int = 2,
+    camadas: Camadas | None = None,
 ) -> Analise:
     """``Analise`` do contrato a partir da última linha do snapshot fs-1.
 
@@ -185,6 +191,7 @@ def montar_analise(
             lateral=campo("pa_lateral") == 1.0,
         ),
         resumo=[],
+        camadas=camadas,
     )
     analise = analise.model_copy(
         update={
@@ -513,8 +520,14 @@ class MotorAnalise:
         lista = list(velas) if velas is not None else self.janela(simbolo)
         if not lista:
             return None
-        snapshot = montar_snapshot(para_quadro(lista))
-        return montar_analise(simbolo, snapshot, decimal_texto(lista[-1].fechamento))
+        quadro = para_quadro(lista)
+        snapshot = montar_snapshot(quadro)
+        return montar_analise(
+            simbolo,
+            snapshot,
+            decimal_texto(lista[-1].fechamento),
+            camadas=montar_camadas(quadro),
+        )
 
 
 async def principal() -> None:  # pragma: no cover - ligação de I/O

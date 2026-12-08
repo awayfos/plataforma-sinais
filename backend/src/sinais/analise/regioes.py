@@ -23,6 +23,7 @@ class Niveis:
         self._preco: list[float] = []
         self._toques: list[int] = []
         self._ultimo: list[int] = []
+        self._primeiro: list[int] = []
 
     def adicionar(self, preco: float, tolerancia: float, t: int) -> None:
         if self._preco:
@@ -37,13 +38,18 @@ class Niveis:
         self._preco.append(preco)
         self._toques.append(1)
         self._ultimo.append(t)
+        self._primeiro.append(t)
         if len(self._preco) > self._maximo:
             j = int(np.argmin(self._ultimo))
-            for lista in (self._preco, self._toques, self._ultimo):
+            for lista in (self._preco, self._toques, self._ultimo, self._primeiro):
                 del lista[j]
 
     def niveis(self) -> list[tuple[float, int]]:
         return list(zip(self._preco, self._toques, strict=True))
+
+    def detalhes(self) -> list[tuple[float, int, int]]:
+        """(preço, toques, posição do primeiro toque) de cada nível."""
+        return list(zip(self._preco, self._toques, self._primeiro, strict=True))
 
     def vizinhos(self, c: float) -> tuple[tuple[float, int] | None, tuple[float, int] | None]:
         """(resistência logo acima de ``c``, suporte em ou logo abaixo de ``c``)."""

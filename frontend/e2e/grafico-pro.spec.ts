@@ -30,7 +30,7 @@ test("trocar de tempo gráfico enquadra a série nova (8 px por barra, sem vazio
   // Afasta bastante em 1m (o zoom antigo vazava para o tempo seguinte e espremia as velas à direita).
   for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Afastar" }).click();
   const afastado = await faixa(grafico);
-  expect(afastado.espaco).toBeLessThan(6);
+  expect(afastado.espaco).toBeLessThan(7.5); // gráfico mais largo na HUD (painel direito de 340 px)
 
   await page.getByRole("group", { name: "Tempo gráfico" }).getByRole("button", { name: "15m" }).click();
   await expect(grafico).toHaveAttribute("data-tempo", "15m");

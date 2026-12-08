@@ -200,6 +200,16 @@
       },
       "Analise": {
         "properties": {
+          "camadas": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Camadas"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "estrutura": {
             "$ref": "#/components/schemas/Estrutura"
           },
@@ -451,6 +461,41 @@
           "tick"
         ],
         "title": "Ativo",
+        "type": "object"
+      },
+      "Camadas": {
+        "description": "Dados para as camadas do gráfico (HUD); listas curtas, ordenadas no tempo.",
+        "properties": {
+          "eventos": {
+            "items": {
+              "$ref": "#/components/schemas/EventoCamada"
+            },
+            "title": "Eventos",
+            "type": "array"
+          },
+          "pivos": {
+            "items": {
+              "$ref": "#/components/schemas/PivoCamada"
+            },
+            "title": "Pivos",
+            "type": "array"
+          },
+          "regimes": {
+            "items": {
+              "$ref": "#/components/schemas/RegimeCamada"
+            },
+            "title": "Regimes",
+            "type": "array"
+          },
+          "zonas": {
+            "items": {
+              "$ref": "#/components/schemas/ZonaCamada"
+            },
+            "title": "Zonas",
+            "type": "array"
+          }
+        },
+        "title": "Camadas",
         "type": "object"
       },
       "CandleSaida": {
@@ -894,6 +939,48 @@
           "fundo"
         ],
         "title": "Estrutura",
+        "type": "object"
+      },
+      "EventoCamada": {
+        "description": "BOS/CHoCH: linha do nível rompido, de ``t_origem`` (pivô) até ``t`` (rompimento).",
+        "properties": {
+          "preco": {
+            "title": "Preco",
+            "type": "number"
+          },
+          "sentido": {
+            "enum": [
+              -1,
+              1
+            ],
+            "title": "Sentido",
+            "type": "integer"
+          },
+          "t": {
+            "title": "T",
+            "type": "integer"
+          },
+          "t_origem": {
+            "title": "T Origem",
+            "type": "integer"
+          },
+          "tipo": {
+            "enum": [
+              "BOS",
+              "CHOCH"
+            ],
+            "title": "Tipo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tipo",
+          "sentido",
+          "preco",
+          "t_origem",
+          "t"
+        ],
+        "title": "EventoCamada",
         "type": "object"
       },
       "EventoEstrutura": {
@@ -2593,6 +2680,35 @@
         "title": "PesosIA",
         "type": "object"
       },
+      "PivoCamada": {
+        "properties": {
+          "preco": {
+            "title": "Preco",
+            "type": "number"
+          },
+          "rotulo": {
+            "enum": [
+              "HH",
+              "HL",
+              "LH",
+              "LL"
+            ],
+            "title": "Rotulo",
+            "type": "string"
+          },
+          "t": {
+            "title": "T",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "t",
+          "preco",
+          "rotulo"
+        ],
+        "title": "PivoCamada",
+        "type": "object"
+      },
       "Plano": {
         "properties": {
           "ativo": {
@@ -3104,6 +3220,33 @@
           "toques"
         ],
         "title": "Regiao",
+        "type": "object"
+      },
+      "RegimeCamada": {
+        "properties": {
+          "t_fim": {
+            "title": "T Fim",
+            "type": "integer"
+          },
+          "t_ini": {
+            "title": "T Ini",
+            "type": "integer"
+          },
+          "tendencia": {
+            "enum": [
+              -1,
+              1
+            ],
+            "title": "Tendencia",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "t_ini",
+          "t_fim",
+          "tendencia"
+        ],
+        "title": "RegimeCamada",
         "type": "object"
       },
       "Regioes": {
@@ -4197,6 +4340,53 @@
           "pressao_compradora"
         ],
         "title": "VolumeAnalise",
+        "type": "object"
+      },
+      "ZonaCamada": {
+        "properties": {
+          "ate": {
+            "title": "Ate",
+            "type": "number"
+          },
+          "de": {
+            "title": "De",
+            "type": "number"
+          },
+          "forca": {
+            "enum": [
+              "fraca",
+              "moderada",
+              "forte"
+            ],
+            "title": "Forca",
+            "type": "string"
+          },
+          "t_inicio": {
+            "title": "T Inicio",
+            "type": "integer"
+          },
+          "tipo": {
+            "enum": [
+              "oferta",
+              "demanda"
+            ],
+            "title": "Tipo",
+            "type": "string"
+          },
+          "toques": {
+            "title": "Toques",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tipo",
+          "de",
+          "ate",
+          "toques",
+          "forca",
+          "t_inicio"
+        ],
+        "title": "ZonaCamada",
         "type": "object"
       },
       "sinais__api__esquemas__PreferenciasEntrada": {

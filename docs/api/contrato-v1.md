@@ -56,6 +56,11 @@ Ativo desconhecido → `404 ativo_desconhecido`; fora do plano → `403 ativo_na
 
 `Analise = {simbolo, t, preco, tendencia: {"1m"|"5m"|"15m"|"1h": -1|0|1}, forca_tendencia: number|null (ADX), regioes: {resistencia: {preco, distancia_atr, toques}|null, suporte: {...}|null}, estrutura: {ultimo_evento: "BOS_ALTA"|"BOS_BAIXA"|"CHOCH_ALTA"|"CHOCH_BAIXA"|null, topo: number|null, fundo: number|null}, volume: {relativo, pressao_compradora}, indicadores: {rsi, macd_hist, estoc_k, bb_pct, atr}, price_action: {impulso, desaceleracao, lateral: bool}, resumo: string[]}`
 
+**Campo opcional `camadas` (HUD, adicionado de forma retrocompatível; `null` quando a análise não traz candles).** Alimenta as camadas do gráfico, calculadas pelas mesmas funções do motor (`pivos`, `estrutura`, `Niveis`) e só com dados já confirmados (sem vazamento do futuro). Todos os instantes em ms UTC, do candle de 1m:
+
+`camadas = {pivos: [{t, preco, rotulo: "HH"|"HL"|"LH"|"LL"}], eventos: [{tipo: "BOS"|"CHOCH", sentido: 1|-1, preco, t_origem, t}], zonas: [{tipo: "oferta"|"demanda", de, ate, toques, forca: "fraca"|"moderada"|"forte", t_inicio}], regimes: [{t_ini, t_fim, tendencia: 1|-1}]}`
+
+`pivos`: `t` é o candle do pivô (não o da confirmação). `eventos`: linha do nível rompido de `t_origem` (pivô) até `t` (rompimento). `zonas`: faixa de preço (±0,25 ATR em torno do nível), só com 2+ toques, até 3 por lado; `forca` forte >= 4 toques, moderada 3, fraca < 3. `regimes`: faixas de tendência (HH/HL = 1, LH/LL = -1); lateral não gera faixa. Listas limitadas (40 pivôs, 24 eventos, 24 regimes) e ordenadas no tempo.
 **Acréscimos da Fase 14 (todos opcionais; payloads antigos continuam válidos):**
 - `Analise.forca_tendencia_tempo: "1m"|"5m"|"15m"|"1h"` (padrão `"1m"`): tempo gráfico do ADX de `forca_tendencia`.
 - `Analise.volume.parcela_compradora: number|null` (0 a 1; 0,5 = equilíbrio) = `(pressao_compradora + 1) / 2`. **`volume.pressao_compradora` continua sendo o SALDO da agressão, de -1 a +1** (nome histórico, mantido por compatibilidade): não é uma porcentagem e pode ser negativo. A tela mostra a parcela (0–100%, linha em 50%), nunca o saldo.
