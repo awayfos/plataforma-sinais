@@ -25,7 +25,9 @@ import { ConfigIndicadoresDialogo } from "./ConfigIndicadores";
 import { CanalTicker, Estatisticas24h } from "./Estatisticas24h";
 import { Grafico } from "./Grafico";
 import { ListaObservacao } from "./ListaObservacao";
+import { PainelAlertas } from "./PainelAlertas";
 import { PainelAnalise } from "./PainelAnalise";
+import { SituacaoAgora } from "./SituacaoAgora";
 import { CanalPreco, PrecoAoVivo } from "./PrecoAoVivo";
 import { TabelaSinais } from "./TabelaSinais";
 
@@ -451,6 +453,7 @@ export function Terminal() {
             <p className="mt-1.5 text-[11px] text-apagado">Um toque registra no seu diário o horário e o preço de agora; o resultado sai sozinho no vencimento.</p>
           </section>
         )}
+        {simbolo && <SituacaoAgora simbolo={simbolo} aberto={aberto} />}
         <section
           className={`flex-1 bg-painel transition-opacity ${desatualizado ? "opacity-50" : ""}`}
           aria-labelledby="t-analise"
@@ -465,6 +468,7 @@ export function Terminal() {
             erro={analiseQ.erro && !analise ? analiseQ.erro.message : null}
             aoTentarDeNovo={analiseQ.recarregar}
           />
+          {simbolo && <PainelAlertas simbolo={simbolo} />}
         </section>
       </aside>
     </main>

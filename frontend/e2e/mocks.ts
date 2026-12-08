@@ -167,6 +167,10 @@ export async function simularBackend(page: Page, opcoes: OpcoesBackend = {}) {
         return json(route, 200, sinaisAguardar);
       case "/api/sinais/historico":
         return json(route, 200, []);
+      case "/api/alertas":
+        return json(route, 200, []);
+      case "/api/situacoes":
+        return json(route, 403, { erro: { codigo: "recurso_nao_incluido", mensagem: "Fora do plano." } });
       case "/api/admin/usuarios":
         return json(route, 200, usuariosAdmin);
       case "/api/admin/planos":
