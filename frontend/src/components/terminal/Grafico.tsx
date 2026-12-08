@@ -793,6 +793,7 @@ export function Grafico({
         alvo = d;
       }
       if (arraste && alvo) {
+        if (raiz.current) raiz.current.dataset.arraste = arraste.modo;
         emArrasteRef.current = true;
         travar(true);
         e.preventDefault();
@@ -843,6 +844,7 @@ export function Grafico({
         const { id, original } = arraste;
         arraste = null;
         emArrasteRef.current = false;
+        delete raiz.current?.dataset.arraste;
         travar(false);
         redesenharAncorados({ editando: [], medidaEm: null });
         // Clique sem mover: nada mudou, sem passo de desfazer nem salvamento.

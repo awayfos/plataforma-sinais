@@ -34,6 +34,7 @@ test("linha de tendência: dois cliques, mover, trocar a cor na mini-barra e des
   const meio = { x: area.x + (bx1 + bx2) / 2, y: area.y + (by1 + by2) / 2 };
   await page.mouse.move(meio.x, meio.y);
   await page.mouse.down();
+  await expect(grafico).toHaveAttribute("data-arraste", "corpo");
   await page.mouse.move(meio.x, meio.y + 60, { steps: 8 });
   await page.mouse.up();
   await page.getByRole("button", { name: "Objetos" }).click();
