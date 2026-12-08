@@ -675,7 +675,7 @@ export function Terminal({ encaixes = SEM_ENCAIXES }: { encaixes?: EncaixesTermi
                 </>
               ) : null
             }
-            estatisticas={simbolo && ativo?.aberto ? <Estatisticas24h simbolo={simbolo} base={simbolo.replace(/USDT$|BRL$|USD$/, "") || undefined} /> : null}
+            estatisticas={simbolo && ativo?.aberto ? <Estatisticas24h simbolo={simbolo} base={simbolo.replace(/USDT$|BRL$|USD$/, "") || undefined} compacto /> : null}
             latenciaMs={latenciaMs}
             alertas={encaixes.alertasAtivos ?? 0}
             aoAbrirAlertas={() => mudarHud({ ...hud, doca: "alertas", docaAberta: true })}

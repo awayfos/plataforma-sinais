@@ -14,17 +14,20 @@ export function aplicarTema(tema: TemaHud): void {
   }
 }
 
-/** Cores do gráfico a partir das variáveis CSS do tema ativo. */
-export function coresDoTema(): { fundo: string; grade: string; texto: string; cursor: string; alta: string; baixa: string; borda: string } {
-  const css = getComputedStyle(document.documentElement);
-  const v = (nome: string, padrao: string) => css.getPropertyValue(nome).trim() || padrao;
-  return {
-    fundo: v("--grafico-fundo", "#0b0e13"),
-    grade: v("--grafico-grade", "#141a23"),
-    texto: v("--grafico-texto", "#8a93a6"),
-    cursor: v("--grafico-cursor", "#3a4556"),
-    alta: v("--color-alta", "#26a69a"),
-    baixa: v("--color-baixa", "#ef5350"),
-    borda: v("--color-borda", "#1e2430"),
-  };
+export interface CoresGrafico {
+  fundo: string;
+  grade: string;
+  texto: string;
+  cursor: string;
+  alta: string;
+  baixa: string;
+  borda: string;
 }
+
+/** Cores do gráfico (canvas) por tema; espelham as variáveis `--grafico-*` e `--color-*` do globals.css. */
+export const CORES_GRAFICO: Record<TemaHud, CoresGrafico> = {
+  escuro: { fundo: "#0b0e13", grade: "#141a23", texto: "#8a93a6", cursor: "#3a4556", alta: "#26a69a", baixa: "#ef5350", borda: "#1e2430" },
+  claro: { fundo: "#ffffff", grade: "#eef1f6", texto: "#586277", cursor: "#9aa5b8", alta: "#0b7a6e", baixa: "#c62828", borda: "#dde2ea" },
+};
+
+export const coresDoTema = (tema: TemaHud): CoresGrafico => CORES_GRAFICO[tema];

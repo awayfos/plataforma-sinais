@@ -97,7 +97,7 @@ const MODO_LOG = 1;
 const MODO_PORCENTAGEM = 2;
 
 function coresCamadas(tema: TemaHud) {
-  const c = coresDoTema();
+  const c = coresDoTema(tema);
   return { alta: c.alta, baixa: c.baixa, texto: tema === "claro" ? "#ffffff" : "#0b0e13" };
 }
 
@@ -825,7 +825,7 @@ export function Grafico({
     const chart = grafico.current;
     const v = velas.current;
     if (!chart || !v) return;
-    const c = coresDoTema();
+    const c = coresDoTema(tema);
     chart.applyOptions({
       layout: { background: { type: ColorType.Solid, color: c.fundo }, textColor: c.texto, panes: { separatorColor: c.borda, separatorHoverColor: c.borda, enableResize: true } },
       grid: { vertLines: { color: c.grade }, horzLines: { color: c.grade } },

@@ -92,7 +92,7 @@ export function BarraSuperior({
       <div className="flex items-baseline gap-2.5">{preco}</div>
       <div className="hidden min-[1400px]:block">{estatisticas}</div>
       <div className="flex-1" />
-      <div className="flex items-center gap-1.5 text-xs text-apagado">
+      <div className="flex items-center gap-1.5 text-xs whitespace-nowrap text-apagado">
         <span className={`size-[7px] rounded-full ${status.cor}`} aria-hidden="true" />
         <span role="status" aria-live="polite" title={status.texto} className="hidden sm:inline">
           {status.texto}

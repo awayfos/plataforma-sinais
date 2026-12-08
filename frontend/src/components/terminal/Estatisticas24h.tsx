@@ -37,10 +37,10 @@ export function Variacao24h({ simbolo, className = "" }: { simbolo: string; clas
 }
 
 /** Barra de estatísticas de 24 h ao lado do preço (variação, máxima, mínima, volume), como na Binance. */
-export function Estatisticas24h({ simbolo, base }: { simbolo: string; base?: string }) {
+export function Estatisticas24h({ simbolo, base, compacto = false }: { simbolo: string; base?: string; compacto?: boolean }) {
   const t = useTicker(simbolo);
   const item = (rotulo: string, valor: ReactNode, teste: string) => (
-    <div className="flex flex-col leading-tight">
+    <div className={`flex flex-col leading-tight ${compacto && teste === "ticker-variacao" ? "sr-only" : ""}`}>
       <span className="text-[10px] text-apagado">{rotulo}</span>
       <span className="num text-[12px] text-texto" data-testid={teste}>
         {valor}
@@ -49,7 +49,7 @@ export function Estatisticas24h({ simbolo, base }: { simbolo: string; base?: str
   );
   const pct = t ? Number(t.variacao_pct) : 0;
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-1" aria-label="Estatísticas de 24 horas" data-testid="estatisticas-24h">
+    <div className={`flex items-center gap-x-5 gap-y-1 ${compacto ? "whitespace-nowrap" : "flex-wrap"}`} aria-label="Estatísticas de 24 horas" data-testid="estatisticas-24h">
       {item(
         "Variação 24h",
         t ? (
