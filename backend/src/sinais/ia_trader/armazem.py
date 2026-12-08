@@ -35,6 +35,9 @@ class RepositorioIA(Protocol):
         ...
 
     async def marcar_aprendida(self, id_: str) -> None: ...
+    async def registrar_aprendizado(self, p: Pesos, id_: str) -> None:
+        """Nova versão de pesos e marca de aprendida, na mesma transação."""
+        ...
 
     async def pesos_atuais(self) -> Pesos | None: ...
 
@@ -67,13 +70,23 @@ class RepositorioIAMemoria:
         self, id_: str, resultado: str, preco_entrada: str | None, preco_final: str | None
     ) -> None:
         if id_ in self._ops:
-            self._ops[id_] = replace(self._ops[id_], resultado=resultado, preco_final=preco_final)
+            self._ops[id_] = replace(
+                self._ops[id_],
+                resultado=resultado,
+                preco_entrada=preco_entrada,
+                preco_final=preco_final,
+            )
 
     async def pendentes_aprendizado(self) -> list[OperacaoIA]:
         return sorted(
             (o for o in self._ops.values() if o.resultado in ("WIN", "LOSS") and not o.aprendida),
             key=lambda o: (o.vencimento_t, o.id),
         )
+
+    async def registrar_aprendizado(self, p: Pesos, id_: str) -> None:
+        self._pesos.append(p)
+        if id_ in self._ops:
+            self._ops[id_] = replace(self._ops[id_], aprendida=True)
 
     async def marcar_aprendida(self, id_: str) -> None:
         if id_ in self._ops:

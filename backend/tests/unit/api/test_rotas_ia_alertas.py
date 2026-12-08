@@ -59,6 +59,14 @@ def test_alerta_exige_csrf_ativo_do_plano_e_parametros_validos() -> None:
     assert app.cliente().get("/api/alertas").status_code == 401
 
 
+def test_alerta_de_situacao_exige_modo_avancado_no_plano() -> None:
+    app = preparar()
+    corpo = {**CORPO, "tipo": "situacao", "parametros": {"variacao": "S1"}}
+    so = logado(app, "so@exemplo.com")  # plano sem modo avançado
+    r = so.post("/api/alertas", json=corpo, headers=csrf(so))
+    assert r.status_code == 403
+
+
 def test_mente_da_ia_so_para_admin() -> None:
     app = preparar()
     razoes = [{"id": "pressao", "sinal": -1, "forca": 0.5, "texto": "t"}]

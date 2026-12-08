@@ -10,7 +10,9 @@ from sinais.api.dependencias import Assinante, AssinanteMutacao, Svc
 from sinais.api.erros import RESPOSTAS_ERRO
 from sinais.api.esquemas_ia import AlertaSaida
 from sinais.api.rotas.mercado import exigir_ativo
+from sinais.contas.autorizacao import pode_modo_avancado
 from sinais.contas.contexto import Contexto
+from sinais.contas.servico import ErroConta
 
 rotas = APIRouter(prefix="/api/alertas", tags=["alertas"], responses=RESPOSTAS_ERRO)
 
@@ -34,6 +36,10 @@ async def listar(ctx: Assinante, s: Svc) -> list[AlertaSaida]:
 @rotas.post("", response_model=AlertaSaida, status_code=201)
 async def criar(corpo: NovoAlerta, ctx: AssinanteMutacao, s: Svc) -> AlertaSaida:
     exigir_ativo(ctx, s, corpo.simbolo)
+    if corpo.tipo == "situacao" and not pode_modo_avancado(ctx):
+        raise ErroConta(
+            403, "recurso_nao_incluido", "As situações não estão incluídas no seu plano."
+        )
     return _saida(await _servico(s, ctx).criar(ctx.usuario.id, corpo))
 
 

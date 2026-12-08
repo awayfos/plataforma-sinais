@@ -15,9 +15,9 @@ from sinais.dados.negocios import ErroNegocio, de_payload
 from sinais.ia_trader.aprendizado import aprender
 from sinais.ia_trader.armazem import RepositorioIA
 from sinais.ia_trader.estatisticas import OperacaoIA
-from sinais.ia_trader.pesos import Pesos, limiar_por_frequencia, pontuar
-from sinais.ia_trader.razoes import extrair_razoes
+from sinais.ia_trader.pesos import Pesos, limiar_por_frequencia
 from sinais.ia_trader.trader import ESTRATEGIA, Pensamento, TraderMental
+from sinais.logs import obter_logger
 from sinais.operacoes.modelos import SOMBRA, NovoSinal
 from sinais.operacoes.repositorio import RepositorioSinais
 
@@ -25,6 +25,9 @@ ALVO_OPERACOES_POR_DIA = 36  # regra de frequência do limiar (nunca de acerto)
 REAJUSTE_LIMIAR_MS = 3_600_000
 JANELA_SCORES = 1440
 _M = 60_000
+
+_log = obter_logger(__name__)
+ATRASO_MAXIMO_MS = 5_000  # evento mais velho que isto (backlog) é descartado e confirmado
 
 
 class Feed(Protocol):
@@ -100,12 +103,20 @@ class ServicoIATrader:
         except (KeyError, ValueError):
             return None
         decisao_t = analise.t + _M
+        atraso = self._agora() - decisao_t
+        if atraso > ATRASO_MAXIMO_MS:  # backlog após reinício: pensar agora seria olhar o futuro
+            _log.warning(
+                "ia_trader.evento_atrasado",
+                extra={"campos": {"simbolo": analise.simbolo, "atraso_ms": atraso}},
+            )
+            return None
         sombra = await self._sombra_ativa(analise.simbolo, decisao_t)
         pens, ordens = self._trader.avaliar(
             analise.simbolo, decisao_t, Decimal(analise.preco), analise, situacoes, sombra
         )
-        score, _ = pontuar(extrair_razoes(analise, situacoes, sombra), self._trader.pesos)
-        self._modulos.setdefault(analise.simbolo, deque(maxlen=JANELA_SCORES)).append(abs(score))
+        self._modulos.setdefault(analise.simbolo, deque(maxlen=JANELA_SCORES)).append(
+            abs(pens.pontuacao)
+        )
         await self._feed.publicar(pensamento_dict(pens))
         for o in ordens:
             novo = NovoSinal(
@@ -134,7 +145,9 @@ class ServicoIATrader:
         return pens
 
     async def _sombra_ativa(self, simbolo: str, decisao_t: int) -> list[tuple[str, int]]:
-        lista = await self._sinais.listar(SOMBRA, [simbolo], decisao_t - 15 * _M, None, 200)
+        lista = await self._sinais.listar(
+            SOMBRA, [simbolo], decisao_t - 15 * _M, decisao_t + 1, 200
+        )
         return [
             (s.estrategia, 1 if s.direcao is Direcao.COMPRA else -1)
             for s in lista

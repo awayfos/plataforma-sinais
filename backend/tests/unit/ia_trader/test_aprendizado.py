@@ -57,3 +57,33 @@ def test_pesos_atuais_retomam_a_ultima_versao() -> None:
         assert (await repo.pesos_atuais()).versao == 3  # type: ignore[union-attr]
 
     asyncio.run(caso())
+
+
+def test_nova_versao_e_marca_de_aprendida_vao_juntas_numa_so_operacao() -> None:
+    class Atomico(RepositorioIAMemoria):
+        chamadas: list[str]
+
+        async def salvar_pesos(self, p: Pesos) -> None:
+            raise AssertionError("salvar_pesos separado: não é atômico")
+
+        async def marcar_aprendida(self, id_: str) -> None:
+            raise AssertionError("marcar_aprendida separado: não é atômico")
+
+    async def caso() -> None:
+        repo = Atomico()
+        await repo.registrar(op(0, "WIN"))
+        p = await aprender(repo, 5_000)
+        assert p.versao == 1 and (await repo.pendentes_aprendizado()) == []
+
+    asyncio.run(caso())
+
+
+def test_repo_em_memoria_guarda_o_preco_de_entrada_do_liquidador() -> None:
+    async def caso() -> None:
+        repo = RepositorioIAMemoria()
+        await repo.registrar(op(0, None))
+        await repo.sincronizar("op0000", "WIN", "47410.5", "47400")
+        (o,) = await repo.operacoes(5)
+        assert o.preco_entrada == "47410.5" and o.preco_final == "47400"
+
+    asyncio.run(caso())

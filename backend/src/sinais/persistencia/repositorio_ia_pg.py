@@ -153,6 +153,11 @@ class RepositorioIAPg:
             OP.c.resultado.in_(("WIN", "LOSS")), OP.c.aprendida.is_(False), ordem=OP.c.vencimento_t
         )
 
+    async def registrar_aprendizado(self, p: Pesos, id_: str) -> None:
+        async with self._engine.begin() as c:  # uma transação: ou as duas coisas, ou nenhuma
+            await c.execute(insert(P).values(**self._valores(p)))
+            await c.execute(update(OP).where(OP.c.sinal_id == id_).values(aprendida=True))
+
     async def marcar_aprendida(self, id_: str) -> None:
         async with self._engine.begin() as c:
             await c.execute(update(OP).where(OP.c.sinal_id == id_).values(aprendida=True))
@@ -163,16 +168,14 @@ class RepositorioIAPg:
 
     async def salvar_pesos(self, p: Pesos) -> None:
         async with self._engine.begin() as c:
-            await c.execute(
-                insert(P).values(
-                    versao=p.versao,
-                    criado_em=p.criado_em,
-                    valores=dict(p.valores),
-                    n=dict(p.n),
-                    limiar=p.limiar,
-                    motivo=p.motivo,
-                )  # fmt: skip
-            )
+            await c.execute(insert(P).values(**self._valores(p)))
+
+    @staticmethod
+    def _valores(p: Pesos) -> dict[str, Any]:
+        return {
+            "versao": p.versao, "criado_em": p.criado_em, "valores": dict(p.valores),
+            "n": dict(p.n), "limiar": p.limiar, "motivo": p.motivo,
+        }  # fmt: skip
 
     async def historico_pesos(self, limite: int) -> list[Pesos]:
         async with self._engine.connect() as c:

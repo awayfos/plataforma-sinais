@@ -8,7 +8,7 @@ COMPOSE="docker compose -f infra/docker-compose.yml --env-file ${ENV_FILE:-.env.
 API=http://127.0.0.1:8000
 TMP=$(mktemp -d)
 $COMPOSE up -d --build
-trap '$COMPOSE logs --tail=50 coletor ticks motor_analise motor_sinais liquidador api; $COMPOSE down -v; rm -rf "$TMP"' EXIT
+trap '$COMPOSE logs --tail=50 coletor ticks motor_analise motor_sinais liquidador ia_trader api; $COMPOSE down -v; rm -rf "$TMP"' EXIT
 
 # Espera até 5 min pelos primeiros eventos ao vivo (o histórico é baixado antes).
 for i in $(seq 1 300); do
@@ -119,10 +119,19 @@ st=$(pedir GET "/api/diario/operacoes" "$TMP/cliente")
 st=$(pedir GET "/api/diario/risco" "$TMP/cliente")
 [ "$st" = 200 ] || falha "risco ($st)"
 echo "área de sinais vazia, diário e risco respondendo"
-for servico in motor_sinais liquidador; do
+for servico in motor_sinais liquidador ia_trader; do
   [ "$($COMPOSE ps --status running -q "$servico" | wc -l)" -ge 1 ] || falha "$servico parado"
 done
-echo "motor_sinais e liquidador rodando"
+echo "motor_sinais, liquidador e ia_trader rodando"
+# A Mente da IA escreve um pensamento a cada candle de 1 m fechado (id do grupo "$": só eventos
+# novos, e com no máximo ~5 s de atraso). Espera até 2 min pelo próximo fechamento.
+for i in $(seq 1 120); do
+  pens=$($COMPOSE exec -T redis redis-cli XLEN ia.pensamentos 2>/dev/null || echo 0)
+  if [ "${pens:-0}" -ge 1 ]; then break; fi
+  sleep 1
+done
+[ "${pens:-0}" -ge 1 ] || falha "ia_trader não escreveu nenhum pensamento em ia.pensamentos"
+echo "ia_trader: $pens pensamento(s) em ia.pensamentos"
 
 st=$(pedir POST /api/auth/logout "$TMP/cliente")
 [ "$st" = 204 ] || falha "logout ($st)"

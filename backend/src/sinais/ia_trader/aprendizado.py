@@ -26,6 +26,5 @@ async def aprender(repo: RepositorioIA, agora_ms: int) -> Pesos:
             agora_ms,
             f"{_data(agora_ms)}: {op.resultado} {op.simbolo} {op.expiracao.name} ({op.id[:8]})",
         )
-        await repo.salvar_pesos(pesos)
-        await repo.marcar_aprendida(op.id)
+        await repo.registrar_aprendizado(pesos, op.id)
     return pesos

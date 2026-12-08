@@ -35,6 +35,7 @@ class OperacaoIA:
     # Preço do último negócio ao vivo até ``entrada_t`` (regra de entrada pré-registrada).
     preco_entrada_tick: str | None = None
     preco_final: str | None = None
+    preco_entrada: str | None = None  # do liquidador (só o repositório em memória o guarda)
     aprendida: bool = False
 
 

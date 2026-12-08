@@ -6,7 +6,13 @@ import pytest
 from pydantic import ValidationError
 
 from sinais.alertas.repositorio import RepositorioAlertasMemoria
-from sinais.alertas.servico import MAX_ATIVOS, MAX_CRIACOES_POR_HORA, NovoAlerta, ServicoAlertas
+from sinais.alertas.servico import (
+    MAX_ATIVOS,
+    MAX_CRIACOES_POR_HORA,
+    MAX_DISPAROS_POR_HORA,
+    NovoAlerta,
+    ServicoAlertas,
+)
 from sinais.contas.servico import ErroConta
 
 
@@ -98,5 +104,17 @@ def test_alertas_de_situacao_regiao_e_rompimento_repetem() -> None:
         a = await s.criar(1, novo(tipo="rompimento", parametros={}))
         d = await s.marcar_disparado(1, a.id)
         assert d.disparado_em == 1_000 and d.ativo  # continua valendo
+
+    asyncio.run(caso())
+
+
+def test_disparado_tem_limite_de_taxa() -> None:
+    async def caso() -> None:
+        s = servico()
+        a = await s.criar(1, novo(tipo="rompimento", parametros={}))
+        with pytest.raises(ErroConta) as e:
+            for _ in range(MAX_DISPAROS_POR_HORA + 1):
+                await s.marcar_disparado(1, a.id)
+        assert e.value.status == 429
 
     asyncio.run(caso())

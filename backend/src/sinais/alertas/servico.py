@@ -15,6 +15,7 @@ from sinais.operacoes.modelos import novo_id
 
 MAX_ATIVOS = 30
 MAX_CRIACOES_POR_HORA = 60
+MAX_DISPAROS_POR_HORA = 600  # um alerta repetível pode disparar várias vezes; só barra abuso
 VARIACOES = ("S1", "S2", "S3", "S3b", "S4", "S5", "S6", "S6a", "S7", "S8")
 
 type Limitador = Callable[[str, int], Awaitable[int]]
@@ -84,6 +85,8 @@ class ServicoAlertas:
         return a
 
     async def marcar_disparado(self, usuario_id: int, id_: str) -> Alerta:
+        if await self._limitar(f"alertas:disparo:{usuario_id}", 3600) > MAX_DISPAROS_POR_HORA:
+            raise ErroConta(429, "limite_taxa", "Muitos disparos registrados; tente mais tarde.")
         a = await self._meu(usuario_id, id_)
         novo = replace(a, disparado_em=self._agora(), ativo=a.ativo and a.tipo not in DISPARO_UNICO)
         await self._repo.atualizar(novo)

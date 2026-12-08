@@ -3,10 +3,11 @@ import json
 from decimal import Decimal
 from typing import Any
 
-from sinais.core.dominio import Expiracao
+from sinais.core.dominio import Direcao, Expiracao
 from sinais.ia_trader.armazem import RepositorioIAMemoria
 from sinais.ia_trader.servico import FeedMemoria, ServicoIATrader
 from sinais.operacoes.liquidacao import ResultadoOperacao
+from sinais.operacoes.modelos import NovoSinal
 from sinais.operacoes.repositorio import RepositorioSinaisMemoria
 
 from .test_nucleo import T0, M, analise_baixa
@@ -97,5 +98,37 @@ def test_preco_de_entrada_vem_do_ultimo_tick_ate_a_entrada_nunca_depois() -> Non
         for o in await repo.operacoes(10):
             esperado = "47405.50" if o.entrada_t >= DECISAO + 4000 else "47410.00"
             assert o.preco_entrada_tick == esperado
+
+    asyncio.run(caso())
+
+
+def test_evento_atrasado_de_backlog_e_ignorado() -> None:
+    async def caso() -> None:
+        s, repo, sinais, feed, rel = montar()
+        await s.iniciar()
+        rel["t"] = DECISAO + 6_000  # reinício: evento com mais de ~5 s de atraso
+        assert await s.processar(evento()) is None
+        assert await feed.recentes(5) == []
+        assert await sinais.listar("sombra", None, None, None, 10) == []
+        rel["t"] = DECISAO + 4_000  # dentro da tolerância
+        assert await s.processar(evento()) is not None
+
+    asyncio.run(caso())
+
+
+def test_sinal_de_sombra_decidido_depois_nunca_vira_razao() -> None:
+    async def caso() -> None:
+        s, _, sinais, _, _ = montar()
+        await s.iniciar()
+        futuro = NovoSinal(
+            estrategia="vantagem:T1", simbolo="BTCUSDT", direcao=Direcao.COMPRA,
+            expiracao=Expiracao.M15, decisao_t=DECISAO + M, janela_ate=DECISAO + 2 * M,
+            preco_referencia=Decimal("47411"), tolerancia=None, vencimento_t=DECISAO + 16 * M,
+            modo="sombra", entrada_t=DECISAO + M + 3000,
+        )  # fmt: skip
+        await sinais.inserir(futuro)
+        pens = await s.processar(evento())
+        assert pens is not None
+        assert not any(r["id"].startswith("sombra_") for r in pens.razoes)
 
     asyncio.run(caso())
