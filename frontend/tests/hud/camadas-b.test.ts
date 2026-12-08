@@ -101,9 +101,9 @@ describe("rótulos sem sobreposição", () => {
   });
 
   it("sem espaço, descarta o de menor prioridade e mantém o de maior", () => {
-    const muitos = [tag("HH", 100, 50, 0), tag("HH", 100, 50, 0), tag("HH", 100, 50, 0), tag("CHoCH", 100, 50, 2), tag("BOS", 100, 50, 1)];
+    const muitos = [...Array.from({ length: 6 }, () => tag("HH", 100, 50, 0)), tag("CHoCH", 100, 50, 2), tag("BOS", 100, 50, 1)];
     const r = evitarColisoes(muitos);
-    expect(r).toHaveLength(3);
+    expect(r).toHaveLength(5); // cabem 5 degraus; o resto some
     expect(r.some((t) => t.texto === "CHoCH")).toBe(true);
     expect(r.some((t) => t.texto === "BOS")).toBe(true);
   });

@@ -155,11 +155,11 @@ export function filtrarEventos(eventos: EventoAnalise[], duracaoBarra = 60_000, 
 }
 
 const larguraTag = (texto: string) => texto.length * 6 + 8;
-const PASSOS = [0, 1, 2];
+const PASSOS = [0, 1, 2, 3, 4];
 
 /**
  * Evita sobreposição entre rótulos: por prioridade, tenta a posição natural e depois empilha (para longe do
- * preço, até 2 degraus); se não couber, descarta. `ancora` é o lado natural (rótulos acima sobem).
+ * preço, até 4 degraus); se não couber, descarta. `ancora` é o lado natural (rótulos acima sobem).
  */
 export function evitarColisoes(tags: Extract<Elemento, { tipo: "tag" }>[]): Extract<Elemento, { tipo: "tag" }>[] {
   type Tag = Extract<Elemento, { tipo: "tag" }>;
