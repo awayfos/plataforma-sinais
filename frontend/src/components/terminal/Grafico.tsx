@@ -809,6 +809,7 @@ export function Grafico({
       const p = ponto(e);
       if (arraste) {
         const { original } = arraste;
+        if (raiz.current) raiz.current.dataset.arrasteMoves = String(Number(raiz.current.dataset.arrasteMoves ?? 0) + 1);
         let novo: Desenho;
         if (arraste.modo === "alca") {
           const todas = ancoras(original);
@@ -848,7 +849,9 @@ export function Grafico({
         travar(false);
         redesenharAncorados({ editando: [], medidaEm: null });
         // Clique sem mover: nada mudou, sem passo de desfazer nem salvamento.
-        if (desenhosRef.current.find((x) => x.id === id) !== original) aoMudarRef.current?.(desenhosRef.current);
+        const mudou = desenhosRef.current.find((x) => x.id === id) !== original;
+        if (raiz.current) raiz.current.dataset.arrasteMudou = String(mudou);
+        if (mudou) aoMudarRef.current?.(desenhosRef.current);
         return;
       }
       if (descida && ferramentaRef.current !== "cursor") {
