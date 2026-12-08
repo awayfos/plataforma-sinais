@@ -62,3 +62,9 @@ Os runners do GitHub (EUA) recebem **HTTP 451** de `fapi.binance.com`/`fstream.b
 detecta isso no log do `coletor_futuros` e pula só a conferência das tabelas `futuros_*` (com aviso);
 o job `fontes-vivas` precisa de um runner fora dos EUA (ou rodar na máquina do servidor) para medir o
 carimbo das métricas. Em produção (servidor fora dos EUA) o coletor roda normalmente.
+
+## URL do WebSocket de futuros
+Os URLs legados (`/ws`, `/stream`) de `fstream.binance.com` foram aposentados em 2026-04-23 para
+`markPrice`, `forceOrder` e `kline`: o coletor usa `wss://fstream.binance.com/market` (combinado em
+`/market/stream?streams=...`). Descoberto na fumaça: a conexão no URL legado abre mas não entrega
+mark price.

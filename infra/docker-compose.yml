@@ -43,7 +43,7 @@ services:
       SINAIS_BINANCE_REST_URL: ${SINAIS_BINANCE_REST_URL:-https://api.binance.com}
       SINAIS_BINANCE_WS_URL: ${SINAIS_BINANCE_WS_URL:-wss://data-stream.binance.vision}
       SINAIS_BINANCE_FUTUROS_REST_URL: ${SINAIS_BINANCE_FUTUROS_REST_URL:-https://fapi.binance.com}
-      SINAIS_BINANCE_FUTUROS_WS_URL: ${SINAIS_BINANCE_FUTUROS_WS_URL:-wss://fstream.binance.com}
+      SINAIS_BINANCE_FUTUROS_WS_URL: ${SINAIS_BINANCE_FUTUROS_WS_URL:-wss://fstream.binance.com/market}
       # API e contas (ADR-12). A chave cifra o segredo TOTP dos admins: gere uma por ambiente.
       SINAIS_CHAVE_CIFRA: ${SINAIS_CHAVE_CIFRA:?defina SINAIS_CHAVE_CIFRA no .env}
       SINAIS_COOKIE_SEGURO: ${SINAIS_COOKIE_SEGURO:-true}
