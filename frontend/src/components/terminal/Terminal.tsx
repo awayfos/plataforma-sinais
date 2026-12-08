@@ -32,7 +32,7 @@ import { TabelaSinais } from "./TabelaSinais";
 import { acaoDoAtalho } from "@/lib/hud/atalhos";
 import { alternarCamada, alternarSecao, lerLayoutHud, type AbaDoca, type LayoutHud, type TemaHud } from "@/lib/hud/layout";
 import type { Periodo } from "@/lib/hud/periodos";
-import { tempoSugerido } from "@/lib/hud/periodos";
+import { tempoParaPeriodo } from "@/lib/hud/periodos";
 import { aplicarTema } from "@/lib/hud/tema";
 import { AjudaAtalhos } from "@/components/hud/AjudaAtalhos";
 import { AppShell } from "@/components/hud/AppShell";
@@ -107,6 +107,7 @@ export function Terminal() {
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const [objetosAberto, setObjetosAberto] = useState(false);
   const [indicadoresAberto, setIndicadoresAberto] = useState(false);
+  const [avisoPeriodo, setAvisoPeriodo] = useState<string | null>(null);
 
   const simbolo = useMemo(() => {
     const valido = (s: string | null | undefined) => !!s && ativos.some((a) => a.simbolo === s);
@@ -382,13 +383,17 @@ export function Terminal() {
     });
   }
   function escolherPeriodo(p: Periodo) {
-    const sugerido = tempoSugerido(p);
-    if (p !== "Tudo" && sugerido !== tempo) {
-      setTempoEscolhido(sugerido);
-      salvar({ tempo: sugerido });
+    const fim = Date.now();
+    const alvo = tempoParaPeriodo(p, tempoGrafico, fim);
+    if (alvo !== tempo) {
+      setTempoEscolhido(alvo);
+      salvar({ tempo: alvo });
     }
-    // O enquadramento é aplicado depois que a série do novo tempo chega.
-    setTimeout(() => acoesGrafico.current?.periodo(p), 50);
+    setAvisoPeriodo(null);
+    // Espera a série do tempo certo, pagina o histórico e enquadra; histórico curto mostra tudo com aviso.
+    void acoesGrafico.current?.periodo(p, alvo).then(({ curto }) => {
+      if (curto) setAvisoPeriodo(`O histórico disponível é menor que ${p}: mostrando tudo.`);
+    });
   }
 
   const salvarRef = useRef(salvar);
@@ -526,6 +531,11 @@ export function Terminal() {
     </div>
   ) : (
     <div className="relative flex min-h-0 flex-1 flex-col">
+      {avisoPeriodo && (
+        <button type="button" role="status" onClick={() => setAvisoPeriodo(null)} className="absolute top-2 left-1/2 z-30 -translate-x-1/2 rounded bg-painel-2 px-3 py-1 text-[12px] text-suave shadow">
+          {avisoPeriodo}
+        </button>
+      )}
       {indicadoresAberto && (
         <DialogoIndicadores
           contagem={contagemInstancias}

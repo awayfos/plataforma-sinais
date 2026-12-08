@@ -78,7 +78,7 @@ import { PrimitivaVerticais } from "./primitivaVerticais";
 import { PrimitivaCamadas } from "./primitivaCamadas";
 import { atrSimples, VISIBILIDADE_PADRAO, type CamadasAnalise, type VisibilidadeCamadas } from "@/lib/hud/camadas";
 import type { TemaHud, TipoGrafico } from "@/lib/hud/layout";
-import { inicioDoPeriodo, type Periodo } from "@/lib/hud/periodos";
+import { faixaDoPeriodo, precisaMaisHistorico, type Periodo } from "@/lib/hud/periodos";
 import { coresCamadas, coresDoTema } from "@/lib/hud/tema";
 
 export type { Ferramenta } from "@/lib/grafico/desenhos";
@@ -228,7 +228,7 @@ export interface AcoesGrafico {
   /** Imagem do gráfico (para baixar como PNG); `null` se ainda não existe. */
   capturar(): HTMLCanvasElement | null;
   /** Enquadra o período (1D … Tudo) terminando na última barra. */
-  periodo(p: Periodo): void;
+  periodo(p: Periodo, tempoAlvo?: TempoGrafico): Promise<{ curto: boolean }>;
 }
 
 export function Grafico({
@@ -941,27 +941,31 @@ export function Grafico({
   }, []);
 
   /** Página anterior do histórico (borda esquerda perto do começo). */
-  async function carregarAnterior() {
+  /** true = entraram barras; false = nada mais antigo; null = ocupado ou descartado. */
+  async function carregarAnterior(): Promise<boolean | null> {
     const chart = grafico.current;
     const c = canalRef.current;
     const historico = historicoRef.current;
-    if (!chart || !c || !historico || historico.carregando || historico.acabou) return;
+    if (!chart || !c || !historico || historico.carregando) return null;
+    if (historico.acabou) return false;
     const geracao = historico.geracao;
     setCarregandoHistorico(true);
     try {
       const pagina = await historico.anterior(serie.candles[0]?.t);
-      if (!pagina || canalRef.current !== c || grafico.current !== chart) return;
+      if (!pagina || canalRef.current !== c || grafico.current !== chart) return null;
       const faixa = chart.timeScale().getVisibleLogicalRange();
       const inseridas = serie.prefixar(c, pagina);
       if (inseridas === 0) {
         historico.acabou = true; // nada mais antigo que o que já está na tela
-        return;
+        return false;
       }
       recarregarSeries();
       if (faixa) chart.timeScale().setVisibleLogicalRange(deslocarFaixa(faixa, inseridas));
       aposMudanca();
+      return true;
     } catch {
       // Falha de rede: a próxima rolagem tenta de novo.
+      return null;
     } finally {
       // Requisição descartada (trocou de ativo/tempo): o indicador é da busca atual, não desta.
       if (historico.geracao === geracao) setCarregandoHistorico(false);
@@ -1143,18 +1147,31 @@ export function Grafico({
 
   useImperativeHandle(ref, () => ({
     capturar: () => grafico.current?.takeScreenshot() ?? null,
-    periodo: (p: Periodo) => {
-      const chart = grafico.current;
-      const lista = serie.candles;
-      if (!chart || lista.length === 0) return;
-      const inicio = inicioDoPeriodo(p, lista[lista.length - 1]!.t);
-      if (inicio === null) {
-        chart.timeScale().fitContent();
-        return;
+    periodo: async (p: Periodo, tempoAlvo?: TempoGrafico) => {
+      const alvo = tempoAlvo ?? tempoRef.current;
+      const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
+      // Espera a série do tempo gráfico escolhido chegar (a troca de tempo busca os candles de novo).
+      for (let n = 0; n < 100 && !(tempoRef.current === alvo && serie.candles.length > 0 && serie.canal?.endsWith(`:${alvo}`)); n++) await espera(50);
+      if (!grafico.current || serie.candles.length === 0) return { curto: false };
+      // Pagina o histórico até cobrir o início do preset (Tudo: até 20 páginas).
+      for (let n = 0, ocupado = 0; n < (p === "Tudo" ? 20 : 40); ) {
+        const primeira = serie.candles[0]!.t;
+        if (p !== "Tudo" && !precisaMaisHistorico(p, primeira, serie.candles.at(-1)!.t)) break;
+        const r = await carregarAnterior();
+        if (r === null) {
+          if (++ocupado > 30) break;
+          await espera(100);
+          continue;
+        }
+        if (!r) break;
+        n++;
       }
-      let i = lista.findIndex((k) => k.t >= inicio);
-      if (i < 0) i = lista.length - 1;
-      chart.timeScale().setVisibleLogicalRange({ from: i - 1, to: lista.length - 1 + 6 } as LogicalRange);
+      const chart = grafico.current;
+      if (!chart) return { curto: false };
+      const f = faixaDoPeriodo(p, serie.candles.map((k) => k.t));
+      if (!f) chart.timeScale().fitContent();
+      else chart.timeScale().setVisibleLogicalRange({ from: f.from, to: f.to } as LogicalRange);
+      return { curto: f?.curto ?? false };
     },
   }));
 
