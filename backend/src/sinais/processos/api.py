@@ -26,7 +26,7 @@ def montar_servicos() -> Any:  # pragma: no cover - ligação de I/O
     from sinais.core.dominio import ATIVOS_V1
     from sinais.core.tempo import RelogioSistema
     from sinais.logs import configurar_logs
-    from sinais.persistencia.analises import ArmazemAnalisesRedis
+    from sinais.persistencia.analises import CHAVE_SITUACOES, ArmazemAnalisesRedis
     from sinais.persistencia.consultas_mercado import ConsultasMercadoPg
     from sinais.persistencia.limites_redis import ContadorRedis
     from sinais.persistencia.repositorio_contas_pg import RepositorioContasPg
@@ -61,8 +61,10 @@ def montar_servicos() -> Any:  # pragma: no cover - ligação de I/O
         [a.simbolo for a in ATIVOS_V1], RepositorioCandlesPg(engine), RelogioSistema(), distribuidor
     )
     from sinais.diario.servico import ServicoDiario
+    from sinais.ia_trader.feed_redis import FeedRedis
     from sinais.operacoes.payouts import payout_vigente
     from sinais.persistencia.repositorio_diario_pg import RepositorioDiarioPg
+    from sinais.persistencia.repositorio_ia_pg import RepositorioAlertasPg, RepositorioIAPg
     from sinais.persistencia.repositorio_sinais_pg import RepositorioSinaisPg
 
     relogio = RelogioSistema()
@@ -85,6 +87,10 @@ def montar_servicos() -> Any:  # pragma: no cover - ligação de I/O
         admin=ServicoAdmin(contas, [a.simbolo for a in ATIVOS_V1]),
         mercado=ConsultasMercadoPg(engine),
         analises=ArmazemAnalisesRedis(redis),
+        alertas=RepositorioAlertasPg(engine),
+        ia=RepositorioIAPg(engine),
+        feed_ia=FeedRedis(redis),
+        situacoes=ArmazemAnalisesRedis(redis, CHAVE_SITUACOES),
         campeao=campeao_do_registro(api.registro_modelos),
         cookie_seguro=api.cookie_seguro,
         ws_verificacao_s=api.ws_verificacao_s,

@@ -1,6 +1,7 @@
 "use client";
 
-import type { Analise, Direcao3, EventoEstrutura, Modo, Regiao, TempoTendencia } from "@/lib/api/tipos";
+import type { Analise, Direcao3, EventoEstrutura, Leitura, Modo, Regiao, TempoTendencia } from "@/lib/api/tipos";
+import { fasePriceAction, ladoDaPressao, parcelaCompradora, ROTULO_PRESSAO } from "@/lib/analise";
 import { formatarHora, formatarNumero, formatarPercentual, formatarPreco } from "@/lib/formato";
 import type { TermoGlossario } from "@/lib/glossario";
 import { Dica } from "@/components/ui/Dica";
@@ -66,16 +67,97 @@ function LinhaRegiao({ tipo, regiao }: { tipo: "resistencia" | "suporte"; regiao
   );
 }
 
-function valorPa(v: number | null): { ativo: boolean | null; texto: string } {
-  if (v === null || !Number.isFinite(v)) return { ativo: null, texto: "—" };
-  return { ativo: v >= 0.5, texto: formatarNumero(v, 2) };
-}
-
+/** Barra de 0 a 100% de compradores, com a linha do meio em 50% (equilíbrio) e preenchimento a partir dela. */
 function Medidor({ fracao, rotulo }: { fracao: number; rotulo: string }) {
   const p = Math.max(0, Math.min(1, fracao));
+  const compradores = p >= 0.5;
   return (
-    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-baixa/40" role="img" aria-label={rotulo}>
-      <div className="h-full rounded-full bg-alta" style={{ width: `${p * 100}%` }} />
+    <div className="relative mt-1.5 h-1.5 rounded-full bg-painel-2" role="img" aria-label={rotulo}>
+      <div
+        className={`absolute inset-y-0 rounded-full ${compradores ? "bg-alta" : "bg-baixa"}`}
+        style={compradores ? { left: "50%", width: `${(p - 0.5) * 100}%` } : { left: `${p * 100}%`, width: `${(0.5 - p) * 100}%` }}
+      />
+      <div className="absolute inset-y-[-2px] left-1/2 w-px bg-suave" aria-hidden="true" data-testid="linha-50" />
+    </div>
+  );
+}
+
+const ROTULO_CONTEXTO: Record<Leitura["contexto"], string> = {
+  tendencia: "Tendência",
+  lateral: "Lateral",
+  zona_de_decisao: "Zona de decisão",
+  exaustao: "Exaustão",
+};
+const ROTULO_VIES: Record<Leitura["vies"], string> = {
+  comprador: "Viés comprador",
+  vendedor: "Viés vendedor",
+  neutro: "Sem viés definido",
+};
+const ROTULO_CONFIANCA: Record<Leitura["nivel_de_confianca_da_leitura"], string> = {
+  baixa: "baixa",
+  media: "média",
+  alta: "alta",
+};
+
+/** Leitura da IA: síntese descritiva no topo do painel. Nunca é sinal: sem COMPRA/VENDA nem probabilidade. */
+export function LeituraIA({ leitura }: { leitura: Leitura }) {
+  return (
+    <section className="border-b border-borda px-4 pb-3" aria-label="Leitura da IA" data-testid="leitura-ia">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 pt-1">
+        <h3 className={tituloPainel}>Leitura da IA</h3>
+        <span className="text-[10px] text-apagado" data-testid="leitura-aviso">
+          {leitura.aviso} · pesos não validados
+        </span>
+      </div>
+      <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[13px] font-semibold text-texto">
+        <span data-testid="leitura-vies">
+          {ROTULO_VIES[leitura.vies]}
+          {leitura.vies !== "neutro" ? ` ${leitura.forca}` : ""}
+        </span>
+        <span className="rounded border border-borda-forte px-1.5 py-px text-[10px] font-medium text-suave" data-testid="leitura-contexto">
+          {ROTULO_CONTEXTO[leitura.contexto]}
+        </span>
+      </p>
+      <p className="mt-1 text-[11px] text-apagado" data-testid="leitura-confianca">
+        Concordância dos sinais: {ROTULO_CONFIANCA[leitura.nivel_de_confianca_da_leitura]} ({leitura.sinais_concordantes} de{" "}
+        {leitura.sinais_considerados}). Não é probabilidade de acerto.
+      </p>
+      <p className="mt-2 text-[13px] leading-snug text-texto" data-testid="leitura-esperar">
+        {leitura.o_que_esperar}
+      </p>
+      {(leitura.pontos_a_favor.length > 0 || leitura.pontos_contra.length > 0) && (
+        <div className="mt-2 grid grid-cols-1 gap-2 text-[12px] sm:grid-cols-2">
+          <div>
+            <p className="text-[10px] font-semibold tracking-wide text-apagado uppercase">A favor</p>
+            <ul className="mt-0.5 space-y-0.5" data-testid="leitura-a-favor">
+              {leitura.pontos_a_favor.length === 0 ? <li className="text-apagado">—</li> : leitura.pontos_a_favor.map((p) => <li key={p}>{p}</li>)}
+            </ul>
+          </div>
+          <div>
+            <p className="text-[10px] font-semibold tracking-wide text-apagado uppercase">Contra</p>
+            <ul className="mt-0.5 space-y-0.5" data-testid="leitura-contra">
+              {leitura.pontos_contra.length === 0 ? <li className="text-apagado">—</li> : leitura.pontos_contra.map((p) => <li key={p}>{p}</li>)}
+            </ul>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function LinhaFaixa({ faixa }: { faixa: NonNullable<Analise["regioes"]["faixa"]> }) {
+  return (
+    <div data-testid="regiao-faixa" className="flex items-start justify-between gap-3 py-1">
+      <div>
+        <p className="text-xs font-medium text-suave">Faixa de consolidação</p>
+        <p className="mt-0.5 text-[11px] text-apagado">
+          suporte e resistência colados: {faixa.toques_inferior} {faixa.toques_inferior === 1 ? "toque" : "toques"} embaixo e{" "}
+          {faixa.toques_superior} {faixa.toques_superior === 1 ? "toque" : "toques"} em cima
+        </p>
+      </div>
+      <span className="num text-sm text-texto">
+        {formatarPreco(faixa.inferior)} – {formatarPreco(faixa.superior)}
+      </span>
     </div>
   );
 }
@@ -87,6 +169,7 @@ export function PainelAnalise({
   carregando = false,
   erro,
   aoTentarDeNovo,
+  semLeitura = false,
 }: {
   analise: Analise | null;
   modo: Modo;
@@ -94,6 +177,8 @@ export function PainelAnalise({
   carregando?: boolean;
   erro?: string | null;
   aoTentarDeNovo?: () => void;
+  /** A Leitura da IA é mostrada em outro lugar (seção própria do HUD). */
+  semLeitura?: boolean;
 }) {
   if (!aberto) {
     return (
@@ -106,10 +191,10 @@ export function PainelAnalise({
   if (!analise || carregando) return <div className="p-4"><Carregando rotulo="Carregando análise…" linhas={6} /></div>;
 
   const avancado = modo === "avancado";
-  const pressao = analise.volume.pressao_compradora;
-  const pressaoFracao = pressao === null ? null : pressao > 1 ? pressao / 100 : pressao;
-  const impulso = valorPa(analise.price_action.impulso);
-  const desaceleracao = valorPa(analise.price_action.desaceleracao);
+  const pressaoFracao = parcelaCompradora(analise.volume);
+  const ladoPressao = pressaoFracao === null ? null : ladoDaPressao(pressaoFracao);
+  const fase = fasePriceAction(analise.price_action);
+  const tempoAdx = analise.forca_tendencia_tempo ?? "1m";
 
   return (
     <div>
@@ -123,6 +208,8 @@ export function PainelAnalise({
           </span>
         </span>
       </div>
+
+      {analise.leitura && !semLeitura && <LeituraIA leitura={analise.leitura} />}
 
       {analise.resumo.length > 0 && (
         <section className="px-4 pb-3" aria-label="Leitura do momento">
@@ -165,15 +252,21 @@ export function PainelAnalise({
         </div>
         {avancado && (
           <p className="mt-2 flex items-center text-[11px] text-apagado">
-            Força (ADX): <span className="num ml-1 text-suave">{formatarNumero(analise.forca_tendencia, 1)}</span>
+            Força (ADX do {tempoAdx}): <span className="num ml-1 text-suave">{formatarNumero(analise.forca_tendencia, 1)}</span>
             <Dica termo="adx" />
           </p>
         )}
       </Secao>
 
       <Secao titulo="Regiões">
-        <LinhaRegiao tipo="resistencia" regiao={analise.regioes.resistencia} />
-        <LinhaRegiao tipo="suporte" regiao={analise.regioes.suporte} />
+        {analise.regioes.faixa ? (
+          <LinhaFaixa faixa={analise.regioes.faixa} />
+        ) : (
+          <>
+            <LinhaRegiao tipo="resistencia" regiao={analise.regioes.resistencia} />
+            <LinhaRegiao tipo="suporte" regiao={analise.regioes.suporte} />
+          </>
+        )}
       </Secao>
 
       <Secao titulo="Estrutura" termo="estrutura">
@@ -209,10 +302,18 @@ export function PainelAnalise({
               <Dica termo="pressao_compradora" />
             </p>
             <p className="num text-sm text-texto" data-testid="pressao-compradora">
-              {formatarPercentual(pressaoFracao, 0)}
+              {pressaoFracao === null ? "—" : `Compradores ${formatarPercentual(pressaoFracao, 0)}`}
             </p>
-            {pressaoFracao !== null && (
-              <Medidor fracao={pressaoFracao} rotulo={`Compradores ${formatarPercentual(pressaoFracao, 0)} do volume agressor`} />
+            {pressaoFracao !== null && ladoPressao !== null && (
+              <>
+                <Medidor
+                  fracao={pressaoFracao}
+                  rotulo={`Compradores ${formatarPercentual(pressaoFracao, 0)} do volume agressor; 50% é o equilíbrio`}
+                />
+                <p className="mt-1 text-[11px] text-apagado" data-testid="pressao-rotulo">
+                  {ROTULO_PRESSAO[ladoPressao]}
+                </p>
+              </>
             )}
           </div>
         </div>
@@ -220,18 +321,15 @@ export function PainelAnalise({
 
       <Secao titulo="Price action">
         <ul className="flex flex-wrap gap-1.5 text-[11px]">
-          <li className={`inline-flex items-center rounded border px-2 py-1 ${impulso.ativo ? "border-info/40 text-info" : "border-borda text-apagado"}`}>
-            Impulso{avancado || impulso.ativo === null ? `: ${impulso.texto}` : impulso.ativo ? " forte" : " fraco"}
-            <Dica termo="impulso" />
-          </li>
           <li
+            data-testid="fase-price-action"
             className={`inline-flex items-center rounded border px-2 py-1 ${
-              desaceleracao.ativo ? "border-alerta/40 text-alerta" : "border-borda text-apagado"
+              fase?.includes("perdendo") ? "border-alerta/40 text-alerta" : fase?.includes("forte") ? "border-info/40 text-info" : "border-borda text-apagado"
             }`}
           >
-            {desaceleracao.ativo === null ? "Desaceleração: —" : desaceleracao.ativo ? "Desacelerando" : "Sem desaceleração"}
-            {avancado && desaceleracao.ativo !== null ? ` (${desaceleracao.texto})` : ""}
-            <Dica termo="desaceleracao" />
+            {fase ?? "Impulso: —"}
+            {avancado && analise.price_action.impulso !== null ? ` (${formatarNumero(analise.price_action.impulso, 2)} ATR)` : ""}
+            <Dica termo="impulso" />
           </li>
           <li
             className={`inline-flex items-center rounded border px-2 py-1 ${

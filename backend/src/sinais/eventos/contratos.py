@@ -33,12 +33,18 @@ def evento_candle_fechado(c: Candle) -> dict[str, str]:
     }
 
 
-def evento_analise_atualizada(simbolo: str, t: int, analise_json: str) -> dict[str, str]:
-    """``analise`` leva a ``Analise`` do contrato da API serializada em JSON."""
-    return {
+def evento_analise_atualizada(
+    simbolo: str, t: int, analise_json: str, situacoes_json: str | None = None
+) -> dict[str, str]:
+    """``analise`` leva a ``Analise`` do contrato da API serializada em JSON; ``situacoes``
+    (opcional) leva o painel "Situação agora" (``SituacoesAgora``) do mesmo fechamento."""
+    campos = {
         "versao": VERSAO,
         "id": f"{simbolo}:{t}",
         "simbolo": simbolo,
         "t": str(t),
         "analise": analise_json,
     }
+    if situacoes_json is not None:
+        campos["situacoes"] = situacoes_json
+    return campos

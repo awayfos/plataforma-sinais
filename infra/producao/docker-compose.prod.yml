@@ -156,6 +156,20 @@ services:
         limits:
           memory: ${SINAIS_MEM_MOTOR:-384m}
 
+  # Trader mental da IA (Fase 14): paper trading em sombra, só admin.
+  ia_trader:
+    <<: *backend
+    depends_on:
+      migracoes:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    command: ["python", "-m", "sinais.processos.ia_trader"]
+    deploy:
+      resources:
+        limits:
+          memory: ${SINAIS_MEM_IA_TRADER:-256m}
+
   liquidador:
     <<: *backend
     depends_on:

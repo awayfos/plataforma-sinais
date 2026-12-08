@@ -11,10 +11,12 @@ from fastapi import FastAPI, Request, Response
 from sinais.api import erros
 from sinais.api.rotas import (
     admin,
+    alertas,
     auth,
     cadastro,
     diario,
     eu,
+    ia,
     mercado,
     negocio_admin,
     pagamentos,
@@ -70,7 +72,7 @@ def criar_app(servicos: Servicos) -> FastAPI:
             resposta.headers.setdefault(nome, valor)
         return resposta
 
-    for modulo in (auth, eu, mercado, diario, admin, sombra, publico):
+    for modulo in (auth, eu, mercado, alertas, diario, admin, sombra, ia, publico):
         app.include_router(modulo.rotas)
     # Negócio (Fase 13): site público, cadastro, pagamentos, admin de negócio.
     for router in (

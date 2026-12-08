@@ -68,6 +68,8 @@ class DadosAtivo:
     precos: SeriePrecos
     atr: np.ndarray  # ATR14(1m) por minuto (na decisão)
     banda_incerta: np.ndarray  # faixa de 5 USD (equivalente) por minuto
+    nomes_fs2: list[str] = field(default_factory=list)  # colunas de x_fs2 (modelo ao vivo)
+    nomes_fs3: list[str] = field(default_factory=list)
 
 
 @dataclass

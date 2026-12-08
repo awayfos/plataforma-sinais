@@ -52,7 +52,7 @@ jobs:
             nohup ssh -o StrictHostKeyChecking=no -o ServerAliveInterval=30 -o ExitOnForwardFailure=yes \
               -R 80:localhost:3000 nokey@localhost.run > tunel2.log 2>&1 &
             for _ in $(seq 1 60); do
-              URL=$(grep -oE 'https://[a-z0-9]+\.lhr\.life' tunel2.log | head -1 || true)
+              URL=$(grep -oE 'https://[a-z0-9.-]+\.lhr\.life' tunel2.log | head -1 || true)
               [ -n "$URL" ] && break
               sleep 1
             done
@@ -128,11 +128,35 @@ jobs:
           h=${HORAS:-3}
           case "$h" in ''|*[!0-9]*) h=3;; esac
           [ "$h" -gt 5 ] && h=5
+          C="docker compose -f infra/docker-compose.yml --env-file .env.demo"
+          religar() {
+            pkill -f "localhost.run" || true
+            : > tunel2.log
+            nohup ssh -o StrictHostKeyChecking=no -o ServerAliveInterval=30 -o ExitOnForwardFailure=yes \
+              -R 80:localhost:3000 nokey@localhost.run > tunel2.log 2>&1 &
+            novo=""
+            for _ in $(seq 1 60); do
+              novo=$(grep -oE 'https://[a-z0-9.-]+\.lhr\.life' tunel2.log | head -1 || true)
+              [ -n "$novo" ] && break
+              sleep 1
+            done
+            if [ -n "$novo" ] && [ "$novo" != "$URL" ]; then
+              URL=$novo
+              sed -i "s#^SINAIS_ORIGENS_PERMITIDAS=.*#SINAIS_ORIGENS_PERMITIDAS=$URL,http://localhost:3000#" .env.demo
+              $C up -d api >/dev/null 2>&1 || true
+              echo "================ NOVO LINK: $URL ================"
+            fi
+          }
           echo "Demonstração no ar por $h h: $URL"
+          echo "Se o link cair, um NOVO LINK aparece abaixo (as mesmas contas continuam valendo)."
           fim=$(( $(date +%s) + h*3600 ))
           while [ "$(date +%s)" -lt "$fim" ]; do
-            sleep 600
-            curl -fsS -o /dev/null -w "$(date -u +%H:%M) túnel: %{http_code}\n" "$URL/login" || echo "$(date -u +%H:%M) túnel sem resposta"
+            sleep 60
+            codigo=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 "$URL/login" || echo 000)
+            if [ "$codigo" != "200" ]; then
+              echo "$(date -u +%H:%M) túnel caiu ($codigo); religando…"
+              religar
+            fi
           done
 
       - name: Logs

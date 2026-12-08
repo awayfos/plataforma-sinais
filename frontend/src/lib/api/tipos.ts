@@ -57,6 +57,8 @@ export interface LayoutUsuario {
   favoritos?: string[];
   tempo?: TempoGrafico;
   simbolo?: string;
+  /** Estado do HUD (camadas, painéis, tema); normalizado ao ler (lib/hud/layout.ts). */
+  hud?: unknown;
 }
 
 export interface Usuario {
@@ -122,6 +124,29 @@ export interface Regiao {
 
 export type EventoEstrutura = "BOS_ALTA" | "BOS_BAIXA" | "CHOCH_ALTA" | "CHOCH_BAIXA";
 
+export interface FaixaConsolidacao {
+  inferior: number;
+  superior: number;
+  largura_atr_15m: number;
+  toques_inferior: number;
+  toques_superior: number;
+}
+
+/** Síntese descritiva da análise. Não é sinal nem probabilidade de acerto. */
+export interface Leitura {
+  vies: "comprador" | "vendedor" | "neutro";
+  forca: "fraco" | "moderado" | "forte";
+  contexto: "tendencia" | "lateral" | "zona_de_decisao" | "exaustao";
+  pontuacao: number;
+  pontos_a_favor: string[];
+  pontos_contra: string[];
+  o_que_esperar: string;
+  nivel_de_confianca_da_leitura: "baixa" | "media" | "alta";
+  sinais_concordantes: number;
+  sinais_considerados: number;
+  aviso: string;
+}
+
 export interface Analise {
   simbolo: string;
   /** Abertura (não o fechamento) do último candle de 1m fechado. */
@@ -129,18 +154,141 @@ export interface Analise {
   preco: number | Decimal;
   tendencia: Record<TempoTendencia, Direcao3>;
   forca_tendencia: number | null;
-  regioes: { resistencia: Regiao | null; suporte: Regiao | null };
-  estrutura: { ultimo_evento: EventoEstrutura | null; topo: number | null; fundo: number | null };
-  volume: { relativo: number | null; pressao_compradora: number | null };
+  /** Tempo gráfico do ADX de `forca_tendencia` (ausente em payloads antigos: 1m). */
+  forca_tendencia_tempo?: TempoTendencia;
+  regioes: { resistencia: Regiao | null; suporte: Regiao | null; faixa?: FaixaConsolidacao | null };
+  estrutura: {
+    ultimo_evento: EventoEstrutura | null;
+    topo: number | null;
+    fundo: number | null;
+    evento_ha_min?: number | null;
+  };
+  /**
+   * `pressao_compradora` é o SALDO da agressão, de -1 a +1 (nome histórico). Para exibir use
+   * `parcela_compradora` (0 a 1, 0,5 = equilíbrio).
+   */
+  volume: { relativo: number | null; pressao_compradora: number | null; parcela_compradora?: number | null };
   indicadores: {
     rsi: number | null;
     macd_hist: number | null;
     estoc_k: number | null;
     bb_pct: number | null;
     atr: number | null;
+    atr_15m?: number | null;
   };
-  price_action: { impulso: number | null; desaceleracao: number | null; lateral: boolean };
+  price_action: { impulso: number | null; desaceleracao: number | null; lateral: boolean; fase?: string | null };
   resumo: string[];
+  /** Camadas do gráfico (HUD): pivôs, BOS/CHoCH, zonas e regimes. Ausente em servidores antigos. */
+  camadas?: import("@/lib/hud/camadas").CamadasAnalise | null;
+  leitura?: Leitura | null;
+}
+
+export interface HistoricoSituacao {
+  rotulo: string;
+  expiracao: string;
+  n: number;
+  taxa: number;
+  wilson_inf: number;
+  wilson_sup: number;
+  ponto_equilibrio: number;
+  elegivel: boolean;
+}
+
+export interface SituacaoAtiva {
+  variacao: string;
+  nome: string;
+  aponta_para: "alta" | "baixa";
+  fundamento: string;
+  decisao_t: Ms;
+  ha_min: number;
+  nivel: number | null;
+  conflito: boolean;
+  confluencias: number;
+  historico: HistoricoSituacao | null;
+}
+
+export interface SituacoesAgora {
+  simbolo: string;
+  t: Ms;
+  itens: SituacaoAtiva[];
+  aviso: string;
+}
+
+export type TipoAlerta = "preco" | "situacao" | "regiao" | "rompimento";
+
+export interface AlertaUsuario {
+  id: string;
+  simbolo: string;
+  tipo: TipoAlerta;
+  parametros: Record<string, unknown>;
+  ativo: boolean;
+  criado_em: Ms;
+  disparado_em: Ms | null;
+}
+
+export interface RazaoIA {
+  id: string;
+  texto: string;
+  sinal: number;
+  forca: number;
+  peso?: number | null;
+  contribuicao?: number | null;
+}
+
+export interface PensamentoIA {
+  t: Ms;
+  simbolo: string;
+  decisao: "opera" | "observa" | "veta";
+  direcao: number;
+  pontuacao: number;
+  limiar: number;
+  pesos_versao: number;
+  contexto: string;
+  razoes: RazaoIA[];
+  texto: string;
+}
+
+export interface OperacaoIA {
+  id: string;
+  simbolo: string;
+  direcao: number;
+  expiracao: string;
+  decisao_t: Ms;
+  entrada_t: Ms;
+  vencimento_t: Ms;
+  preco_referencia: string;
+  preco_entrada_tick: string | null;
+  resultado: string | null;
+  preco_final: string | null;
+  pontuacao: number;
+  p_prevista: number;
+  pesos_versao: number;
+  razoes: RazaoIA[];
+  texto: string;
+}
+
+export interface EstatisticasIA {
+  n: number;
+  wins: number;
+  taxa: number | null;
+  wilson_inf: number | null;
+  wilson_sup: number | null;
+  equilibrio: number;
+  brier: number | null;
+  abertas: number;
+  empates: number;
+  por_razao: { razao: string; n: number; wins: number; taxa: number | null }[];
+  por_combinacao: { razoes: string[]; n: number; wins: number; taxa: number | null }[];
+  aviso: string;
+}
+
+export interface PesosIA {
+  versao: number;
+  criado_em: Ms;
+  motivo: string;
+  limiar: number;
+  valores: Record<string, number>;
+  n: Record<string, number>;
 }
 
 export type Direcao = "COMPRA" | "VENDA" | "AGUARDAR";

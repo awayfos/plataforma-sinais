@@ -35,7 +35,7 @@ Tudo roda numa única máquina virtual, em contêineres Docker:
 | Caddy | Porta de entrada: HTTPS automático (certificado grátis), redireciona http→https, protege com cabeçalhos de segurança. Só ele fica exposto (portas 80 e 443). |
 | Site (Next.js) | Páginas públicas, cadastro, checkout, terminal, admin. |
 | API (FastAPI) | Contas, pagamentos, dados de mercado, WebSocket ao vivo. |
-| Coletor, ticks, motor de análise, motor de sinais, liquidador | Dados da Binance, análise, modo sombra e liquidação. |
+| Coletor, ticks, motor de análise, motor de sinais, trader da IA (sombra, só admin), liquidador | Dados da Binance, análise, modo sombra e liquidação. |
 | PostgreSQL + TimescaleDB, Redis | Banco de dados e mensagens internas. |
 | Backup | `pg_dump` diário com 14 dias de retenção e cópia externa opcional. |
 

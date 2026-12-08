@@ -30,5 +30,5 @@ def test_alembic_tem_uma_head() -> None:
     assert sum(1 for a in grafo.values() if a is None) == 1, "mais de uma base"
 
 
-def test_negocio_vem_depois_dos_agregados() -> None:
-    assert _revisoes()["0007"] == "0006"
+def test_negocio_vem_depois_dos_alertas() -> None:
+    assert _revisoes()["0008"] == "0007"

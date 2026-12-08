@@ -26,7 +26,7 @@ if [ "${2:-}" != "--sim" ]; then
 fi
 db=$(valor_env POSTGRES_DB); db=${db:-sinais}
 usuario=$(valor_env POSTGRES_USER); usuario=${usuario:-sinais}
-APP=(api coletor ticks motor_analise motor_sinais liquidador frontend)
+APP=(api coletor ticks motor_analise motor_sinais ia_trader liquidador frontend)
 
 info "Parando os serviços que usam o banco"
 "${COMPOSE[@]}" stop "${APP[@]}"

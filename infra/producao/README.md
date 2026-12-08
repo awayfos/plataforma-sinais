@@ -4,7 +4,7 @@ Guia para o cliente, passo a passo: **`docs/PRODUCAO.md`**.
 
 | Arquivo | O que faz |
 |---|---|
-| `docker-compose.prod.yml` | Pilha de produção: Caddy (só 80/443), frontend standalone, API, coletor, ticks, motores, liquidador, PostgreSQL/TimescaleDB, Redis, backup; `gravador_livro` no perfil `pesquisa`. Limites de memória pelo `.env.producao`, logs com rotação, healthchecks, `restart: unless-stopped`. |
+| `docker-compose.prod.yml` | Pilha de produção: Caddy (só 80/443), frontend standalone, API, coletor, ticks, motores, ia_trader, liquidador, PostgreSQL/TimescaleDB, Redis, backup; `gravador_livro` no perfil `pesquisa`. Limites de memória pelo `.env.producao`, logs com rotação, healthchecks, `restart: unless-stopped`. |
 | `Caddyfile` | HTTPS automático (`SINAIS_TLS_MODO=auto`) ou certificado interno (`interno`, testes); http→https; `/api/*` (inclusive WebSocket) direto para a API; cabeçalhos de segurança. |
 | `instalar.sh` | Idempotente: Docker, firewall (inclusive a regra das imagens Ubuntu da Oracle), swap, usuário `sinais`, `.env.producao` com segredos aleatórios, perfil de memória, subida e conferência. `--somente-env` gera só o arquivo (CI). |
 | `atualizar.sh` | Backup → `git pull` (ou `--sem-git`) → imagens novas com o sistema no ar → migrações → troca serviço a serviço. `--voltar` volta às imagens anteriores. |

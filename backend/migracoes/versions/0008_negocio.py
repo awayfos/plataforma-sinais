@@ -1,19 +1,19 @@
 """Negócio: pagamentos Pix (refeita; a tabela da 0002 nunca foi usada), eventos de pagamento,
 autocadastros (consentimento LGPD e verificação de e-mail) e tokens de conta.
 
-Número 0007, depois da 0006 (agregados de candles). A 0004 (área de educação), se entrar
+Número 0008, depois da 0007 (alertas e IA trader). A 0004 (área de educação), se entrar
 depois, deve passar a apontar para a head atual (o teste ``test_alembic_tem_uma_head`` acusa).
 
-Revision ID: 0007
-Revises: 0006
+Revision ID: 0008
+Revises: 0007
 """
 
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB
 
-revision = "0007"
-down_revision = "0006"
+revision = "0008"
+down_revision = "0007"
 branch_labels = None
 depends_on = None
 

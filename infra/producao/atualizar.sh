@@ -27,7 +27,7 @@ trocar() {
   "${COMPOSE[@]}" up -d --no-deps db redis
   esperar_saudavel db 300
   "${COMPOSE[@]}" run --rm migracoes
-  "${COMPOSE[@]}" up -d --no-deps coletor ticks motor_analise motor_sinais liquidador
+  "${COMPOSE[@]}" up -d --no-deps coletor ticks motor_analise motor_sinais ia_trader liquidador
   "${COMPOSE[@]}" up -d --no-deps api
   esperar_saudavel api 300
   "${COMPOSE[@]}" up -d --no-deps frontend

@@ -7,7 +7,7 @@ import { Marca } from "@/components/ui/Marca";
 import { AlternadorModo } from "./AlternadorModo";
 import { useSessao } from "./ProvedorSessao";
 
-const ROTAS = [
+export const ROTAS = [
   { href: "/terminal", rotulo: "Terminal" },
   { href: "/historico", rotulo: "Histórico" },
   { href: "/diario", rotulo: "Diário" },
@@ -29,6 +29,7 @@ export function Cabecalho() {
   const { usuario, sair } = useSessao();
   const estado = useStatusTempoReal();
   const status = STATUS[estado]!;
+  if (caminho === "/terminal") return null; // o terminal tem a barra superior do HUD
   const rotas = usuario?.papel === "admin" ? [...ROTAS, { href: "/admin/usuarios", rotulo: "Admin" }] : ROTAS;
 
   return (

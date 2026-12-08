@@ -116,6 +116,20 @@ services:
     command: ["python", "-m", "sinais.processos.motor_sinais"]
     restart: unless-stopped
 
+  # Trader mental da IA (Fase 14): paper trading em sombra, só admin; aprende após a liquidação.
+  ia_trader:
+    build:
+      context: ../backend
+      dockerfile: ../infra/docker/backend.Dockerfile
+    environment: *ambiente_backend
+    depends_on:
+      migracoes:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    command: ["python", "-m", "sinais.processos.ia_trader"]
+    restart: unless-stopped
+
   # Liquidador: sinais e diário no vencimento (regra Exnova, 1 s da Binance) + desligamento.
   liquidador:
     build:

@@ -42,6 +42,32 @@ export function candlesTeste(n = 120) {
   });
 }
 
+/** SIMULAÇÃO: camadas de análise (zonas, BOS/CHoCH, pivôs, regimes) alinhadas às 120 velas de `candlesTeste`. */
+export function camadasTeste(n = 120) {
+  const ultimo = Math.floor(Date.now() / 60_000) * 60_000 - 60_000;
+  const t = (i: number) => ultimo - (n - 1 - i) * 60_000;
+  return {
+    pivos: [
+      { t: t(11), preco: 43144, rotulo: "HH" },
+      { t: t(25), preco: 43040, rotulo: "HL" },
+      { t: t(39), preco: 43120, rotulo: "LH" },
+      { t: t(53), preco: 42880, rotulo: "LL" },
+    ],
+    eventos: [
+      { tipo: "BOS", sentido: 1, preco: 43144, t_origem: t(11), t: t(30) },
+      { tipo: "CHOCH", sentido: -1, preco: 43040, t_origem: t(25), t: t(60) },
+    ],
+    zonas: [
+      { tipo: "oferta", de: 43130, ate: 43150, toques: 4, forca: "forte", t_inicio: t(5) },
+      { tipo: "demanda", de: 42870, ate: 42890, toques: 3, forca: "moderada", t_inicio: t(40) },
+    ],
+    regimes: [
+      { t_ini: t(0), t_fim: t(30), tendencia: 1 },
+      { t_ini: t(31), t_fim: t(70), tendencia: -1 },
+    ],
+  };
+}
+
 export const analiseTeste = {
   simbolo: "BTCUSDT",
   t: Date.now() - 60_000,
@@ -53,10 +79,11 @@ export const analiseTeste = {
     suporte: { preco: 43_010, distancia_atr: 1.2, toques: 2 },
   },
   estrutura: { ultimo_evento: "BOS_ALTA", topo: 43_380, fundo: 42_900 },
-  volume: { relativo: 1.8, pressao_compradora: 0.62 },
+  volume: { relativo: 1.8, pressao_compradora: 0.24, parcela_compradora: 0.62 },
   indicadores: { rsi: 61.2, macd_hist: 4.1, estoc_k: 78, bb_pct: 0.81, atr: 38.5 },
   price_action: { impulso: 0.7, desaceleracao: 0.2, lateral: false },
   resumo: ["Tendência de alta em 1m e 5m (teste)", "Preço a 0,4 ATR de uma resistência tocada 5 vezes (teste)"],
+  camadas: camadasTeste(),
 };
 
 export const usuariosAdmin = [
@@ -167,6 +194,10 @@ export async function simularBackend(page: Page, opcoes: OpcoesBackend = {}) {
         return json(route, 200, sinaisAguardar);
       case "/api/sinais/historico":
         return json(route, 200, []);
+      case "/api/alertas":
+        return json(route, 200, []);
+      case "/api/situacoes":
+        return json(route, 403, { erro: { codigo: "recurso_nao_incluido", mensagem: "Fora do plano." } });
       case "/api/admin/usuarios":
         return json(route, 200, usuariosAdmin);
       case "/api/admin/planos":
