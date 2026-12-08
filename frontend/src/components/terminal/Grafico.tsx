@@ -367,7 +367,8 @@ export function Grafico({
     ferramentaRef.current = ferramenta;
     imaRef.current = ima;
     casasRef.current = casas;
-    desenhosRef.current = desenhos;
+    // Durante um arraste a lista local manda (re-renderizações da legenda não podem desfazê-lo).
+    if (!emArrasteRef.current) desenhosRef.current = desenhos;
     marcacoesRef.current = marcacoes ?? SEM_MARCACOES;
     aoCriarRef.current = aoCriarDesenho;
     aoMudarRef.current = aoMudarDesenhos;
