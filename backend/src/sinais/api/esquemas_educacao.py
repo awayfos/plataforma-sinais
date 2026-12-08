@@ -135,7 +135,9 @@ class RodadaTreino(_Saida):
     id: int
     simbolo: str
     tg: TempoTreino
-    corte_t: int
+    # Antes da resposta nada identifica a data: ``t`` é relativo ao corte (negativo), os preços
+    # estão rebaseados (entrada = 100), o volume é relativo à média e ``vencimentos`` são
+    # distâncias em ms a partir do corte.
     preco_entrada: str
     candles: list[CandleSaida]
     vencimentos: dict[ExpiracaoTreino, int]
@@ -169,8 +171,10 @@ class RevelacaoTreino(_Saida):
     id: int
     decisao: DecisaoTreino
     expiracao: ExpiracaoTreino
+    corte_t: int
     vencimento_t: int
     preco_entrada: str
+    candles: list[CandleSaida]
     preco_vencimento: str | None
     resultado: ResultadoTreino
     finais: dict[ExpiracaoTreino, str | None]

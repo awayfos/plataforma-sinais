@@ -124,9 +124,10 @@ export interface RodadaTreino {
   id: number;
   simbolo: string;
   tg: TempoTreino;
-  corte_t: Ms;
+  /** Sem data: `t` relativo ao corte, preços rebaseados (entrada = 100), volume relativo. */
   preco_entrada: string;
   candles: Candle[];
+  /** Distância em ms a partir do corte. */
   vencimentos: Record<ExpiracaoTreino, Ms>;
 }
 
@@ -153,8 +154,11 @@ export interface RevelacaoTreino {
   id: number;
   decisao: DecisaoTreino;
   expiracao: ExpiracaoTreino;
+  corte_t: Ms;
   vencimento_t: Ms;
   preco_entrada: string;
+  /** Contexto real (preços e datas verdadeiros), revelado só agora. */
+  candles: Candle[];
   preco_vencimento: string | null;
   resultado: ResultadoTreino;
   finais: Record<ExpiracaoTreino, string | null>;

@@ -3,6 +3,7 @@ isolamento entre usuários (FastAPI só no CI)."""
 
 import asyncio
 import random
+import re
 from pathlib import Path
 from typing import Any
 
@@ -145,23 +146,21 @@ def test_treino_revela_so_depois_da_resposta_e_uma_vez(tmp_path: Path) -> None:
     r = c.post("/api/treino/rodadas", json={"simbolo": "BTCUSDT", "tg": "1m"}, headers=csrf(c))
     assert r.status_code == 201, r.text
     rodada = r.json()
-    corte = rodada["corte_t"]
-    assert set(rodada) == {
-        "id",
-        "simbolo",
-        "tg",
-        "corte_t",
-        "preco_entrada",
-        "candles",
-        "vencimentos",
-    }
-    assert all(x["t"] + 60_000 <= corte for x in rodada["candles"])
+    assert set(rodada) == {"id", "simbolo", "tg", "preco_entrada", "candles", "vencimentos"}
+    # Só tempos relativos ao corte (negativos para o contexto) e preços rebaseados (entrada = 100).
+    assert rodada["preco_entrada"] == "100"
+    assert rodada["candles"] and all(x["t"] < 0 for x in rodada["candles"])
+    assert rodada["candles"][-1]["t"] == -60_000
+    assert all(0 < v <= 3_600_000 * 24 for v in rodada["vencimentos"].values())
     url = f"/api/treino/rodadas/{rodada['id']}/resposta"
     r = c.post(url, json={"decisao": "VENDA", "expiracao": "15m"}, headers=csrf(c))
     assert r.status_code == 200, r.text
     rev = r.json()
+    corte = rev["corte_t"]
     assert rev["resultado"] in {"WIN", "LOSS", "EMPATE"}
-    assert rev["vencimento_t"] == rodada["vencimentos"]["15m"]
+    assert rev["vencimento_t"] == corte + rodada["vencimentos"]["15m"]
+    assert len(rev["candles"]) == len(rodada["candles"])
+    assert all(x["t"] + 60_000 <= corte for x in rev["candles"])
     assert rev["futuro"] and all(x["t"] >= corte for x in rev["futuro"])
     assert rev["analise"]["t"] == corte - 60_000
     assert rev["estatisticas"]["rodadas"] == 1
@@ -170,6 +169,42 @@ def test_treino_revela_so_depois_da_resposta_e_uma_vez(tmp_path: Path) -> None:
     assert r.status_code == 409 and codigo(r) == "rodada_respondida"
     r = c.post(url, json={"decisao": "TALVEZ", "expiracao": "5m"}, headers=csrf(c))
     assert r.status_code == 422
+
+
+def test_criacao_da_rodada_nao_vaza_data_nem_preco_real(tmp_path: Path) -> None:
+    app = preparar(tmp_path)
+    c = logado(app, "ana@exemplo.com")
+    r = c.post("/api/treino/rodadas", json={"simbolo": "BTCUSDT", "tg": "1m"}, headers=csrf(c))
+    assert r.status_code == 201, r.text
+    texto = r.text
+    assert "corte_t" not in texto
+    assert not re.search(r"\d{4}-\d{2}-\d{2}", texto)  # nenhum ISO 8601
+    corte = int(
+        c.post(
+            f"/api/treino/rodadas/{r.json()['id']}/resposta",
+            json={"decisao": "COMPRA", "expiracao": "5m"},
+            headers=csrf(c),
+        ).json()["corte_t"]
+    )
+    assert re.search(r"\d{10,}", texto) is None  # nenhum epoch (s ou ms)
+    assert str(corte) not in texto
+    antes = r.json()["candles"][-1]
+    assert antes["c"] == "100"
+
+
+def test_responder_exige_ativo_ainda_no_plano(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = preparar(tmp_path)
+    c = logado(app, "ana@exemplo.com")
+    r = c.post("/api/treino/rodadas", json={"simbolo": "BTCUSDT", "tg": "1m"}, headers=csrf(c))
+    url = f"/api/treino/rodadas/{r.json()['id']}/resposta"
+    monkeypatch.setattr("sinais.api.rotas.mercado.pode_ver_ativo", lambda ctx, simbolo: False)
+    r = c.post(url, json={"decisao": "COMPRA", "expiracao": "5m"}, headers=csrf(c))
+    assert r.status_code == 403 and codigo(r) == "ativo_nao_incluido"
+    monkeypatch.undo()
+    r = c.post(url, json={"decisao": "COMPRA", "expiracao": "5m"}, headers=csrf(c))
+    assert r.status_code == 200  # a rodada continua aberta
 
 
 def test_treino_isolado_e_ativo_do_plano(tmp_path: Path) -> None:

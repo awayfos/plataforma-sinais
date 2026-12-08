@@ -189,6 +189,7 @@ class RodadaAberta:
 @dataclass(frozen=True, slots=True)
 class Revelacao:
     rodada: Rodada
+    contexto: list[Candle]
     futuro: list[Candle]
     # Preço no vencimento de cada expiração (para mostrar o que teria acontecido).
     finais: dict[ExpiracaoTreino, Decimal | None]
@@ -313,9 +314,18 @@ class ServicoTreino:
             for c in await self._candles(rodada.simbolo, tempo, fim, n, fim)
             if c.abertura >= corte
         ]
+        contexto = await self._candles(rodada.simbolo, tempo, corte, CONTEXTO_CANDLES, corte)
         janela = await self._candles(rodada.simbolo, TempoGrafico.M1, corte, self._janela, corte)
         analise = await asyncio.to_thread(_analise, rodada.simbolo, janela)
-        return Revelacao(gravada, futuro, finais, analise, await self.estatisticas(usuario_id))
+        return Revelacao(
+            gravada, contexto, futuro, finais, analise, await self.estatisticas(usuario_id)
+        )
+
+    async def simbolo_da_rodada(self, usuario_id: int, rodada_id: int) -> str:
+        rodada = await self._repo.obter(usuario_id, rodada_id)
+        if rodada is None:
+            raise RodadaInexistente(rodada_id)
+        return rodada.simbolo
 
     async def payout_referencia(self) -> float:
         p = await self._payout("BTCUSDT", "15m")

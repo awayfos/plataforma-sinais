@@ -7,6 +7,7 @@ a decisão (uma vez) e só então devolve o futuro, o resultado e a análise daq
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Path
@@ -20,6 +21,7 @@ from sinais.api.rotas.mercado import exigir_ativo
 from sinais.api.servicos import Servicos
 from sinais.api.visoes import candle_saida
 from sinais.contas.servico import ErroConta
+from sinais.dados.modelos import Candle
 from sinais.treino.rodadas import Estatisticas, vencimentos
 from sinais.treino.servico import (
     HistoricoInsuficiente,
@@ -35,6 +37,37 @@ def _treino(s: Servicos) -> ServicoTreino:
     if s.treino is None:
         raise ErroConta(503, "treino_indisponivel", "O modo treino está indisponível no momento.")
     return s.treino
+
+
+_CEM = Decimal(100)
+_PASSO = Decimal("0.0001")
+
+
+def _rebasear(candles: list[Candle], base: Decimal, corte: int) -> list[e.CandleSaida]:
+    """Candles sem data nem preço absoluto: tempo relativo ao corte, preço com ``base`` = 100 e
+    volume relativo à média."""
+    media = sum((c.volume for c in candles), Decimal(0)) / max(1, len(candles))
+
+    def texto(x: Decimal) -> str:
+        t = format(x.quantize(_PASSO), "f")
+        return t.rstrip("0").rstrip(".") if "." in t else t
+
+    def p(x: Decimal) -> str:
+        return texto(x * _CEM / base)
+
+    return [
+        e.CandleSaida(
+            t=c.abertura - corte,
+            o=p(c.abertura_preco),
+            h=p(c.maxima),
+            l=p(c.minima),
+            c=p(c.fechamento),
+            v=texto(c.volume / media if media else Decimal(0)),
+            n=1,
+            parcial=False,
+        )
+        for c in candles
+    ]
 
 
 def _estatisticas(x: Estatisticas) -> e.EstatisticasTreino:
@@ -82,10 +115,9 @@ async def nova_rodada(corpo: e.NovaRodadaEntrada, ctx: AlunoMutacao, s: Svc) -> 
         id=r.id,
         simbolo=r.simbolo,
         tg=r.tg,
-        corte_t=r.corte_t,
-        preco_entrada=decimal_texto(r.preco_entrada),
-        candles=[candle_saida(c) for c in aberta.candles],
-        vencimentos=aberta.vencimentos,
+        preco_entrada="100",
+        candles=_rebasear(aberta.candles, r.preco_entrada, r.corte_t),
+        vencimentos={k: v - r.corte_t for k, v in aberta.vencimentos.items()},
     )
 
 
@@ -101,6 +133,8 @@ async def responder(
     s: Svc,
 ) -> e.RevelacaoTreino:
     try:
+        simbolo = await _treino(s).simbolo_da_rodada(int(ctx.usuario.id), rodada_id)
+        exigir_ativo(ctx, s, simbolo)  # o plano pode ter mudado depois da criação da rodada
         rev = await _treino(s).responder(
             int(ctx.usuario.id), rodada_id, corpo.decisao, corpo.expiracao
         )
@@ -115,8 +149,10 @@ async def responder(
         id=r.id,
         decisao=corpo.decisao,
         expiracao=corpo.expiracao,
+        corte_t=r.corte_t,
         vencimento_t=r.vencimento_t,
         preco_entrada=decimal_texto(r.preco_entrada),
+        candles=[candle_saida(c) for c in rev.contexto],
         preco_vencimento=None if r.preco_vencimento is None else decimal_texto(r.preco_vencimento),
         resultado=r.resultado,
         finais={k: None if v is None else decimal_texto(v) for k, v in rev.finais.items()},

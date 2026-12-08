@@ -51,10 +51,10 @@ function minutos(ms: number): string {
 }
 
 function figuraDaRodada(rodada: RodadaTreino, revelacao: RevelacaoTreino | null): Figura {
-  const contexto = rodada.candles;
+  const contexto = revelacao ? revelacao.candles : rodada.candles;
   const futuro = revelacao?.futuro ?? [];
   const todas = [...contexto, ...futuro];
-  const anotacoes: Anotacao[] = [{ tipo: "linha", preco: Number(rodada.preco_entrada), rotulo: "Preço de entrada", tracejada: true }];
+  const anotacoes: Anotacao[] = [{ tipo: "linha", preco: Number(revelacao?.preco_entrada ?? rodada.preco_entrada), rotulo: "Preço de entrada", tracejada: true }];
   if (revelacao) {
     const dur = DURACAO[rodada.tg];
     const i = todas.findIndex((c) => c.t <= revelacao.vencimento_t - 1 && revelacao.vencimento_t - 1 < c.t + dur);
@@ -64,7 +64,7 @@ function figuraDaRodada(rodada: RodadaTreino, revelacao: RevelacaoTreino | null)
     id: `treino-${rodada.id}`,
     titulo: `Rodada de treino · ${rodada.simbolo} ${rodada.tg}`,
     legenda: "Gráfico histórico real da Binance.",
-    origem: { fonte: "Binance", simbolo: rodada.simbolo, tg: rodada.tg, inicio_utc: revelacao ? formatarDataHora(rodada.corte_t) : "data oculta até a resposta" },
+    origem: { fonte: "Binance", simbolo: rodada.simbolo, tg: rodada.tg, inicio_utc: revelacao ? formatarDataHora(revelacao.corte_t) : "data oculta até a resposta" },
     candles: velasDaApi(todas),
     anotacoes,
     indicadores: [{ tipo: "ema", periodo: 9 }, { tipo: "ema", periodo: 21 }],
@@ -206,11 +206,11 @@ export function Treino() {
             />
             <p className="text-xs text-apagado">
               {revelacao ? (
-                <>Trecho de {formatarDataHora(rodada.corte_t)} (horário de Brasília). </>
+                <>Trecho de {formatarDataHora(revelacao.corte_t)} (horário de Brasília). </>
               ) : (
-                <>Data oculta até a resposta. </>
+                <>Data oculta até a resposta; preços e volume normalizados (entrada = 100). </>
               )}
-              Preço de entrada: <span className="num text-texto">{formatarPreco(rodada.preco_entrada)}</span> (fechamento do último
+              Preço de entrada: <span className="num text-texto">{formatarPreco(revelacao?.preco_entrada ?? rodada.preco_entrada)}</span> (fechamento do último
               candle visível).
             </p>
 
@@ -225,7 +225,7 @@ export function Treino() {
                         className={`cursor-pointer rounded-md border px-3 py-1.5 text-sm ${expiracao === e ? "border-ouro bg-ouro/10 text-texto" : "border-borda text-suave"}`}
                       >
                         <input type="radio" name="expiracao" value={e} checked={expiracao === e} onChange={() => setExpiracao(e)} className="sr-only" />
-                        {e} · vence em {minutos(rodada.vencimentos[e] - rodada.corte_t)}
+                        {e} · vence em {minutos(rodada.vencimentos[e])}
                       </label>
                     ))}
                   </div>
@@ -250,7 +250,7 @@ export function Treino() {
                 </p>
               </div>
             ) : (
-              <Revelacao rodada={rodada} r={revelacao} />
+              <Revelacao r={revelacao} />
             )}
           </section>
         )}
@@ -267,7 +267,7 @@ export function Treino() {
   );
 }
 
-function Revelacao({ rodada, r }: { rodada: RodadaTreino; r: RevelacaoTreino }) {
+function Revelacao({ r }: { r: RevelacaoTreino }) {
   const res = RESULTADO[r.resultado];
   const entrada = Number(r.preco_entrada);
   return (
@@ -292,7 +292,7 @@ function Revelacao({ rodada, r }: { rodada: RodadaTreino; r: RevelacaoTreino }) 
             return (
               <li key={e} className="flex justify-between gap-3">
                 <span className="text-suave">
-                  {e} · {minutos(r.vencimentos[e] - rodada.corte_t)}
+                  {e} · {minutos(r.vencimentos[e] - r.corte_t)}
                 </span>
                 <span className="num text-texto">
                   {f ? formatarPreco(f) : "—"} · {lado}
