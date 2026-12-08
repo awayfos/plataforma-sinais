@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ROTAS } from "@/components/sessao/Cabecalho";
 import { AlternadorModo } from "@/components/sessao/AlternadorModo";
+import { AlternadorSimples } from "@/components/simples/AlternadorSimples";
 import { useSessao } from "@/components/sessao/ProvedorSessao";
 import { useStatusTempoReal } from "@/lib/ws/ProvedorTempoReal";
 import type { TemaHud } from "@/lib/hud/layout";
@@ -103,7 +104,8 @@ export function BarraSuperior({
           </span>
         )}
       </div>
-      <div className="hidden sm:block">
+      <div className="hidden sm:flex sm:items-center sm:gap-2">
+        <AlternadorSimples />
         <AlternadorModo />
       </div>
       <button type="button" onClick={aoAbrirAlertas} aria-label={alertas > 0 ? `Alertas (${alertas} ativos)` : "Alertas"} className="relative flex size-8 items-center justify-center rounded-md text-apagado hover:bg-painel-2 hover:text-texto">
@@ -128,7 +130,8 @@ export function BarraSuperior({
                 </Link>
               ))}
             </div>
-            <div className="sm:hidden px-2 py-1">
+            <div className="flex flex-col gap-1.5 px-2 py-1 sm:hidden">
+              <AlternadorSimples />
               <AlternadorModo />
             </div>
             <button type="button" role="menuitem" onClick={() => void sair()} className="block w-full rounded px-3 py-2 text-left text-[13px] text-suave hover:bg-painel-2 hover:text-texto">

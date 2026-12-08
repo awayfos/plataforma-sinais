@@ -107,6 +107,10 @@ export interface OpcoesBackend {
   sinaisArea?: unknown[];
   /** Barras mais antigas que as 120 iniciais, servidas pelo `ate` (histórico infinito). 0 = não há mais. */
   historicoExtra?: number;
+  /** Sinais SIMULADOS de /api/sinais (padrão: AGUARDAR em todas as expirações). */
+  sinais?: unknown[];
+  /** Histórico SIMULADO de sinais liquidados (/api/sinais/historico). */
+  historico?: unknown[];
 }
 
 const AGORA_TESTE = Date.now();
@@ -161,7 +165,7 @@ export async function simularBackend(page: Page, opcoes: OpcoesBackend = {}) {
       case "/api/eu":
         return json(route, 200, usuario);
       case "/api/eu/preferencias":
-        usuario = { ...usuario, ...(corpo?.modo ? { modo: corpo.modo } : {}) };
+        usuario = { ...usuario, ...(corpo?.modo ? { modo: corpo.modo } : {}), ...(corpo?.layout ? { layout: corpo.layout } : {}) };
         return json(route, 200, usuario);
       case "/api/auth/logout":
         return route.fulfill({ status: 204 });
@@ -191,9 +195,9 @@ export async function simularBackend(page: Page, opcoes: OpcoesBackend = {}) {
       case "/api/analise":
         return json(route, 200, { ...analiseTeste, simbolo: url.searchParams.get("simbolo") });
       case "/api/sinais":
-        return json(route, 200, sinaisAguardar);
+        return json(route, 200, opcoes.sinais ?? sinaisAguardar);
       case "/api/sinais/historico":
-        return json(route, 200, []);
+        return json(route, 200, opcoes.historico ?? []);
       case "/api/alertas":
         return json(route, 200, []);
       case "/api/situacoes":

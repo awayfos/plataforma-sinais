@@ -3736,6 +3736,17 @@
               }
             ],
             "title": "Tolerancia Preco"
+          },
+          "vencimento_t": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vencimento T"
           }
         },
         "required": [
