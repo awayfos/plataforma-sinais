@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { FormLogin } from "@/components/auth/FormLogin";
 import { Marca } from "@/components/ui/Marca";
 
@@ -53,14 +54,20 @@ export default async function PaginaLogin({
         </p>
       </section>
 
-      <section className="flex items-center justify-center px-6 py-12">
+      <section className="flex items-center justify-center px-5 py-10 sm:px-6 sm:py-12">
         <div className="w-full max-w-sm">
           <div className="mb-8 lg:hidden">
-            <Marca />
+            <Link href="/" aria-label="Plataforma Sinais — início">
+              <Marca />
+            </Link>
           </div>
           <h2 className="text-xl font-semibold tracking-tight">Entrar</h2>
           <p className="mt-1 mb-8 text-sm text-apagado">Acesse com o e-mail da sua assinatura.</p>
           <FormLogin proximo={proximo} />
+          <p className="mt-6 flex flex-wrap justify-between gap-2 text-sm text-apagado">
+            <Link href="/esqueci-senha" className="hover:text-texto">Esqueci minha senha</Link>
+            <Link href="/cadastro" className="text-ouro underline-offset-2 hover:underline">Criar conta</Link>
+          </p>
         </div>
       </section>
     </main>

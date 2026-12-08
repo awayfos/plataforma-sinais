@@ -22,7 +22,7 @@ def test_uma_unica_cabeca() -> None:
     assert len(_scripts().get_heads()) == 1
 
 
-def test_cadeia_linear_sem_ramos_e_0007_sobre_a_0006() -> None:
+def test_cadeia_linear_sem_ramos_e_0008_sobre_a_0007() -> None:
     scripts = _scripts()
-    assert scripts.get_revision("0007").down_revision == "0006"
+    assert scripts.get_revision("0008").down_revision == "0007"
     assert all(len(r.nextrev) <= 1 for r in scripts.walk_revisions())

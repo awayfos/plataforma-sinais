@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Anton, Inter, JetBrains_Mono } from "next/font/google";
+import { Pwa } from "@/components/pwa/Pwa";
+import { URL_SITE } from "@/lib/site";
 import { SCRIPT_TEMA } from "@/lib/hud/tema";
 import "./globals.css";
 
@@ -9,9 +11,14 @@ const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500", "600"],
 const marca = Anton({ subsets: ["latin"], weight: "400", variable: "--fonte-marca" });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(URL_SITE),
   title: { default: "RAVORA", template: "%s · RAVORA" },
-  description: "Análise de mercado e sinais validados estatisticamente.",
-  robots: { index: false, follow: false },
+  description: "Análise de mercado de cripto ao vivo e educação, com sinais só quando comprovados.",
+  applicationName: "RAVORA",
+  appleWebApp: { capable: true, title: "RAVORA", statusBarStyle: "black-translucent" },
+  formatDetection: { telephone: false },
+  openGraph: { type: "website", locale: "pt_BR", siteName: "RAVORA" },
+  twitter: { card: "summary_large_image" },
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
@@ -31,7 +38,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <Pwa />
+      </body>
     </html>
   );
 }

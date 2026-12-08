@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProvedorSessao } from "@/components/sessao/ProvedorSessao";
@@ -156,10 +156,10 @@ describe("Modo Simples", () => {
 
   it("Últimos sinais: estado vazio honesto e lista com WIN/LOSS", async () => {
     const { unmount } = montar();
-    expect(await screen.findByText("Ainda não há sinais encerrados.", {}, { timeout: 4000 })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("Ainda não há sinais encerrados.")).toBeInTheDocument(), { timeout: 4000 });
     unmount();
     montar({ area: [ao("a", "WIN", 2), ao("b", "LOSS", 1)] });
-    expect(await screen.findByText("WIN", {}, { timeout: 4000 })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("WIN")).toBeInTheDocument(), { timeout: 4000 });
     expect(screen.getByText("LOSS")).toBeInTheDocument();
   });
 

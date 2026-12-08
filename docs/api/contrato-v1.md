@@ -210,3 +210,40 @@ Toda mutação de admin exige CSRF e fica na auditoria (antes/depois).
 | Método e rota | Uso |
 |---|---|
 | `GET /api/publico/estatisticas` | `[{simbolo, expiracao, n, taxa, inicio, fim}]` agregadas por ativo e expiração, sem sinais individuais recentes: só sinais **públicos** decididos (`n` = WIN + LOSS), agregados no banco, guardados por 30 s e limitados a 60 pedidos por minuto por IP (`429`). Vazio até haver sinais públicos liquidados |
+| `GET /api/publico/planos` | Planos à venda (ativos e com preço > 0): `[{id, nome, duracao_dias, preco_centavos, recursos}]` |
+| `GET /api/publico/config` | `{cadastro, pagamentos, pagamentos_teste}`: o que está ligado no servidor (e-mail e Mercado Pago configurados) |
+| `GET /api/saude` | `{status: "ok"}` (200) ou `{status: "falha"}` (503): banco e Redis. Para healthchecks e monitores externos |
+
+## Cadastro, pagamentos e LGPD (Fase 13)
+
+Sem sessão, com limites por IP e por e-mail (`429`). Respostas genéricas: cadastrar um e-mail já usado ou pedir
+redefinição de um e-mail desconhecido não revela se a conta existe. Tokens vão no **fragmento** do link do e-mail
+(`#token=…`) e o frontend os manda no corpo. Sem e-mail configurado: `503 cadastro_indisponivel`.
+
+| Método e rota | Uso |
+|---|---|
+| `POST /api/cadastro` | `{email, nome, senha (≥ 10), aceite_termos}` → `202 {mensagem}`. Sem aceite: `422 consentimento_obrigatorio`. Grava o consentimento (versão dos termos, instante, IP) |
+| `POST /api/cadastro/verificar` | `{token}` → `204`; inválido/expirado (48 h)/usado: `422 token_invalido` |
+| `GET /api/cadastro/situacao` | Sessão. `{email_verificado}` (contas criadas pelo admin contam como verificadas) |
+| `POST /api/cadastro/reenviar` | Sessão + CSRF. Reenvia o link de confirmação → `204` |
+| `POST /api/cadastro/senha/esqueci` | `{email}` → `202 {mensagem}` (só clientes ativos recebem o link de 1 h) |
+| `POST /api/cadastro/senha/redefinir` | `{token, senha}` → `204`; revoga as sessões e conta como e-mail verificado |
+| `POST /api/pagamentos/pix` | Sessão + CSRF. `{plano_id}` → `201 Pagamento` com `qr_code` (copia e cola), `qr_code_base64` (PNG) e `expira_em` (30 min). Reaproveita um Pix pendente do mesmo plano. `403 email_nao_verificado`, `422 plano_indisponivel`/`admin_nao_compra`, `502 pagamento_indisponivel`, `404 pagamentos_desligados` |
+| `GET /api/pagamentos` | Sessão. Os próprios pagamentos, do mais novo ao mais antigo |
+| `GET /api/pagamentos/{id}` | Sessão. Um pagamento próprio (de outro usuário: `404`). Se pendente, o servidor consulta o Mercado Pago (no máximo a cada 10 s) |
+| `POST /api/pagamentos/webhook/mercadopago` | Notificação do Mercado Pago. Exige `x-signature` válido (HMAC-SHA256 de `id:{data.id};request-id:{x-request-id};ts:{ts};`), senão `401`. O status é sempre relido em `GET /v1/payments/{id}`. `200 {resultado: processado\|ignorado}` |
+| `GET /api/eu/dados` | Sessão. Exportação LGPD dos próprios dados (JSON) |
+
+`Pagamento`: `{id, plano_id, plano, valor_centavos, status, criado_em, expira_em, aprovado_em, qr_code, qr_code_base64, ticket_url}`,
+com `status` em `pendente | aprovado | recusado | cancelado | expirado | estornado | contestado | em_disputa`
+(QR só enquanto pendente). Aprovado cria uma assinatura de agora até `max(agora, fim vigente) + duração` (origem
+`pix`); estornado/contestado encerra na hora a assinatura daquele pagamento.
+
+Admin (2FA; mutações com CSRF e auditoria):
+
+| Método e rota | Uso |
+|---|---|
+| `GET /api/admin/negocio?dias=30` | Assinantes ativos, MRR, receita, cadastros, churn, conversão, pagamentos por status, últimos pagamentos e avisos de configuração |
+| `GET /api/admin/saude` | `{status, versao, t, componentes}`: banco, Redis, idade de candles/ticks/análise, último backup e disco |
+| `GET /api/admin/lgpd/usuarios/{id}/exportar` | Exportação LGPD de um usuário (auditada `lgpd.exportar`) |
+| `POST /api/admin/lgpd/usuarios/{id}/anonimizar` | `{confirmacao: e-mail atual}` → `204`. Anonimiza a conta (auditada `lgpd.anonimizar`, sem dados pessoais na auditoria) |

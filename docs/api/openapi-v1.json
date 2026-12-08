@@ -301,6 +301,21 @@
         "title": "Analise",
         "type": "object"
       },
+      "AnonimizarEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmacao": {
+            "maxLength": 254,
+            "title": "Confirmacao",
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirmacao"
+        ],
+        "title": "AnonimizarEntrada",
+        "type": "object"
+      },
       "Apagadas": {
         "properties": {
           "apagadas": {
@@ -463,6 +478,40 @@
         "title": "Ativo",
         "type": "object"
       },
+      "CadastroEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "aceite_termos": {
+            "title": "Aceite Termos",
+            "type": "boolean"
+          },
+          "email": {
+            "maxLength": 254,
+            "title": "Email",
+            "type": "string"
+          },
+          "nome": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Nome",
+            "type": "string"
+          },
+          "senha": {
+            "maxLength": 256,
+            "minLength": 10,
+            "title": "Senha",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "nome",
+          "senha",
+          "aceite_termos"
+        ],
+        "title": "CadastroEntrada",
+        "type": "object"
+      },
       "Camadas": {
         "description": "Dados para as camadas do gráfico (HUD); listas curtas, ordenadas no tempo.",
         "properties": {
@@ -544,6 +593,61 @@
           "v"
         ],
         "title": "CandleSaida",
+        "type": "object"
+      },
+      "CheckoutEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "plano_id": {
+            "title": "Plano Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "plano_id"
+        ],
+        "title": "CheckoutEntrada",
+        "type": "object"
+      },
+      "ConfigPublica": {
+        "properties": {
+          "cadastro": {
+            "title": "Cadastro",
+            "type": "boolean"
+          },
+          "pagamentos": {
+            "title": "Pagamentos",
+            "type": "boolean"
+          },
+          "pagamentos_teste": {
+            "title": "Pagamentos Teste",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cadastro",
+          "pagamentos",
+          "pagamentos_teste"
+        ],
+        "title": "ConfigPublica",
+        "type": "object"
+      },
+      "ContagemStatus": {
+        "properties": {
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "valor_centavos": {
+            "title": "Valor Centavos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n",
+          "valor_centavos"
+        ],
+        "title": "ContagemStatus",
         "type": "object"
       },
       "CorpoErro": {
@@ -673,6 +777,21 @@
           "expiracao"
         ],
         "title": "EntreiEntrada",
+        "type": "object"
+      },
+      "EsqueciEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "maxLength": 254,
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "EsqueciEntrada",
         "type": "object"
       },
       "EstadoRisco": {
@@ -1853,6 +1972,115 @@
         "title": "MapeamentoColunas",
         "type": "object"
       },
+      "Mensagem": {
+        "properties": {
+          "mensagem": {
+            "title": "Mensagem",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mensagem"
+        ],
+        "title": "Mensagem",
+        "type": "object"
+      },
+      "MetricasNegocio": {
+        "properties": {
+          "assinantes_ativos": {
+            "title": "Assinantes Ativos",
+            "type": "integer"
+          },
+          "ativos_inicio": {
+            "title": "Ativos Inicio",
+            "type": "integer"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Avisos",
+            "type": "array"
+          },
+          "cancelados": {
+            "title": "Cancelados",
+            "type": "integer"
+          },
+          "churn": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Churn"
+          },
+          "conversao": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversao"
+          },
+          "dias": {
+            "title": "Dias",
+            "type": "integer"
+          },
+          "mrr_centavos": {
+            "title": "Mrr Centavos",
+            "type": "integer"
+          },
+          "novos_cadastros": {
+            "title": "Novos Cadastros",
+            "type": "integer"
+          },
+          "novos_clientes": {
+            "title": "Novos Clientes",
+            "type": "integer"
+          },
+          "pagamentos_por_status": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ContagemStatus"
+            },
+            "title": "Pagamentos Por Status",
+            "type": "object"
+          },
+          "receita_centavos": {
+            "title": "Receita Centavos",
+            "type": "integer"
+          },
+          "ultimos_pagamentos": {
+            "items": {
+              "$ref": "#/components/schemas/PagamentoAdmin"
+            },
+            "title": "Ultimos Pagamentos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dias",
+          "assinantes_ativos",
+          "mrr_centavos",
+          "novos_clientes",
+          "novos_cadastros",
+          "ativos_inicio",
+          "cancelados",
+          "churn",
+          "receita_centavos",
+          "conversao",
+          "pagamentos_por_status",
+          "avisos",
+          "ultimos_pagamentos"
+        ],
+        "title": "MetricasNegocio",
+        "type": "object"
+      },
       "NovoAlerta": {
         "additionalProperties": false,
         "properties": {
@@ -2550,6 +2778,243 @@
         "title": "OperacaoImportada",
         "type": "object"
       },
+      "PagamentoAdmin": {
+        "properties": {
+          "aprovado_em": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aprovado Em"
+          },
+          "criado_em": {
+            "title": "Criado Em",
+            "type": "integer"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "expira_em": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expira Em"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "plano": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plano"
+          },
+          "plano_id": {
+            "title": "Plano Id",
+            "type": "integer"
+          },
+          "provedor_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provedor Id"
+          },
+          "qr_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qr Code"
+          },
+          "qr_code_base64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qr Code Base64"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StatusPagamentoRotulo"
+          },
+          "ticket_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Url"
+          },
+          "usuario_id": {
+            "title": "Usuario Id",
+            "type": "integer"
+          },
+          "valor_centavos": {
+            "title": "Valor Centavos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "plano_id",
+          "plano",
+          "valor_centavos",
+          "status",
+          "criado_em",
+          "expira_em",
+          "aprovado_em",
+          "qr_code",
+          "qr_code_base64",
+          "ticket_url",
+          "usuario_id",
+          "email",
+          "provedor_id"
+        ],
+        "title": "PagamentoAdmin",
+        "type": "object"
+      },
+      "PagamentoSaida": {
+        "properties": {
+          "aprovado_em": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aprovado Em"
+          },
+          "criado_em": {
+            "title": "Criado Em",
+            "type": "integer"
+          },
+          "expira_em": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expira Em"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "plano": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plano"
+          },
+          "plano_id": {
+            "title": "Plano Id",
+            "type": "integer"
+          },
+          "qr_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qr Code"
+          },
+          "qr_code_base64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qr Code Base64"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StatusPagamentoRotulo"
+          },
+          "ticket_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Url"
+          },
+          "valor_centavos": {
+            "title": "Valor Centavos",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "plano_id",
+          "plano",
+          "valor_centavos",
+          "status",
+          "criado_em",
+          "expira_em",
+          "aprovado_em",
+          "qr_code",
+          "qr_code_base64",
+          "ticket_url"
+        ],
+        "title": "PagamentoSaida",
+        "type": "object"
+      },
       "Payout": {
         "additionalProperties": false,
         "properties": {
@@ -2859,6 +3324,38 @@
           "recursos"
         ],
         "title": "PlanoEntrada",
+        "type": "object"
+      },
+      "PlanoPublico": {
+        "properties": {
+          "duracao_dias": {
+            "title": "Duracao Dias",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "nome": {
+            "title": "Nome",
+            "type": "string"
+          },
+          "preco_centavos": {
+            "title": "Preco Centavos",
+            "type": "integer"
+          },
+          "recursos": {
+            "$ref": "#/components/schemas/RecursosPlano"
+          }
+        },
+        "required": [
+          "id",
+          "nome",
+          "duracao_dias",
+          "preco_centavos",
+          "recursos"
+        ],
+        "title": "PlanoPublico",
         "type": "object"
       },
       "Preferencias": {
@@ -3199,6 +3696,29 @@
         "title": "RecursosPlano",
         "type": "object"
       },
+      "RedefinirEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "senha": {
+            "maxLength": 256,
+            "minLength": 10,
+            "title": "Senha",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 256,
+            "minLength": 10,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "senha"
+        ],
+        "title": "RedefinirEntrada",
+        "type": "object"
+      },
       "Regiao": {
         "properties": {
           "distancia_atr": {
@@ -3453,6 +3973,23 @@
         ],
         "type": "string"
       },
+      "ResultadoWebhook": {
+        "properties": {
+          "resultado": {
+            "enum": [
+              "processado",
+              "ignorado"
+            ],
+            "title": "Resultado",
+            "type": "string"
+          }
+        },
+        "required": [
+          "resultado"
+        ],
+        "title": "ResultadoWebhook",
+        "type": "object"
+      },
       "ResumoDiario": {
         "properties": {
           "acima_do_equilibrio": {
@@ -3618,6 +4155,61 @@
           "por_setup"
         ],
         "title": "ResumoDiario",
+        "type": "object"
+      },
+      "Saude": {
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "alerta",
+              "falha"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Saude",
+        "type": "object"
+      },
+      "SaudeAdmin": {
+        "properties": {
+          "componentes": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Componentes",
+            "type": "object"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "alerta",
+              "falha"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "t": {
+            "title": "T",
+            "type": "integer"
+          },
+          "versao": {
+            "title": "Versao",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "versao",
+          "t",
+          "componentes"
+        ],
+        "title": "SaudeAdmin",
         "type": "object"
       },
       "SenhaEntrada": {
@@ -4090,6 +4682,19 @@
         "title": "SituacaoAtiva",
         "type": "object"
       },
+      "SituacaoCadastro": {
+        "properties": {
+          "email_verificado": {
+            "title": "Email Verificado",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "email_verificado"
+        ],
+        "title": "SituacaoCadastro",
+        "type": "object"
+      },
       "SituacoesAgora": {
         "properties": {
           "aviso": {
@@ -4120,6 +4725,19 @@
         ],
         "title": "SituacoesAgora",
         "type": "object"
+      },
+      "StatusPagamentoRotulo": {
+        "enum": [
+          "pendente",
+          "aprovado",
+          "recusado",
+          "cancelado",
+          "expirado",
+          "estornado",
+          "contestado",
+          "em_disputa"
+        ],
+        "type": "string"
       },
       "TempoTendencia": {
         "enum": [
@@ -4182,6 +4800,22 @@
           "variacao_pct"
         ],
         "title": "Ticker24h",
+        "type": "object"
+      },
+      "TokenEntrada": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "maxLength": 256,
+            "minLength": 10,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "TokenEntrada",
         "type": "object"
       },
       "Usuario": {
@@ -5733,6 +6367,262 @@
         ]
       }
     },
+    "/api/admin/lgpd/usuarios/{usuario_id}/anonimizar": {
+      "post": {
+        "description": "Pedido de exclusão: anonimiza a conta. Confirmação: o e-mail atual da conta.",
+        "operationId": "anonimizar_api_admin_lgpd_usuarios__usuario_id__anonimizar_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "usuario_id",
+            "required": true,
+            "schema": {
+              "title": "Usuario Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnonimizarEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Anonimizar",
+        "tags": [
+          "administração"
+        ]
+      }
+    },
+    "/api/admin/lgpd/usuarios/{usuario_id}/exportar": {
+      "get": {
+        "description": "Exportação LGPD de um usuário (JSON). Auditada como ``lgpd.exportar``.",
+        "operationId": "exportar_api_admin_lgpd_usuarios__usuario_id__exportar_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "usuario_id",
+            "required": true,
+            "schema": {
+              "title": "Usuario Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Exportar Api Admin Lgpd Usuarios  Usuario Id  Exportar Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Exportar",
+        "tags": [
+          "administração"
+        ]
+      }
+    },
+    "/api/admin/negocio": {
+      "get": {
+        "operationId": "metricas_api_admin_negocio_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dias",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 366,
+              "minimum": 1,
+              "title": "Dias",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricasNegocio"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Metricas",
+        "tags": [
+          "administração"
+        ]
+      }
+    },
     "/api/admin/planos": {
       "get": {
         "operationId": "listar_planos_api_admin_planos_get",
@@ -6129,6 +7019,77 @@
           }
         },
         "summary": "Qualidade",
+        "tags": [
+          "administração"
+        ]
+      }
+    },
+    "/api/admin/saude": {
+      "get": {
+        "operationId": "saude_api_admin_saude_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaudeAdmin"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Saude",
         "tags": [
           "administração"
         ]
@@ -7330,6 +8291,451 @@
         "summary": "Logout",
         "tags": [
           "autenticação"
+        ]
+      }
+    },
+    "/api/cadastro": {
+      "post": {
+        "operationId": "cadastrar_api_cadastro_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CadastroEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Mensagem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Cadastrar",
+        "tags": [
+          "cadastro"
+        ]
+      }
+    },
+    "/api/cadastro/reenviar": {
+      "post": {
+        "operationId": "reenviar_api_cadastro_reenviar_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Reenviar",
+        "tags": [
+          "cadastro"
+        ]
+      }
+    },
+    "/api/cadastro/senha/esqueci": {
+      "post": {
+        "operationId": "esqueci_api_cadastro_senha_esqueci_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EsqueciEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Mensagem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Esqueci",
+        "tags": [
+          "cadastro"
+        ]
+      }
+    },
+    "/api/cadastro/senha/redefinir": {
+      "post": {
+        "operationId": "redefinir_api_cadastro_senha_redefinir_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedefinirEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Redefinir",
+        "tags": [
+          "cadastro"
+        ]
+      }
+    },
+    "/api/cadastro/situacao": {
+      "get": {
+        "operationId": "situacao_api_cadastro_situacao_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SituacaoCadastro"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Situacao",
+        "tags": [
+          "cadastro"
+        ]
+      }
+    },
+    "/api/cadastro/verificar": {
+      "post": {
+        "operationId": "verificar_api_cadastro_verificar_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Verificar",
+        "tags": [
+          "cadastro"
         ]
       }
     },
@@ -9113,6 +10519,80 @@
         ]
       }
     },
+    "/api/eu/dados": {
+      "get": {
+        "description": "Exportação LGPD dos próprios dados (JSON).",
+        "operationId": "meus_dados_api_eu_dados_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Meus Dados Api Eu Dados Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Meus Dados",
+        "tags": [
+          "conta"
+        ]
+      }
+    },
     "/api/eu/preferencias": {
       "patch": {
         "operationId": "preferencias_api_eu_preferencias_patch",
@@ -9268,6 +10748,337 @@
         ]
       }
     },
+    "/api/pagamentos": {
+      "get": {
+        "operationId": "meus_pagamentos_api_pagamentos_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PagamentoSaida"
+                  },
+                  "title": "Response Meus Pagamentos Api Pagamentos Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Meus Pagamentos",
+        "tags": [
+          "pagamentos"
+        ]
+      }
+    },
+    "/api/pagamentos/pix": {
+      "post": {
+        "operationId": "criar_pix_api_pagamentos_pix_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutEntrada"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagamentoSaida"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Criar Pix",
+        "tags": [
+          "pagamentos"
+        ]
+      }
+    },
+    "/api/pagamentos/webhook/mercadopago": {
+      "post": {
+        "description": "Notificação do Mercado Pago. Exige ``x-signature`` válida; o status é sempre relido na\nAPI do Mercado Pago (o corpo da notificação não é confiado).",
+        "operationId": "webhook_mercadopago_api_pagamentos_webhook_mercadopago_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoWebhook"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Webhook Mercadopago",
+        "tags": [
+          "pagamentos"
+        ]
+      }
+    },
+    "/api/pagamentos/{pagamento_id}": {
+      "get": {
+        "operationId": "meu_pagamento_api_pagamentos__pagamento_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pagamento_id",
+            "required": true,
+            "schema": {
+              "title": "Pagamento Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagamentoSaida"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Meu Pagamento",
+        "tags": [
+          "pagamentos"
+        ]
+      }
+    },
+    "/api/publico/config": {
+      "get": {
+        "operationId": "config_api_publico_config_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigPublica"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Config",
+        "tags": [
+          "público"
+        ]
+      }
+    },
     "/api/publico/estatisticas": {
       "get": {
         "description": "Por ativo e expiração: ``n`` = sinais públicos decididos (WIN + LOSS), ``taxa``\n= WIN / n e o período. Agregado no banco (``GROUP BY``), guardado por 30 s e limitado a 60\npedidos por minuto por IP. Vazio até existirem sinais públicos liquidados.",
@@ -9289,6 +11100,64 @@
           }
         },
         "summary": "Estatisticas",
+        "tags": [
+          "público"
+        ]
+      }
+    },
+    "/api/publico/planos": {
+      "get": {
+        "description": "Planos ativos com preço (os gratuitos, como os de demonstração, não aparecem).",
+        "operationId": "planos_api_publico_planos_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlanoPublico"
+                  },
+                  "title": "Response Planos Api Publico Planos Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Planos",
+        "tags": [
+          "público"
+        ]
+      }
+    },
+    "/api/saude": {
+      "get": {
+        "description": "Para monitores de disponibilidade e healthchecks: banco e Redis, sem detalhes.",
+        "operationId": "saude_api_saude_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Saude"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Saude"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Saude",
         "tags": [
           "público"
         ]

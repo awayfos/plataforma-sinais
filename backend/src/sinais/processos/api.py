@@ -75,7 +75,9 @@ def montar_servicos() -> Any:  # pragma: no cover - ligação de I/O
         payout_vigente(contas.repo, relogio),
         limitar=contas.contador.incrementar,
     )
+    negocio = montar_negocio(engine, redis, contas)
     return Servicos(
+        negocio=negocio,
         sinais=RepositorioSinaisPg(engine),
         diario=diario,
         distribuidor=distribuidor,
@@ -96,6 +98,48 @@ def montar_servicos() -> Any:  # pragma: no cover - ligação de I/O
         proxies_confiaveis=api.proxies_confiaveis,
         documentacao=api.documentacao,
         fonte_eventos=fonte_redis(redis),
+    )
+
+
+def montar_negocio(engine: Any, redis: Any, contas: Any) -> Any:  # pragma: no cover - I/O
+    """Cadastro, pagamentos (Mercado Pago, se configurado), LGPD e sondas de saúde."""
+    from sinais.core.dominio import ATIVOS_V1
+    from sinais.logs import obter_logger
+    from sinais.negocio.cadastro import ServicoCadastro
+    from sinais.negocio.config import carregar_configuracao_negocio
+    from sinais.negocio.lgpd import ServicoLgpd, lgpd_do_diario
+    from sinais.negocio.mercadopago import ClienteMercadoPago
+    from sinais.negocio.pagamentos import ServicoPagamentos
+    from sinais.negocio.servicos import ServicosNegocio
+    from sinais.negocio.sondas import sondas_producao
+    from sinais.persistencia.limites_redis import ContadorRedis
+    from sinais.persistencia.repositorio_diario_pg import RepositorioDiarioPg
+    from sinais.persistencia.repositorio_negocio_pg import RepositorioNegocioPg
+
+    cfg = carregar_configuracao_negocio()
+    repo = RepositorioNegocioPg(engine)
+    cadastro = ServicoCadastro(repo, contas, cfg.email, ContadorRedis(redis), cfg.url_publica)
+    mp = ClienteMercadoPago(cfg.mp_access_token, cfg.mp_api_url) if cfg.mp_access_token else None
+    pagamentos = ServicoPagamentos(
+        repo, contas, cadastro, mp, cfg.url_publica, cfg.mp_webhook_segredo
+    )
+    log = obter_logger(__name__)
+    if mp is None:
+        log.warning("negocio.pagamentos_desligados")
+    if cfg.email is None:
+        log.warning("negocio.cadastro_desligado")
+    publicas, completas = sondas_producao(
+        engine, redis, [a.simbolo for a in ATIVOS_V1], contas.relogio, cfg.backup_status
+    )
+    fontes, apagadores = lgpd_do_diario(RepositorioDiarioPg(engine))
+    return ServicosNegocio(
+        repo=repo,
+        cadastro=cadastro,
+        pagamentos=pagamentos,
+        lgpd=ServicoLgpd(repo, contas.repo, contas.relogio, fontes, apagadores),
+        sondas_publicas=publicas,
+        sondas=completas,
+        versao=cfg.versao,
     )
 
 

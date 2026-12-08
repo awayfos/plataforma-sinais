@@ -1,0 +1,41 @@
+# Proxy reverso da produção: HTTPS automático (Let's Encrypt/ZeroSSL) para SINAIS_DOMINIO,
+# redirecionamento de http para https, WebSocket (/api/ws), compressão e cabeçalhos de segurança.
+# SINAIS_TLS_MODO=interno usa um certificado autoassinado (testes/CI).
+{
+	email {$SINAIS_ACME_EMAIL}
+}
+
+(tls_auto) {
+}
+
+(tls_interno) {
+	tls internal
+}
+
+(seguranca) {
+	header {
+		# "?" só define se a resposta ainda não trouxer o cabeçalho (a API manda os seus).
+		?Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		?X-Content-Type-Options "nosniff"
+		?X-Frame-Options "DENY"
+		?Referrer-Policy "strict-origin-when-cross-origin"
+		?Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		?Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' wss://{$SINAIS_DOMINIO}; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		-Server
+		-X-Powered-By
+	}
+}
+
+{$SINAIS_DOMINIO} {
+	import tls_{$SINAIS_TLS_MODO:auto}
+	import seguranca
+	encode zstd gzip
+
+	# API REST e WebSocket direto para o FastAPI (o Caddy repassa o Upgrade sozinho).
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+	handle {
+		reverse_proxy frontend:3000
+	}
+}
