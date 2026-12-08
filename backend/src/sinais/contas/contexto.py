@@ -17,7 +17,7 @@ def status_assinatura(
     """``fim`` é exclusivo: no instante ``fim`` a assinatura já está vencida."""
     if usuario.status is not StatusUsuario.ATIVO:
         return "bloqueada"
-    if assinatura is None or assinatura.fim <= agora:
+    if assinatura is None or not (assinatura.inicio <= agora < assinatura.fim):
         return "vencida"
     return "ativa"
 

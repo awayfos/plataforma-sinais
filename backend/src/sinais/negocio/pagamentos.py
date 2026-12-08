@@ -30,6 +30,7 @@ from sinais.negocio.mercadopago import (
     PagamentoMp,
     PortaPagamentos,
     assinatura_webhook_valida,
+    webhook_recente,
     mapear_status,
 )
 from sinais.negocio.modelos import (
@@ -191,7 +192,7 @@ class ServicoPagamentos:
         mp = self._exigir_provedor()
         if not self._segredo or not assinatura_webhook_valida(
             self._segredo, x_signature, x_request_id, data_id
-        ):
+        ) or not webhook_recente(x_signature, self._agora()):
             _log.warning("pagamento.webhook_assinatura_invalida")
             raise ErroConta(401, "assinatura_invalida", "Assinatura do webhook inválida.")
         if tipo != "payment" or not data_id:

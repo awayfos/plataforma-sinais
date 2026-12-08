@@ -287,7 +287,7 @@ class RepositorioNegocioPg:
                     .values(
                         usuario_id=linha.usuario_id,
                         plano_id=linha.plano_id,
-                        inicio=_dt(agora),
+                        inicio=_dt(base),  # empilhada: começa onde a anterior termina
                         fim=_dt(base + duracao_ms),
                         origem=origem,
                         criado_em=_dt(agora),

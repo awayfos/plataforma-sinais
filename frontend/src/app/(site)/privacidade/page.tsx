@@ -33,7 +33,7 @@ export default function Privacidade() {
       </ul>
       <h2>4. Compartilhamento</h2>
       <ul>
-        <li>Mercado Pago (processamento do Pix): nome, e-mail, valor e referência do pagamento.</li>
+        <li>Mercado Pago (processamento do Pix): nome, e-mail, valor e referência do pagamento. O Mercado Pago mantém os dados do pagador segundo a política dele, fora do nosso controle.</li>
         <li>Provedor de e-mail [NOME DO PROVEDOR SMTP]: seu e-mail e o conteúdo das mensagens de serviço.</li>
         <li>Hospedagem: Oracle Cloud [REGIÃO], onde os dados ficam armazenados.</li>
         <li>Autoridades, quando houver ordem legal.</li>
@@ -44,7 +44,7 @@ export default function Privacidade() {
         <li>Dados da conta: enquanto a conta existir.</li>
         <li>Registros de acesso: 6 meses (Marco Civil), [PRAZO MAIOR SE O ADVOGADO RECOMENDAR].</li>
         <li>Pagamentos: 5 anos (obrigação fiscal), mesmo após a exclusão da conta, sem os demais dados pessoais.</li>
-        <li>Backups: até 14 dias.</li>
+        <li>Backups: cifrados e mantidos por 14 dias; dados apagados ou anonimizados continuam neles até esse prazo vencer.</li>
       </ul>
       <h2>6. Seus direitos</h2>
       <p>

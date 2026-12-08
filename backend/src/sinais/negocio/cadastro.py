@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from collections.abc import Callable
 
 from sinais.contas.limites import ContadorLimites, chave_ip
 from sinais.contas.modelos import NovoUsuario, Papel, StatusUsuario
@@ -174,10 +175,23 @@ class ServicoCadastro:
             await self._enviar_verificacao(u.id, u.email, u.nome)
 
     # ---------------------------------------------------------------- senha
-    async def esqueci(self, email: str, ip: str) -> None:
+    async def esqueci(
+        self,
+        email: str,
+        ip: str,
+        agendar: Callable[..., None] | None = None,
+    ) -> None:
+        """Com ``agendar`` (tarefa em segundo plano da API) a busca da conta e o envio saem da
+        resposta, para o tempo não revelar se o e-mail existe."""
         email = normalizar_email(email)
         await self._limitar(f"esqueci:ip:{chave_ip(ip)}", 10)
         await self._limitar(f"esqueci:email:{_h(email)}", self._lim_email)
+        if agendar is None:
+            await self._esqueci_enviar(email)
+        else:
+            agendar(self._esqueci_enviar, email)
+
+    async def _esqueci_enviar(self, email: str) -> None:
         u = await self._contas.repo.usuario_por_email(email)
         if u is None or u.papel is not Papel.CLIENTE or u.status is not StatusUsuario.ATIVO:
             return

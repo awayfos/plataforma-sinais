@@ -2,11 +2,11 @@
 # Restaura um backup do banco. APAGA o banco atual e coloca o do arquivo no lugar.
 #
 #   sudo infra/producao/restaurar.sh                      lista os backups disponíveis
-#   sudo infra/producao/restaurar.sh sinais-AAAAMMDD-HHMMSS.dump [--sim]
+#   sudo infra/producao/restaurar.sh sinais-AAAAMMDD-HHMMSS.dump.enc [--sim]   (decifra com SINAIS_BACKUP_SENHA)
 #
 # Um arquivo de fora (ex.: baixado da cópia externa) entra com:
 #   docker compose -f infra/producao/docker-compose.prod.yml --env-file .env.producao \
-#     cp ./sinais-X.dump backup:/backups/
+#     cp ./sinais-X.dump.enc backup:/backups/
 # --sim pula a confirmação (automação). Procedimento do TimescaleDB: pre_restore → pg_restore →
 # post_restore, com os serviços que escrevem no banco parados.
 set -euo pipefail
@@ -40,7 +40,14 @@ info "Recriando o banco $db"
 
 info "Restaurando $arquivo"
 # Erros sobre a extensão já existente são esperados; o resultado é conferido no fim.
-"${COMPOSE[@]}" exec -T backup pg_restore --no-owner -d "$db" "/backups/$arquivo" || true
+# Arquivos .enc são decifrados na hora (SINAIS_BACKUP_SENHA do contêiner); nada em claro vai ao disco.
+case "$arquivo" in
+  *.enc)
+    "${COMPOSE[@]}" exec -T backup sh -c \
+      'openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:SINAIS_BACKUP_SENHA -in "/backups/$1" | pg_restore --no-owner -d "$2"' \
+      _ "$arquivo" "$db" || true ;;
+  *) "${COMPOSE[@]}" exec -T backup pg_restore --no-owner -d "$db" "/backups/$arquivo" || true ;;
+esac
 "${COMPOSE[@]}" exec -T db psql -v ON_ERROR_STOP=1 -U "$usuario" -d "$db" \
   -c "SELECT timescaledb_post_restore()" -c "ANALYZE" >/dev/null
 n=$("${COMPOSE[@]}" exec -T db psql -U "$usuario" -d "$db" -tAc "SELECT count(*) FROM usuarios" | tr -d '[:space:]')

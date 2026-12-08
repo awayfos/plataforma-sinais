@@ -123,10 +123,11 @@ Escolha **um** dos caminhos.
    | `SINAIS_SSH_HOST` | IP público da VM |
    | `SINAIS_SSH_USUARIO` | `ubuntu` |
    | `SINAIS_SSH_CHAVE` | o conteúdo inteiro do arquivo `.key` baixado na seção 3 (abra no Bloco de Notas e cole tudo, das linhas `-----BEGIN` até `-----END`) |
-   | `SINAIS_SSH_KNOWN_HOSTS` | (recomendado) ver abaixo |
+   | `SINAIS_SSH_KNOWN_HOSTS` | (obrigatório para atualizar; ver abaixo) |
 
    Para `SINAIS_SSH_KNOWN_HOSTS`, num computador com terminal rode `ssh-keyscan <IP-da-VM>` e cole a saída. Sem
-   ele o deploy funciona, mas confia na máquina na primeira conexão (aparece um aviso amarelo).
+   ele só a primeira instalação funciona (confia na máquina nessa conexão, com aviso amarelo); a ação
+   *atualizar* recusa rodar sem ele.
 2. (Opcional, recomendado) **Settings → Environments → New environment** `producao` e marque *Required
    reviewers* com o seu usuário: todo deploy pedirá a sua aprovação.
 3. **Actions → Deploy (produção) → Run workflow**:
@@ -262,7 +263,7 @@ banco não são desfeitas; se a versão nova mudou o banco, prefira restaurar o 
 - **Restaurar** (apaga o banco atual!):
 
   ```bash
-  sudo /opt/plataforma-sinais/infra/producao/restaurar.sh sinais-20261201-060000.dump
+  sudo /opt/plataforma-sinais/infra/producao/restaurar.sh sinais-20261201-060000.dump.enc
   ```
 - Fazer um backup agora:
   `sudo docker compose -f /opt/plataforma-sinais/infra/producao/docker-compose.prod.yml --env-file /opt/plataforma-sinais/.env.producao exec backup backup.sh agora`
@@ -298,8 +299,15 @@ Storage da Oracle** (20 GB grátis):
    cofre de senhas, junto com o `.env.producao`.
 
 Para restaurar a partir da cópia externa numa máquina nova: instale, copie o `rclone.conf`, baixe o arquivo com
-`rclone copy oci-cifrado:sinais-XXXX.dump .`, coloque-o no contêiner de backup (comando no topo do
+`rclone copy oci-cifrado:sinais-XXXX.dump.enc .`, coloque-o no contêiner de backup (comando no topo do
 `restaurar.sh`) e restaure.
+
+**Cifra dos backups:** cada arquivo `sinais-*.dump.enc` é cifrado (AES-256, PBKDF2) com a `SINAIS_BACKUP_SENHA` do
+`.env.producao` (o `instalar.sh` gera; o dump nunca fica em claro no disco). **Sem essa senha o backup não abre:**
+guarde-a no cofre de senhas, fora da VM. O `restaurar.sh` decifra sozinho. Para abrir à mão numa máquina nova:
+`openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in sinais-XXXX.dump.enc -out banco.dump` (pede a senha) e depois
+`pg_restore --no-owner -d sinais banco.dump`. Apague o `banco.dump` ao terminar. Em instalações antigas, rode
+`instalar.sh --somente-env` para gerar a senha; backups antigos `.dump` (sem cifra) continuam restauráveis.
 
 ## 13. Saúde e monitoramento
 
@@ -345,7 +353,7 @@ sudo docker compose -f infra/producao/docker-compose.prod.yml --env-file .env.pr
 
 | Onde | O quê | Quem cria |
 |---|---|---|
-| GitHub → Secrets: `SINAIS_SSH_HOST`, `SINAIS_SSH_USUARIO`, `SINAIS_SSH_CHAVE`, `SINAIS_SSH_KNOWN_HOSTS` (recomendado), `SINAIS_SSH_PORTA` (opcional) | Acesso do deploy à VM | Você (seção 6) |
+| GitHub → Secrets: `SINAIS_SSH_HOST`, `SINAIS_SSH_USUARIO`, `SINAIS_SSH_CHAVE`, `SINAIS_SSH_KNOWN_HOSTS` (obrigatório para atualizar), `SINAIS_SSH_PORTA` (opcional) | Acesso do deploy à VM | Você (seção 6) |
 | VM: `/opt/plataforma-sinais/.env.producao` | Senha do banco, chave de cifra, domínio, Mercado Pago, SMTP, perfil de memória | `instalar.sh` + você (seções 8 e 9) |
 | VM: `infra/producao/rclone/rclone.conf` | Cópia externa dos backups | Você (seção 12) |
 

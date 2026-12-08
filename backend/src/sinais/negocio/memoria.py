@@ -132,8 +132,10 @@ class RepositorioNegocioMemoria:
             for a in self._contas._assinaturas
             if a.usuario_id == p.usuario_id and a.fim > agora
         ]
-        fim = max([agora, *vigentes]) + duracao_ms
-        a = await self._contas.criar_assinatura(p.usuario_id, p.plano_id, agora, fim, origem, agora)
+        base = max([agora, *vigentes])  # empilhada: começa onde a anterior termina
+        a = await self._contas.criar_assinatura(
+            p.usuario_id, p.plano_id, base, base + duracao_ms, origem, agora
+        )
         self._pagamentos[pagamento_id] = replace(
             p,
             status=StatusPagamento.APROVADO,

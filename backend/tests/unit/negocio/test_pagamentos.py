@@ -89,13 +89,14 @@ def ctx(c: Cenario, email: str = "cli@exemplo.com") -> Contexto:
     return asyncio.run(c.n.amb.servico.autenticar(r.token))
 
 
-def assinar(data_id: str, req: str = "req-1", ts: str = "1700000000") -> str:
+def assinar(data_id: str, req: str = "req-1", ts: str = str(T0)) -> str:
     m = f"id:{data_id};request-id:{req};ts:{ts};"
     return f"ts={ts},v1=" + hmac.new(SEGREDO.encode(), m.encode(), hashlib.sha256).hexdigest()
 
 
 def webhook(c: Cenario, pid: str, req: str = "req-1") -> str:
-    return asyncio.run(c.pag.webhook("payment", pid, assinar(pid, req), req))
+    ts = str(c.n.amb.relogio.agora_ms())
+    return asyncio.run(c.pag.webhook("payment", pid, assinar(pid, req, ts), req))
 
 
 def test_checkout_cria_pix_e_reaproveita_o_pendente() -> None:
@@ -293,3 +294,15 @@ def test_admin_nao_compra() -> None:
     with pytest.raises(ErroConta) as e:
         asyncio.run(c.pag.checkout(cx, c.plano.id))
     assert e.value.codigo == "admin_nao_compra"
+
+
+def test_webhook_com_ts_velho_ou_futuro_e_recusado_mesmo_com_assinatura_valida() -> None:
+    c = preparar()
+    agora = c.n.amb.relogio.agora_ms()
+    for ts in (agora - 6 * M, agora + 6 * M):
+        with pytest.raises(ErroConta) as e:
+            asyncio.run(c.pag.webhook("payment", "1000", assinar("1000", "r", str(ts)), "r"))
+        assert e.value.status == 401
+    # Dentro da janela passa da verificação (o pagamento é alheio: ignorado).
+    ok = assinar("1000", "r", str(agora - 4 * M))
+    assert asyncio.run(c.pag.webhook("merchant_order", "1000", ok, "r")) == "ignorado"

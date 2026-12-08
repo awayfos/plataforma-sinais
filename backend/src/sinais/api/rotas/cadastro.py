@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Request, Response
 
 from sinais.api import esquemas_negocio as en
 from sinais.api.dependencias import Mutacao, Sessao, Svc, ip_cliente
@@ -55,8 +55,11 @@ async def reenviar(ctx: Mutacao, s: Svc) -> Response:
 
 
 @rotas.post("/senha/esqueci", response_model=en.Mensagem, status_code=202)
-async def esqueci(corpo: en.EsqueciEntrada, request: Request, s: Svc) -> en.Mensagem:
-    await negocio(s).cadastro.esqueci(corpo.email, ip_cliente(request, s))
+async def esqueci(
+    corpo: en.EsqueciEntrada, request: Request, s: Svc, fundo: BackgroundTasks
+) -> en.Mensagem:
+    # Busca e envio em segundo plano: o tempo da resposta não revela se a conta existe.
+    await negocio(s).cadastro.esqueci(corpo.email, ip_cliente(request, s), fundo.add_task)
     return en.Mensagem(mensagem=MSG_ESQUECI)
 
 

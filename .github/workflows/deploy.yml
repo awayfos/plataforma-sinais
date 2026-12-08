@@ -52,14 +52,17 @@ jobs:
         env:
           CHAVE: ${{ secrets.SINAIS_SSH_CHAVE }}
           CONHECIDOS: ${{ secrets.SINAIS_SSH_KNOWN_HOSTS }}
+          ACAO: ${{ inputs.acao }}
         run: |
           [ -n "$HOST" ] && [ -n "$USUARIO" ] && [ -n "$CHAVE" ] || { echo "Faltam segredos SINAIS_SSH_* (docs/PRODUCAO.md)"; exit 1; }
           install -m 700 -d ~/.ssh
           printf '%s\n' "$CHAVE" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
           if [ -n "$CONHECIDOS" ]; then
             printf '%s\n' "$CONHECIDOS" > ~/.ssh/known_hosts
+          elif [ "$ACAO" = atualizar ]; then
+            echo "::error::SINAIS_SSH_KNOWN_HOSTS é obrigatório para atualizar (docs/PRODUCAO.md)."; exit 1
           else
-            echo "::warning::SINAIS_SSH_KNOWN_HOSTS não definido: confiando na chave do servidor nesta conexão."
+            echo "::warning::SINAIS_SSH_KNOWN_HOSTS não definido: confiando na chave do servidor só nesta primeira instalação."
             ssh-keyscan -p "$PORTA" "$HOST" > ~/.ssh/known_hosts 2>/dev/null
           fi
           printf 'Host vm\n  HostName %s\n  User %s\n  Port %s\n  IdentityFile ~/.ssh/id_deploy\n  ServerAliveInterval 30\n' \

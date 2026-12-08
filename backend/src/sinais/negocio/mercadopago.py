@@ -196,6 +196,23 @@ def assinatura_webhook_valida(
     return hmac.compare_digest(esperado, v1.lower())
 
 
+JANELA_WEBHOOK_MS = 5 * 60 * 1000
+
+
+def webhook_recente(x_signature: str | None, agora_ms: int) -> bool:
+    """Anti-replay: o ``ts`` (ms) da assinatura precisa estar a no máximo 5 min do relógio."""
+    if not x_signature:
+        return False
+    for item in x_signature.split(","):
+        chave, _, valor = item.strip().partition("=")
+        if chave.strip() == "ts":
+            try:
+                return abs(agora_ms - int(valor.strip())) <= JANELA_WEBHOOK_MS
+            except ValueError:
+                return False
+    return False
+
+
 _MAPA = {
     "pending": StatusPagamento.PENDENTE,
     "in_process": StatusPagamento.PENDENTE,

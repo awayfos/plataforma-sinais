@@ -166,7 +166,7 @@ definir() {
 passo_env() {
   info "Configuração ($ENV_FILE)"
   local novo=0
-  [ -f "$ENV_FILE" ] || { novo=1; : >"$ENV_FILE"; }
+  [ -f "$ENV_FILE" ] || { novo=1; (umask 077; : >"$ENV_FILE"); }
   chmod 600 "$ENV_FILE"
   if [ -z "$DOMINIO" ]; then
     DOMINIO=$(valor_env SINAIS_DOMINIO)
@@ -207,6 +207,7 @@ passo_env() {
   definir POSTGRES_USER sinais
   definir POSTGRES_PASSWORD "$(openssl rand -hex 24)"
   definir SINAIS_CHAVE_CIFRA "$(openssl rand -base64 32 | tr '+/' '-_')"
+  definir SINAIS_BACKUP_SENHA "$(openssl rand -hex 32)"
   definir SINAIS_BINANCE_REST_URL https://data-api.binance.vision
   definir SINAIS_BINANCE_WS_URL wss://data-stream.binance.vision
   definir SINAIS_SESSOES_SIMULTANEAS 1
