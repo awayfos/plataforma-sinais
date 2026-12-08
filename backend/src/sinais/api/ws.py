@@ -25,7 +25,7 @@ from sinais.api.ws_canais import (
     interpretar,
     origem_permitida,
 )
-from sinais.contas.autorizacao import expiracoes_permitidas, pode_ver_ativo
+from sinais.contas.autorizacao import expiracoes_permitidas, pode_modo_avancado, pode_ver_ativo
 from sinais.contas.contexto import Contexto
 from sinais.contas.servico import ErroConta
 from sinais.logs import obter_logger
@@ -93,12 +93,27 @@ class ConexaoWs:
                 }
             )
             return
+        if tipo == "situacoes" and not pode_modo_avancado(ctx):
+            self._enfileirar(
+                {
+                    "canal": nome,
+                    "erro": {
+                        "codigo": "recurso_nao_incluido",
+                        "mensagem": "As situações não estão incluídas no seu plano.",
+                    },
+                }
+            )
+            return
         self._s.distribuidor.assinar(self._assinante, nome)
-        if tipo == "analise":
+        if tipo == "situacoes":
+            texto = await self._s.situacoes.obter(simbolo)
+            if texto is not None:
+                self._enfileirar({"canal": nome, "dados": json.loads(texto)})
+        elif tipo == "analise":
             texto = await self._s.analises.obter(simbolo)
             if texto is not None:
                 self._enfileirar({"canal": nome, "dados": json.loads(texto)})
-        elif tipo in ("candles", "preco"):
+        elif tipo in ("candles", "preco", "ticker"):
             foto = self._s.velas.snapshot(nome) if self._s.velas is not None else None
             if foto is not None:
                 self._enfileirar({"canal": nome, "dados": foto})
@@ -151,7 +166,8 @@ class ConexaoWs:
             # O plano pode ter mudado: canais de ativo que saiu do plano são cancelados.
             for canal in sorted(self._assinante.canais):
                 simbolo = canal.split(":")[1]
-                if not pode_ver_ativo(ctx, simbolo):
+                sem_recurso = canal.startswith("situacoes:") and not pode_modo_avancado(ctx)
+                if sem_recurso or not pode_ver_ativo(ctx, simbolo):
                     self._s.distribuidor.cancelar(self._assinante, canal)
                     self._enfileirar(
                         {

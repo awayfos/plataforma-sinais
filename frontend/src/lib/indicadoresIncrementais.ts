@@ -2,17 +2,10 @@
 // só a última posição (tick em formação) ou anexa uma nova, a partir do estado da barra anterior. Uma barra
 // anterior à última (1m oficial que chega depois dos primeiros ticks da barra seguinte) é recalculada dali
 // até o fim, porque EMA, RSI e MACD dependem das barras anteriores.
-// Mesmos parâmetros e resultados de lib/indicadores.ts (conferido nos testes).
+// Mesmos resultados de lib/indicadores.ts com os parâmetros padrão (conferido nos testes); os períodos vêm da
+// configuração do usuário (lib/grafico/configIndicadores.ts). As chaves ema9/ema21 são a média rápida e a lenta.
+import { CONFIG_PADRAO, type ConfigIndicadores } from "./grafico/configIndicadores";
 import type { CandleNumerico, Serie } from "./indicadores";
-
-const P_EMA_RAPIDA = 9;
-const P_EMA_LENTA = 21;
-const P_BB = 20;
-const MULT_BB = 2;
-const P_RSI = 14;
-const P_MACD_R = 12;
-const P_MACD_L = 26;
-const P_MACD_S = 9;
 
 export interface SeriesIndicadoras {
   ema9: Serie;
@@ -37,6 +30,14 @@ export class IndicadoresIncrementais {
   private somaPV: number[] = [];
   private somaV: number[] = [];
   private inicioMacd = -1;
+
+  constructor(private p: ConfigIndicadores = CONFIG_PADRAO) {}
+
+  /** Troca os parâmetros e recalcula a série inteira. */
+  configurar(p: ConfigIndicadores): void {
+    this.p = p;
+    this.carregar([...this.k]);
+  }
 
   carregar(candles: CandleNumerico[]): void {
     this.k = [];
@@ -111,9 +112,11 @@ export class IndicadoresIncrementais {
 
   private calcular(i: number): void {
     const s = this.s;
+    const { emaRapida, emaLenta, bbPeriodo: P_BB, bbDesvios: MULT_BB, rsiPeriodo: P_RSI } = this.p;
+    const { macdRapida: P_MACD_R, macdLenta: P_MACD_L, macdSinal: P_MACD_S } = this.p;
     const c = (j: number) => this.fechamento(j);
-    s.ema9[i] = this.ema(s.ema9, i, P_EMA_RAPIDA, c);
-    s.ema21[i] = this.ema(s.ema21, i, P_EMA_LENTA, c);
+    s.ema9[i] = this.ema(s.ema9, i, emaRapida, c);
+    s.ema21[i] = this.ema(s.ema21, i, emaLenta, c);
 
     // Bollinger: janela das últimas P_BB barras.
     if (i >= P_BB - 1) {
@@ -165,7 +168,7 @@ export class IndicadoresIncrementais {
       s.rsi[i] = p === 0 ? (g === 0 ? 50 : 100) : g === 0 ? 0 : 100 - 100 / (1 + g / p);
     }
 
-    // MACD 12/26/9.
+    // MACD (padrão 12/26/9).
     this.e12[i] = this.ema(this.e12, i, P_MACD_R, c);
     this.e26[i] = this.ema(this.e26, i, P_MACD_L, c);
     const linha = this.e12[i] !== null && this.e26[i] !== null ? this.e12[i]! - this.e26[i]! : null;

@@ -1,7 +1,11 @@
+import type { Metadata } from "next";
 import { Cabecalho } from "@/components/sessao/Cabecalho";
 import { ProvedorSessao } from "@/components/sessao/ProvedorSessao";
+import { Avisos } from "@/components/terminal/PainelAlertas";
 import { AvisoRisco } from "@/components/ui/AvisoRisco";
 import { ProvedorTempoReal } from "@/lib/ws/ProvedorTempoReal";
+
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default function LayoutApp({ children }: { children: React.ReactNode }) {
   return (
@@ -12,6 +16,7 @@ export default function LayoutApp({ children }: { children: React.ReactNode }) {
             Pular para o conteúdo
           </a>
           <Cabecalho />
+          <Avisos />
           <div id="conteudo" className="flex min-h-0 flex-1 flex-col">
             {children}
           </div>

@@ -17,9 +17,9 @@ describe("marcações dos sinais no gráfico", () => {
     expect(m.marcadores).toHaveLength(1);
     const [e] = m.marcadores;
     expect(e).toMatchObject({ preco: 43120.55, forma: "arrowDown", texto: "VENDA 15 min", cor: "baixa" });
-    expect(e!.time).toBe(T / 1000 - 3 * 3600); // eixo em Brasília
+    expect(e!.time).toBe(T / 1000); // UTC: o fuso fica só nos rótulos do eixo (B11)
     expect(m.linhasEntrada).toEqual([{ preco: 43120.55, titulo: "Entrada VENDA", cor: "baixa" }]);
-    expect(m.verticais).toEqual([{ time: (T + 15 * 60_000) / 1000 - 3 * 3600, rotulo: "Vence 12:15", cor: "ouro" }]);
+    expect(m.verticais).toEqual([{ time: (T + 15 * 60_000) / 1000, rotulo: "Vence 12:15", cor: "ouro" }]);
   });
 
   it("sinal liquidado: marca o resultado no vencimento e no preço final, sem linha de entrada", () => {
@@ -27,7 +27,7 @@ describe("marcações dos sinais no gráfico", () => {
     expect(m.linhasEntrada).toEqual([]);
     const r = m.marcadores.find((x) => x.texto === "WIN")!;
     expect(r).toMatchObject({ preco: 43000, forma: "circle", cor: "alta" });
-    expect(r.time).toBe((T + 15 * 60_000) / 1000 - 3 * 3600);
+    expect(r.time).toBe((T + 15 * 60_000) / 1000);
     expect(m.marcadores.map((x) => x.texto)).toEqual(["VENDA 15 min", "WIN"]);
   });
 

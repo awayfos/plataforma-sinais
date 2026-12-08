@@ -319,7 +319,7 @@ export function GraficoDidatico({
         </g>
       )}
       <text x={ESQ} y={altura - 4} fill={TEXTO} fillOpacity={0.4} fontSize={8} fontFamily={FONTE}>
-        Plataforma Sinais
+        RAVORA
       </text>
     </svg>
   );

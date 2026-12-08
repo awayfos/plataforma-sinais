@@ -44,6 +44,14 @@ def test_contrato_consultas_pg(
         engine = create_async_engine(url)
         async with engine.begin() as conn:
             await conn.execute(text("TRUNCATE candles_1m, candles_1s, eventos_qualidade"))
+        # A política dos agregados contínuos (0006) pode ter materializado dados de outro caso:
+        # o refresh sobre o 1m vazio apaga o que ficou (CALL não roda dentro de transação).
+        async with engine.connect() as conn:
+            auto = await conn.execution_options(isolation_level="AUTOCOMMIT")
+            for rotulo in ("5m", "15m", "30m", "1h", "4h", "1d", "1w"):
+                await auto.execute(
+                    text(f"CALL refresh_continuous_aggregate('candles_{rotulo}', NULL, NULL)")
+                )
         return RepositorioCandlesPg(engine), ConsultasMercadoPg(engine)
 
     caso(fabrica)

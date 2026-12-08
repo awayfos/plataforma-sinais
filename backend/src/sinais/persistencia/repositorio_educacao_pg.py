@@ -1,4 +1,4 @@
-"""Progresso dos cursos e rodadas do treino no PostgreSQL (migração 0004).
+"""Progresso dos cursos e rodadas do treino no PostgreSQL (migração 0009).
 
 Mesmos contratos de ``RepositorioProgressoMemoria`` e ``RepositorioTreinoMemoria``: toda consulta
 filtra pelo ``usuario_id`` recebido da sessão.

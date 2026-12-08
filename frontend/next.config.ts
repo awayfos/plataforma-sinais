@@ -5,6 +5,8 @@ import type { NextConfig } from "next";
 const api = process.env.SINAIS_API_URL ?? "http://127.0.0.1:8000";
 
 const config: NextConfig = {
+  // Imagem de produção (infra/docker/frontend.Dockerfile): servidor standalone, só com o necessário.
+  ...(process.env.SINAIS_STANDALONE === "1" ? { output: "standalone" as const } : {}),
   poweredByHeader: false,
   reactStrictMode: true,
   async rewrites() {

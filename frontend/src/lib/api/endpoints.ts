@@ -1,4 +1,5 @@
 import { requisicao } from "./cliente";
+import type { CamadasAnalise } from "@/lib/hud/camadas";
 import type {
   AgregadoDiario,
   AlertaAdmin,
@@ -18,6 +19,12 @@ import type {
   ResumoDiario,
   SinalAoVivo,
   Analise,
+  AlertaUsuario,
+  EstatisticasIA,
+  OperacaoIA,
+  PensamentoIA,
+  PesosIA,
+  SituacoesAgora,
   Ativo,
   Candle,
   Desenho,
@@ -35,6 +42,7 @@ import type {
   Sinal,
   SinalHistorico,
   TempoGrafico,
+  Ticker24h,
   Usuario,
   UsuarioAdmin,
 } from "./tipos";
@@ -61,10 +69,24 @@ export const api = {
     requisicao<Usuario>("/api/eu/preferencias", { metodo: "PATCH", corpo: dados }),
 
   ativos: (sinal?: AbortSignal) => requisicao<Ativo[]>("/api/ativos", { sinal }),
+  ticker24h: (simbolo: string, sinal?: AbortSignal) =>
+    requisicao<Ticker24h>(`/api/ticker24h${consulta({ simbolo })}`, { sinal }),
   candles: (p: { simbolo: string; tg: TempoGrafico; ate?: number; limite?: number }, sinal?: AbortSignal) =>
     requisicao<Candle[]>(`/api/candles${consulta(p)}`, { sinal }),
   analise: (simbolo: string, sinal?: AbortSignal) =>
     requisicao<Analise>(`/api/analise${consulta({ simbolo })}`, { sinal }),
+  /** Camadas do gráfico calculadas no tempo gráfico `tg` (causal, só períodos encerrados). */
+  camadas: (simbolo: string, tg: TempoGrafico, sinal?: AbortSignal) =>
+    requisicao<CamadasAnalise>(`/api/camadas${consulta({ simbolo, tg })}`, { sinal }),
+  situacoes: (simbolo: string, sinal?: AbortSignal) =>
+    requisicao<SituacoesAgora>(`/api/situacoes${consulta({ simbolo })}`, { sinal }),
+  alertas: {
+    listar: (sinal?: AbortSignal) => requisicao<AlertaUsuario[]>("/api/alertas", { sinal }),
+    criar: (dados: { simbolo: string; tipo: AlertaUsuario["tipo"]; parametros: Record<string, unknown> }) =>
+      requisicao<AlertaUsuario>("/api/alertas", { metodo: "POST", corpo: dados }),
+    disparado: (id: string) => requisicao<AlertaUsuario>(`/api/alertas/${id}/disparado`, { metodo: "POST" }),
+    remover: (id: string) => requisicao<void>(`/api/alertas/${id}`, { metodo: "DELETE" }),
+  },
   sinais: (simbolo: string, sinal?: AbortSignal) => requisicao<Sinal[]>(`/api/sinais${consulta({ simbolo })}`, { sinal }),
   historico: (p: { simbolo?: string; inicio?: number; fim?: number }, sinal?: AbortSignal) =>
     requisicao<SinalHistorico[]>(`/api/sinais/historico${consulta(p)}`, { sinal }),
@@ -102,6 +124,15 @@ export const api = {
   },
 
   admin: {
+    ia: {
+      feed: (p: { simbolo?: string; limite?: number } = {}, sinal?: AbortSignal) =>
+        requisicao<PensamentoIA[]>(`/api/admin/ia/feed${consulta(p)}`, { sinal }),
+      operacoes: (p: { limite?: number } = {}, sinal?: AbortSignal) =>
+        requisicao<OperacaoIA[]>(`/api/admin/ia/operacoes${consulta(p)}`, { sinal }),
+      estatisticas: (sinal?: AbortSignal) => requisicao<EstatisticasIA>("/api/admin/ia/estatisticas", { sinal }),
+      pesos: (p: { limite?: number } = {}, sinal?: AbortSignal) =>
+        requisicao<PesosIA[]>(`/api/admin/ia/pesos${consulta(p)}`, { sinal }),
+    },
     sombraSinais: (p: { simbolo?: string; modo?: "sombra" | "publico"; limite?: number }, sinal?: AbortSignal) =>
       requisicao<SinalAoVivo[]>(`/api/admin/sombra/sinais${consulta(p)}`, { sinal }),
     sombraResumo: (sinal?: AbortSignal) => requisicao<LinhaResumoSombra[]>("/api/admin/sombra/resumo", { sinal }),

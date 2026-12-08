@@ -42,6 +42,32 @@ export function candlesTeste(n = 120) {
   });
 }
 
+/** SIMULAÇÃO: camadas de análise (zonas, BOS/CHoCH, pivôs, regimes) alinhadas às 120 velas de `candlesTeste`. */
+export function camadasTeste(n = 120) {
+  const ultimo = Math.floor(Date.now() / 60_000) * 60_000 - 60_000;
+  const t = (i: number) => ultimo - (n - 1 - i) * 60_000;
+  return {
+    pivos: [
+      { t: t(11), preco: 43144, rotulo: "HH" },
+      { t: t(25), preco: 43040, rotulo: "HL" },
+      { t: t(39), preco: 43120, rotulo: "LH" },
+      { t: t(53), preco: 42880, rotulo: "LL" },
+    ],
+    eventos: [
+      { tipo: "BOS", sentido: 1, preco: 43144, t_origem: t(11), t: t(30) },
+      { tipo: "CHOCH", sentido: -1, preco: 43040, t_origem: t(25), t: t(60) },
+    ],
+    zonas: [
+      { tipo: "oferta", de: 43130, ate: 43150, toques: 4, forca: "forte", t_inicio: t(5) },
+      { tipo: "demanda", de: 42870, ate: 42890, toques: 3, forca: "moderada", t_inicio: t(40) },
+    ],
+    regimes: [
+      { t_ini: t(0), t_fim: t(30), tendencia: 1 },
+      { t_ini: t(31), t_fim: t(70), tendencia: -1 },
+    ],
+  };
+}
+
 export const analiseTeste = {
   simbolo: "BTCUSDT",
   t: Date.now() - 60_000,
@@ -53,10 +79,11 @@ export const analiseTeste = {
     suporte: { preco: 43_010, distancia_atr: 1.2, toques: 2 },
   },
   estrutura: { ultimo_evento: "BOS_ALTA", topo: 43_380, fundo: 42_900 },
-  volume: { relativo: 1.8, pressao_compradora: 0.62 },
+  volume: { relativo: 1.8, pressao_compradora: 0.24, parcela_compradora: 0.62 },
   indicadores: { rsi: 61.2, macd_hist: 4.1, estoc_k: 78, bb_pct: 0.81, atr: 38.5 },
   price_action: { impulso: 0.7, desaceleracao: 0.2, lateral: false },
   resumo: ["Tendência de alta em 1m e 5m (teste)", "Preço a 0,4 ATR de uma resistência tocada 5 vezes (teste)"],
+  camadas: camadasTeste(),
 };
 
 export const usuariosAdmin = [
@@ -78,6 +105,12 @@ export interface OpcoesBackend {
   aoChamar?: (metodo: string, caminho: string, corpo: unknown) => void;
   /** Sinais públicos SIMULADOS da área de sinais (vazio = nenhuma estratégia aprovada). */
   sinaisArea?: unknown[];
+  /** Barras mais antigas que as 120 iniciais, servidas pelo `ate` (histórico infinito). 0 = não há mais. */
+  historicoExtra?: number;
+  /** Sinais SIMULADOS de /api/sinais (padrão: AGUARDAR em todas as expirações). */
+  sinais?: unknown[];
+  /** Histórico SIMULADO de sinais liquidados (/api/sinais/historico). */
+  historico?: unknown[];
 }
 
 const AGORA_TESTE = Date.now();
@@ -105,6 +138,8 @@ function json(route: Route, status: number, corpo: unknown) {
 export async function simularBackend(page: Page, opcoes: OpcoesBackend = {}) {
   let usuario = { ...(opcoes.usuario ?? usuarioCliente) };
   const candles = candlesTeste();
+  // Série longa SIMULADA: as 120 do começo são as mesmas de `candlesTeste()`; o resto só sai com `ate`.
+  const todas = candlesTeste(candles.length + (opcoes.historicoExtra ?? 0));
   // Diário SIMULADO em memória (só durante o teste).
   const operacoes: Record<string, unknown>[] = [];
   let prefs = { corretora: "exnova", payout: null, valor_centavos: 1000, banca_centavos: null, risco_pct: 1, stop_perda_centavos: null, stop_ganho_centavos: null, max_perdas_seguidas: 3, consentimento_dados: false, consentimento_em: null, mapeamentos: {} };
@@ -130,7 +165,7 @@ export async function simularBackend(page: Page, opcoes: OpcoesBackend = {}) {
       case "/api/eu":
         return json(route, 200, usuario);
       case "/api/eu/preferencias":
-        usuario = { ...usuario, ...(corpo?.modo ? { modo: corpo.modo } : {}) };
+        usuario = { ...usuario, ...(corpo?.modo ? { modo: corpo.modo } : {}), ...(corpo?.layout ? { layout: corpo.layout } : {}) };
         return json(route, 200, usuario);
       case "/api/auth/logout":
         return route.fulfill({ status: 204 });
@@ -139,14 +174,34 @@ export async function simularBackend(page: Page, opcoes: OpcoesBackend = {}) {
           { simbolo: "BTCUSDT", nome: "Bitcoin", classe: "cripto", aberto: true },
           { simbolo: "ETHUSDT", nome: "Ethereum", classe: "cripto", aberto: true },
         ]);
-      case "/api/candles":
-        return json(route, 200, candles);
+      case "/api/candles": {
+        const ate = url.searchParams.get("ate");
+        if (ate === null) return json(route, 200, candles);
+        const limite = Number(url.searchParams.get("limite") ?? 500);
+        return json(route, 200, todas.filter((k) => k.t < Number(ate)).slice(-limite));
+      }
+      case "/api/ticker24h":
+        return json(route, 200, {
+          simbolo: url.searchParams.get("simbolo"),
+          t: Date.now(),
+          preco: "43300.50",
+          abertura: "42100.00",
+          maxima: "43520.25",
+          minima: "41980.00",
+          volume: "18234.5",
+          variacao: "1200.50",
+          variacao_pct: "2.85",
+        });
       case "/api/analise":
         return json(route, 200, { ...analiseTeste, simbolo: url.searchParams.get("simbolo") });
       case "/api/sinais":
-        return json(route, 200, sinaisAguardar);
+        return json(route, 200, opcoes.sinais ?? sinaisAguardar);
       case "/api/sinais/historico":
+        return json(route, 200, opcoes.historico ?? []);
+      case "/api/alertas":
         return json(route, 200, []);
+      case "/api/situacoes":
+        return json(route, 403, { erro: { codigo: "recurso_nao_incluido", mensagem: "Fora do plano." } });
       case "/api/admin/usuarios":
         return json(route, 200, usuariosAdmin);
       case "/api/admin/planos":

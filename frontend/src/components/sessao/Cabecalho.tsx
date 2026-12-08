@@ -7,7 +7,7 @@ import { Marca } from "@/components/ui/Marca";
 import { AlternadorModo } from "./AlternadorModo";
 import { useSessao } from "./ProvedorSessao";
 
-const ROTAS = [
+export const ROTAS = [
   { href: "/terminal", rotulo: "Terminal" },
   { href: "/historico", rotulo: "Histórico" },
   { href: "/diario", rotulo: "Diário" },
@@ -31,11 +31,12 @@ export function Cabecalho() {
   const { usuario, sair } = useSessao();
   const estado = useStatusTempoReal();
   const status = STATUS[estado]!;
+  if (caminho === "/terminal") return null; // o terminal tem a barra superior do HUD
   const rotas = usuario?.papel === "admin" ? [...ROTAS, { href: "/admin/usuarios", rotulo: "Admin" }] : ROTAS;
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-4 border-b border-borda bg-painel px-3 sm:px-4">
-      <Link href="/terminal" aria-label="Plataforma Sinais — Terminal" className="shrink-0">
+      <Link href="/terminal" aria-label="RAVORA — Terminal" className="shrink-0">
         <span className="hidden sm:inline">
           <Marca />
         </span>

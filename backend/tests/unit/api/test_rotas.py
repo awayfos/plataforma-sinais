@@ -9,7 +9,7 @@ pytest.importorskip("fastapi")
 
 from sinais.processos.motor_analise import montar_analise  # noqa: E402
 
-from ..contas.dubles import SO_BTC, D, admin, cliente  # noqa: E402
+from ..contas.dubles import SO_BTC, TODOS, D, admin, cliente  # noqa: E402
 from ..contas.dubles import T0 as T0_CONTAS  # noqa: E402
 from ..contrato_candles import velas  # noqa: E402
 from ..processos.test_motor_analise import linha  # noqa: E402
@@ -137,15 +137,26 @@ def test_mercado_ativos_candles_analise_sinais() -> None:
     app = preparar(recursos=SO_BTC)
     c = app.cliente()
     entrar(c, "ana@exemplo.com", SENHA)
-    assert [a["simbolo"] for a in c.get("/api/ativos").json()] == ["BTCUSDT"]
+    ativos = c.get("/api/ativos").json()
+    assert [a["simbolo"] for a in ativos] == ["BTCUSDT"]
+    assert (ativos[0]["precisao_preco"], ativos[0]["tick"]) == (2, "0.01")
     asyncio.run(app.candles.inserir(velas(12)))
     ultimo = velas(12)[-1].abertura + 60_000
     r = c.get(f"/api/candles?simbolo=BTCUSDT&tg=1m&ate={ultimo}&limite=3")
     assert r.status_code == 200
     corpo = r.json()
     assert [x["t"] for x in corpo] == [v.abertura for v in velas(12)[-3:]]
-    assert set(corpo[0]) == {"t", "o", "h", "l", "c", "v"} and isinstance(corpo[0]["o"], str)
-    assert c.get(f"/api/candles?simbolo=BTCUSDT&tg=5m&ate={ultimo}").status_code == 200
+    assert set(corpo[0]) == {"t", "o", "h", "l", "c", "v", "n", "parcial"}
+    assert isinstance(corpo[0]["o"], str) and (corpo[0]["n"], corpo[0]["parcial"]) == (1, False)
+    r = c.get(f"/api/candles?simbolo=BTCUSDT&tg=5m&ate={ultimo}")
+    assert r.status_code == 200 and all(x["n"] <= 5 for x in r.json())
+    # relógio em T0, velas de T0 em diante: ainda nada fechado nas últimas 24 h
+    assert erro_de(c.get("/api/ticker24h?simbolo=BTCUSDT"))["codigo"] == "ticker_indisponivel"
+    app.amb.relogio.avancar(13 * 60_000)
+    tk = c.get("/api/ticker24h?simbolo=BTCUSDT").json()
+    assert (tk["simbolo"], tk["abertura"], tk["variacao_pct"]) == ("BTCUSDT", "59194.01", "0.00")
+    assert tk["volume"] == str(12 * velas(1)[0].volume)
+    assert erro_de(c.get("/api/ticker24h?simbolo=ETHUSDT"))["codigo"] == "ativo_nao_incluido"
     assert c.get("/api/candles?simbolo=BTCUSDT&tg=2m").status_code == 422
     assert c.get("/api/candles?simbolo=BTCUSDT&limite=1501").status_code == 422
     assert erro_de(c.get("/api/candles?simbolo=XRPUSDT"))["codigo"] == "ativo_desconhecido"
@@ -398,3 +409,46 @@ def test_historico_sem_simbolo_devolve_todos_os_ativos_do_plano() -> None:
     # um ativo fora do plano continua 403 quando pedido explicitamente
     r = c.get("/api/sinais/historico?simbolo=ETHUSDT")
     assert r.status_code == 403 and erro_de(r)["codigo"] == "ativo_nao_incluido"
+
+
+def test_situacoes_rest_exige_plano_com_modo_avancado() -> None:
+    from sinais.situacoes.ao_vivo import situacoes_agora
+    from sinais.situacoes.eventos import evento, quadro_eventos
+
+    agora = 1_795_575_600_000
+    corpo = situacoes_agora("BTCUSDT", agora, quadro_eventos([evento(agora, "S1", "S1", "topo")]))
+    app = preparar(recursos=SO_BTC)
+    asyncio.run(app.situacoes.salvar("BTCUSDT", corpo.model_dump_json()))
+    c = app.cliente()
+    entrar(c, "ana@exemplo.com", SENHA)
+    r = c.get("/api/situacoes?simbolo=BTCUSDT")
+    assert r.status_code == 403 and erro_de(r)["codigo"] == "recurso_nao_incluido"
+
+    completo = preparar(recursos=TODOS)
+    asyncio.run(completo.situacoes.salvar("BTCUSDT", corpo.model_dump_json()))
+    c2 = completo.cliente()
+    entrar(c2, "ana@exemplo.com", SENHA)
+    r = c2.get("/api/situacoes?simbolo=BTCUSDT")
+    assert r.status_code == 200 and r.json() == json.loads(corpo.model_dump_json())
+    assert (
+        r.json()["itens"][0]["historico"] is None
+        or "não validado" in (r.json()["itens"][0]["historico"]["rotulo"])
+    )
+    vazio = c2.get("/api/situacoes?simbolo=ETHUSDT").json()
+    assert vazio["itens"] == [] and vazio["aviso"] == "Descritivo — não é sinal"
+
+
+def test_camadas_por_tempo_grafico_contrato_e_erros() -> None:
+    app = preparar(recursos=SO_BTC)
+    c = app.cliente()
+    assert c.get("/api/camadas?simbolo=BTCUSDT&tg=1h").status_code == 401
+    entrar(c, "ana@exemplo.com", SENHA)
+    asyncio.run(app.candles.inserir(velas(720)))
+    app.amb.relogio.avancar(13 * 3_600_000)
+    for tg in ("1m", "1h", "1d"):
+        r = c.get(f"/api/camadas?simbolo=BTCUSDT&tg={tg}")
+        assert r.status_code == 200, (tg, r.text)
+        assert set(r.json()) == {"pivos", "eventos", "zonas", "regimes"}
+    assert c.get("/api/camadas?simbolo=BTCUSDT&tg=2m").status_code == 422
+    assert erro_de(c.get("/api/camadas?simbolo=XRPUSDT&tg=1h"))["codigo"] == "ativo_desconhecido"
+    assert erro_de(c.get("/api/camadas?simbolo=ETHUSDT&tg=1h"))["codigo"] == "ativo_nao_incluido"

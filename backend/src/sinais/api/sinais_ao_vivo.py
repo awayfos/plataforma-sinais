@@ -58,6 +58,7 @@ def sinais_para(
                     modelo=p.estrategia,
                     tolerancia_preco=None if p.tolerancia is None else float(p.tolerancia),
                     preco_referencia=decimal_texto(p.preco_referencia),
+                    vencimento_t=p.vencimento_t,
                 )
             )
             continue

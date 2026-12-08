@@ -1,7 +1,7 @@
 // Marcações dos sinais no gráfico (puro): entrada no candle e no preço exato, linha da entrada
 // enquanto o sinal está ativo, linha vertical do vencimento e o resultado desenhado ao vencer.
 import type { SinalAoVivo, TempoGrafico } from "./api/tipos";
-import { duracaoTempo, tempoDoGrafico } from "./candles";
+import { aberturaBarra, tempoDoGrafico } from "./candles";
 import { formatarHora } from "./formato";
 import { ROTULO_EXPIRACAO } from "./sinais";
 
@@ -22,8 +22,7 @@ export interface Marcacoes {
 }
 
 function alinhar(ms: number, tempo: TempoGrafico): number {
-  const d = duracaoTempo(tempo);
-  return tempoDoGrafico(ms - (((ms % d) + d) % d), tempo);
+  return tempoDoGrafico(aberturaBarra(ms, tempo), tempo);
 }
 
 const COR_RESULTADO: Record<string, CorMarca> = { WIN: "alta", LOSS: "baixa", EMPATE: "neutro", SEM_DADO: "neutro" };

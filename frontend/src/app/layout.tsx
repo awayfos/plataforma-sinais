@@ -1,22 +1,47 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
+import { Anton, Inter, JetBrains_Mono } from "next/font/google";
+import { Pwa } from "@/components/pwa/Pwa";
+import { URL_SITE } from "@/lib/site";
+import { SCRIPT_TEMA } from "@/lib/hud/tema";
 import "./globals.css";
 
-const sans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--fonte-sans" });
+const sans = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--fonte-sans" });
 const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--fonte-mono" });
 
+const marca = Anton({ subsets: ["latin"], weight: "400", variable: "--fonte-marca" });
+
 export const metadata: Metadata = {
-  title: { default: "Plataforma Sinais", template: "%s · Plataforma Sinais" },
-  description: "Análise de mercado e sinais validados estatisticamente.",
-  robots: { index: false, follow: false },
+  metadataBase: new URL(URL_SITE),
+  title: { default: "RAVORA", template: "%s · RAVORA" },
+  description: "Análise de mercado de cripto ao vivo e educação, com sinais só quando comprovados.",
+  applicationName: "RAVORA",
+  appleWebApp: { capable: true, title: "RAVORA", statusBarStyle: "black-translucent" },
+  formatDetection: { telephone: false },
+  openGraph: { type: "website", locale: "pt_BR", siteName: "RAVORA" },
+  twitter: { card: "summary_large_image" },
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+      { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
+    ],
+    apple: "/apple-touch-icon.png",
+  },
 };
 
-export const viewport: Viewport = { themeColor: "#07090d", colorScheme: "dark" };
+export const viewport: Viewport = { themeColor: "#0b0e13", colorScheme: "dark" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" className={`${sans.variable} ${mono.variable}`}>
-      <body>{children}</body>
+    <html lang="pt-BR" className={`${sans.variable} ${mono.variable} ${marca.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
+      </head>
+      <body>
+        {children}
+        <Pwa />
+      </body>
     </html>
   );
 }

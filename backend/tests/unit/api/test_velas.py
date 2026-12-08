@@ -1,7 +1,9 @@
 """Gestor das velas em formação na API: carga do banco, ticks, vazão de 100 ms e fechamento."""
 
 import asyncio
+import json
 from decimal import Decimal
+from typing import cast
 
 from sinais.api.velas import GestorVelas
 from sinais.api.ws_canais import Distribuidor, interpretar
@@ -190,3 +192,91 @@ def test_banco_atrasado_em_relacao_ao_evento_mantem_o_oficial_e_tenta_de_novo() 
         assert not g2.vela_oficial_ok("BTCUSDT")
 
     asyncio.run(caso())
+
+
+def test_periodo_fechado_sai_com_fechado_true_n_e_parcial() -> None:
+    async def caso() -> None:
+        g, d, repo = await montar(T9 + 2 * M)
+        a = d.novo_assinante()
+        d.assinar(a, "candles:BTCUSDT:5m")
+        for i in (2, 3, 4):
+            c = vela(T9 + i * M, str(102 + i))
+            await repo.inserir([c])
+            await g.ao_fechado(evento_candle_fechado(c))
+        recebidas = []
+        while not a.fila.empty():
+            m = a.fila.get_nowait()
+            recebidas.append(json.loads(m) if isinstance(m, str) else m)
+        fechados = [r["dados"] for r in recebidas if r["dados"].get("fechado")]
+        assert fechados == [
+            # 09:00 (2) e 09:01 (3) do banco + 09:02..09:04 (1 cada) oficiais
+            {"t": T9, "o": "100", "h": "106", "l": "100", "c": "106", "v": "8"}
+            | {"fechado": True, "n": 5, "parcial": False}
+        ]
+
+    asyncio.run(caso())
+
+
+def test_ticker_24h_no_snapshot_e_na_vazao_no_maximo_uma_vez_por_segundo() -> None:
+    async def caso() -> None:
+        g, d, _ = await montar(T9 + 2 * M + 1)
+        a = d.novo_assinante()
+        d.assinar(a, "ticker:BTCUSDT")
+        g.ao_negocio("BTCUSDT", neg(1, T9 + 2 * M + 1, "120"))
+        foto = g.snapshot("ticker:BTCUSDT")
+        assert foto is not None
+        assert (foto["abertura"], foto["preco"], foto["maxima"], foto["volume"]) == (
+            "90",
+            "120",
+            "120",
+            "7",
+        )
+        assert [c for c, _ in g.drenar()] == ["ticker:BTCUSDT"]
+        g.ao_negocio("BTCUSDT", neg(2, T9 + 2 * M + 2, "121"))
+        assert g.drenar() == []  # mesmo segundo do relógio: segura
+
+    asyncio.run(caso())
+
+
+def test_ticker_adiado_nao_republica_velas_nem_preco() -> None:
+    async def caso() -> None:
+        agora = T9 + 2 * M + 1
+        g, d, _ = await montar(agora)
+        relogio = cast(RelogioFixo, g._relogio)  # noqa: SLF001
+        a = d.novo_assinante()
+        for canal in ("ticker:BTCUSDT", "preco:BTCUSDT", "candles:BTCUSDT:5m"):
+            d.assinar(a, canal)
+        g.ao_negocio("BTCUSDT", neg(1, agora, "120"))
+        assert {c for c, _ in g.drenar()} == {
+            "ticker:BTCUSDT",
+            "preco:BTCUSDT",
+            "candles:BTCUSDT:5m",
+        }
+        g.ao_negocio("BTCUSDT", neg(2, agora + 1, "121"))
+        assert {c for c, _ in g.drenar()} == {
+            "preco:BTCUSDT",
+            "candles:BTCUSDT:5m",
+        }  # ticker adiado
+        assert g.drenar() == []  # sem dado novo: nada de velas/preço repetidos a cada 100 ms
+        relogio.avancar(1000)
+        assert [c for c, _ in g.drenar()] == ["ticker:BTCUSDT"]
+        assert g.drenar() == []
+
+    asyncio.run(caso())
+
+
+def test_ticker_sai_a_cada_1m_oficial_mesmo_sem_negocios() -> None:
+    async def caso() -> None:
+        g, d, repo = await montar(T9 + 2 * M + 1)
+        a = d.novo_assinante()
+        d.assinar(a, "ticker:BTCUSDT")
+        c = vela(T9 + M, "101", "3")  # repetido: o 1m já estava no banco
+        await g.ao_fechado(evento_candle_fechado(c))
+        assert [x for x, _ in g.drenar()] == ["ticker:BTCUSDT"]
+
+    asyncio.run(caso())
+
+
+def test_canal_ticker_no_websocket() -> None:
+    _, canal = interpretar('{"acao": "assinar", "canal": "ticker:BTCUSDT"}', ("BTCUSDT",))
+    assert (canal.tipo, canal.nome) == ("ticker", "ticker:BTCUSDT")

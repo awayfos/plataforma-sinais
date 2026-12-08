@@ -9,7 +9,23 @@ from contextlib import asynccontextmanager, suppress
 from fastapi import FastAPI, Request, Response
 
 from sinais.api import erros
-from sinais.api.rotas import admin, aprender, auth, diario, eu, mercado, publico, sombra, treino
+from sinais.api.rotas import (
+    admin,
+    alertas,
+    aprender,
+    auth,
+    cadastro,
+    diario,
+    eu,
+    ia,
+    mercado,
+    negocio_admin,
+    pagamentos,
+    publico,
+    site,
+    sombra,
+    treino,
+)
 from sinais.api.servicos import Servicos
 from sinais.api.supervisao import supervisionar
 from sinais.api.ws import rota_ws
@@ -38,7 +54,7 @@ def criar_app(servicos: Servicos) -> FastAPI:
                 await tarefa
 
     app = FastAPI(
-        title="Plataforma Sinais — API",
+        title="RAVORA — API",
         version=VERSAO_API,
         lifespan=ciclo,
         openapi_url="/api/openapi.json" if servicos.documentacao else None,
@@ -58,7 +74,16 @@ def criar_app(servicos: Servicos) -> FastAPI:
             resposta.headers.setdefault(nome, valor)
         return resposta
 
-    for modulo in (auth, eu, mercado, diario, admin, sombra, publico, aprender, treino):
+    for modulo in (auth, eu, mercado, alertas, diario, admin, sombra, ia, publico, aprender, treino):
         app.include_router(modulo.rotas)
+    # Negócio (Fase 13): site público, cadastro, pagamentos, admin de negócio.
+    for router in (
+        site.rotas,
+        cadastro.rotas,
+        cadastro.rotas_eu,
+        pagamentos.rotas,
+        negocio_admin.rotas,
+    ):
+        app.include_router(router)
     app.add_api_websocket_route("/api/ws", rota_ws)
     return app

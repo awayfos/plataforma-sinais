@@ -1,0 +1,76 @@
+name: Vantagem 15m
+
+# Fase 6d: walk-forward de 15m/30m com derivativos, entrada na janela, meta-rotulagem, radar e busca
+# de indicadores (pré-registro: docs/laboratorio/2026-11-29-vantagem-15m-pre-registro.md). Um job por
+# ativo grava as operações como artefato interno; o job de consolidação junta os dois e imprime o
+# relatório no log. Disparo manual. Confirmatória (a partir de ~2027-05-16): argumentos
+# "--inicio 2026-04 --fim 2027-04 --novos-desde 2026-11" e extra_ativo "--congelar=".
+on:
+  workflow_dispatch:
+    inputs:
+      argumentos:
+        description: "Argumentos comuns (ex.: --inicio 2024-11 --fim 2026-10)"
+        default: "--inicio 2024-11 --fim 2026-10"
+      extra_ativo:
+        description: "Argumentos só do job de ativo (ex.: --congelar 2026-11)"
+        default: "--congelar 2026-11"
+
+env:
+  ARGUMENTOS: ${{ inputs.argumentos }}
+  EXTRA_ATIVO: ${{ inputs.extra_ativo }}
+
+jobs:
+  ativo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        ativo: [BTCUSDT, ETHUSDT]
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - run: uv sync
+      - name: Walk-forward do ativo
+        env:
+          ATIVO: ${{ matrix.ativo }}
+        run: |
+          # shellcheck disable=SC2086 # divisão em palavras intencional
+          /usr/bin/time -v uv run python -m sinais.vantagem.executar ativo --ativo "$ATIVO" \
+            $ARGUMENTOS $EXTRA_ATIVO --saida "saida-$ATIVO" 2>&1 | tee "execucao-$ATIVO.log"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vantagem-${{ matrix.ativo }}
+          path: backend/saida-${{ matrix.ativo }}/
+          retention-days: 7
+
+  consolidar:
+    needs: ativo
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - run: uv sync
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: vantagem-*
+          path: backend/entradas
+      - name: Relatório
+        run: |
+          # shellcheck disable=SC2086
+          /usr/bin/time -v uv run python -m sinais.vantagem.executar consolidar \
+            --entrada entradas/vantagem-BTCUSDT entradas/vantagem-ETHUSDT $ARGUMENTOS \
+            --saida relatorio 2>&1 | tee relatorio.log

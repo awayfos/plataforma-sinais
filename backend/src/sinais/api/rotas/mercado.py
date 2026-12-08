@@ -3,27 +3,38 @@
 from __future__ import annotations
 
 import json
+from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Query
 
+from sinais.analise.camadas import montar_camadas_tempo
 from sinais.api import esquemas as e
 from sinais.api import esquemas_operacoes as eo
 from sinais.api.dependencias import Assinante, Svc
 from sinais.api.erros import RESPOSTAS_ERRO
 from sinais.api.servicos import NOMES_ATIVOS, Servicos
 from sinais.api.sinais_ao_vivo import EXPIRACOES, sinais_para
+from sinais.api.ticker import JANELA_MINUTOS, ticker_24h
 from sinais.api.visoes import candle_saida
 from sinais.api.visoes_operacoes import sinal_ao_vivo, sinal_historico
-from sinais.contas.autorizacao import ativos_permitidos, expiracoes_permitidas, pode_ver_ativo
+from sinais.contas.autorizacao import (
+    ativos_permitidos,
+    expiracoes_permitidas,
+    pode_modo_avancado,
+    pode_ver_ativo,
+)
 from sinais.contas.contexto import Contexto
 from sinais.contas.servico import ErroConta
 from sinais.core.calendario import calendario_para
 from sinais.core.dominio import ROTULOS_EXPIRACAO, TempoGrafico
 from sinais.operacoes.modelos import PUBLICO
+from sinais.situacoes.ao_vivo import AVISO as AVISO_SITUACOES
 
 rotas = APIRouter(prefix="/api", tags=["mercado"], responses=RESPOSTAS_ERRO)
 LIMITE_CANDLES = 1500
+#: Períodos do tempo gráfico usados para calcular as camadas (janela da análise por tempo).
+PERIODOS_CAMADAS = 300
 
 Simbolo = Annotated[str, Query(min_length=1, max_length=32)]
 
@@ -44,6 +55,8 @@ async def ativos(ctx: Assinante, s: Svc) -> list[e.Ativo]:
             nome=NOMES_ATIVOS.get(a.simbolo, a.simbolo),
             classe=a.classe.value,
             aberto=calendario_para(a).aberto(ctx.agora),
+            precisao_preco=a.precisao_preco,
+            tick=e.decimal_texto(Decimal(1).scaleb(-a.precisao_preco)),
         )
         for a in s.ativos
         if pode_ver_ativo(ctx, a.simbolo)
@@ -63,7 +76,23 @@ async def candles(
     lista = await s.mercado.candles(
         simbolo, TempoGrafico(tg), ate if ate is not None else ctx.agora, limite, ctx.agora
     )
-    return [candle_saida(c) for c in lista]
+    return [candle_saida(v.candle, v.minutos) for v in lista]
+
+
+@rotas.get("/ticker24h", response_model=e.Ticker24h, responses={404: {"model": e.RespostaErro}})
+async def ticker24h(ctx: Assinante, s: Svc, simbolo: Simbolo) -> e.Ticker24h:
+    """Estatísticas de 24 h (máxima, mínima, volume, variação). Ao vivo: canal ``ticker:SIMB``."""
+    exigir_ativo(ctx, s, simbolo)
+    dados = s.velas.ticker(simbolo) if s.velas is not None else None
+    if dados is None:
+        # Sem velas ao vivo (ou sem negócio ainda): só os 1m fechados do banco.
+        lista = await s.mercado.candles(
+            simbolo, TempoGrafico.M1, ctx.agora, JANELA_MINUTOS, ctx.agora
+        )
+        dados = ticker_24h(simbolo, [v.candle for v in lista], None, ctx.agora)
+    if dados is None:
+        raise ErroConta(404, "ticker_indisponivel", "Sem negócios nas últimas 24 h.")
+    return e.Ticker24h.model_validate(dados)
 
 
 @rotas.get("/analise", response_model=e.Analise, responses={404: {"model": e.RespostaErro}})
@@ -75,6 +104,42 @@ async def analise(ctx: Assinante, s: Svc, simbolo: Simbolo) -> e.Analise:
             404, "analise_indisponivel", "Análise ainda não disponível para este ativo."
         )
     return e.Analise.model_validate(json.loads(texto))
+
+
+@rotas.get("/camadas", response_model=e.Camadas)
+async def camadas(
+    ctx: Assinante, s: Svc, simbolo: Simbolo, tg: e.TempoGraficoRotulo = "1m"
+) -> e.Camadas:
+    """Camadas do gráfico (pivôs, BOS/CHoCH, zonas, regimes) calculadas no tempo gráfico ``tg``.
+
+    Usa só períodos encerrados do próprio ``tg`` (causal): os instantes devolvidos são aberturas de
+    candles desse tempo, então caem nas barras do gráfico em 1h, 1d etc.
+    """
+    exigir_ativo(ctx, s, simbolo)
+    lista = await s.mercado.candles(
+        simbolo, TempoGrafico(tg), ctx.agora, PERIODOS_CAMADAS, ctx.agora
+    )
+    casas = next((a.precisao_preco for a in s.ativos if a.simbolo == simbolo), 2)
+    return montar_camadas_tempo([v.candle for v in lista], ctx.agora, casas)
+
+
+@rotas.get(
+    "/situacoes",
+    response_model=e.SituacoesAgora,
+    responses={403: {"model": e.RespostaErro}},
+)
+async def situacoes(ctx: Assinante, s: Svc, simbolo: Simbolo) -> e.SituacoesAgora:
+    """Situações detectadas agora (S1–S8), descritivas, com o histórico fora da amostra (Fase 6c,
+    não validado). Só planos com modo avançado. Ao vivo: canal ``situacoes:SIMB``."""
+    exigir_ativo(ctx, s, simbolo)
+    if not pode_modo_avancado(ctx):
+        raise ErroConta(
+            403, "recurso_nao_incluido", "As situações não estão incluídas no seu plano."
+        )
+    texto = await s.situacoes.obter(simbolo)
+    if texto is None:
+        return e.SituacoesAgora(simbolo=simbolo, t=ctx.agora, itens=[], aviso=AVISO_SITUACOES)
+    return e.SituacoesAgora.model_validate(json.loads(texto))
 
 
 JANELA_ATIVOS_MS = 2 * 3_600_000  # sinal público mais longo: 1 h + janela de compra

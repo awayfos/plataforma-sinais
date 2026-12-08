@@ -13,19 +13,28 @@ export function numero(v: string | number): number {
   return typeof v === "number" ? v : Number(v);
 }
 
-/** O Brasil não tem horário de verão desde 2019: o eixo intradiário mostra UTC−3 (Brasília). */
-const DESLOCAMENTO_BRASILIA_S = -3 * 3600;
-
 /** Tempos gráficos cujas barras representam um dia ou mais (abrem 00:00 UTC). */
 export const TEMPOS_DIARIOS: readonly TempoGrafico[] = ["1d", "1w"];
 
 /**
- * Instante (s) usado no eixo do gráfico. Intradiário: deslocado para Brasília. Diário e semanal: sem
- * deslocamento, senão a barra de 00:00 UTC apareceria às 21:00 do dia anterior.
+ * Instante (s) usado no eixo do gráfico: o próprio UTC, em todos os tempos gráficos. O fuso (Brasília no
+ * intradiário, a data UTC no diário/semanal, como a Binance) fica só nos rótulos (lib/grafico/fuso.ts), então
+ * dados, marcações de sinais e desenhos usam o mesmo instante sem deslocar nada (B11).
+ * `tempo` fica na assinatura para os chamadores não dependerem dessa regra.
  */
-export function tempoDoGrafico(ms: number, tempo: TempoGrafico): number {
-  const s = Math.floor(ms / 1000);
-  return TEMPOS_DIARIOS.includes(tempo) ? s : s + DESLOCAMENTO_BRASILIA_S;
+export function tempoDoGrafico(ms: number, tempo?: TempoGrafico): number {
+  void tempo;
+  return Math.floor(ms / 1000);
+}
+
+/** Segunda-feira 1970-01-05 00:00 UTC: a semana da Binance começa na segunda. */
+const SEGUNDA_MS = 4 * 86_400_000;
+
+/** Abertura da barra que contém `ms` (semana na segunda 00:00 UTC; os demais múltiplos da duração). */
+export function aberturaBarra(ms: number, tempo: TempoGrafico): number {
+  const d = DURACAO[tempo];
+  const base = tempo === "1w" ? SEGUNDA_MS : 0;
+  return ms - ((((ms - base) % d) + d) % d);
 }
 
 /** Candle da legenda: o do cursor se for da série exibida; senão, o último. */

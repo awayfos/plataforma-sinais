@@ -1,5 +1,5 @@
 """Educação no PostgreSQL real: progresso, certificados e treino isolados por usuário; a
-migração 0004 desce e sobe; as restrições do esquema valem no banco."""
+migração 0009 desce e sobe; as restrições do esquema valem no banco."""
 
 import asyncio
 from decimal import Decimal
@@ -122,7 +122,7 @@ def test_limites_do_historico_com_banco_real() -> None:
     asyncio.run(caso())
 
 
-def test_migracao_0004_desce_para_0003_e_sobe() -> None:
+def test_migracao_0009_desce_para_0008_e_sobe() -> None:
     url = migrar(exigir_db())
     cfg = Config(str(RAIZ / "alembic.ini"))
     cfg.set_main_option("script_location", str(RAIZ / "migracoes"))
@@ -140,7 +140,7 @@ def test_migracao_0004_desce_para_0003_e_sobe() -> None:
 
     novas = {"aprender_progresso", "aprender_certificados", "treino_rodadas"}
     assert novas <= asyncio.run(tabelas())
-    command.downgrade(cfg, "0003")
+    command.downgrade(cfg, "0008")
     restantes = asyncio.run(tabelas())
     assert not novas & restantes and "usuarios" in restantes
     command.upgrade(cfg, "head")

@@ -13,31 +13,66 @@ import {
   type ISeriesMarkersPluginApi,
   type IPriceLine,
   type ISeriesApi,
+  type Logical,
+  type LogicalRange,
   type MouseEventParams,
   type SeriesType,
   type Time,
   type UTCTimestamp,
 } from "lightweight-charts";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type Ref } from "react";
 import { AgrupadorQuadros } from "@/lib/agrupador";
-import type { Candle, CandleAoVivo, Desenho, IndicadoresGrafico, TempoGrafico } from "@/lib/api/tipos";
-import { TEMPOS_DIARIOS, duracaoTempo, legendaVisivel, numero, proximoFechamento, tempoDoGrafico } from "@/lib/candles";
-import { formatarContagemVela, formatarPreco } from "@/lib/formato";
+import type { Ancora, Candle, CandleAoVivo, Desenho, IndicadoresGrafico, TempoGrafico } from "@/lib/api/tipos";
+import { TEMPOS_DIARIOS, aberturaBarra, duracaoTempo, numero, proximoFechamento, tempoDoGrafico } from "@/lib/candles";
+import { formatarContagemVela } from "@/lib/formato";
+import { CONFIG_PADRAO, rotulos, type ConfigIndicadores } from "@/lib/grafico/configIndicadores";
+import {
+  PONTOS,
+  arredondarPreco,
+  criarDesenho,
+  distanciaAoSegmento,
+  moverDesenho,
+  type Ferramenta,
+  type Ponto,
+} from "@/lib/grafico/desenhos";
+import {
+  deslocarFaixa,
+  faixaInicial,
+  faixaTempoReal,
+  foraDoTempoReal,
+  precisaHistorico,
+  zoomFaixa,
+  type Faixa,
+} from "@/lib/grafico/enquadramento";
+import { criarFormatadorPreco, formatoPrecoSerie, formatoVolumeSerie } from "@/lib/grafico/formatoPreco";
+import { rotuloCursor, rotuloMarca } from "@/lib/grafico/fuso";
+import { CarregadorHistorico } from "@/lib/grafico/historico";
+import { modoCursor, precoMagneticoProximo } from "@/lib/grafico/ima";
+import { acharLacunas } from "@/lib/grafico/lacunas";
+import { Loja } from "@/lib/grafico/loja";
+import { barraEAnterior, resumoLegenda, type ResumoLegenda } from "@/lib/grafico/legenda";
 import type { CandleNumerico, Serie } from "@/lib/indicadores";
 import { IndicadoresIncrementais } from "@/lib/indicadoresIncrementais";
+import type { Marcacoes } from "@/lib/marcadores";
 import { publicarPreco } from "@/lib/precos";
 import { agoraServidor } from "@/lib/relogio";
 import { SerieAoVivo } from "@/lib/serieAoVivo";
 import type { Canal } from "@/lib/ws/cliente";
 import { useCanal } from "@/lib/ws/ProvedorTempoReal";
-import type { Marcacoes } from "@/lib/marcadores";
+import { LegendaGrafico, type ValorIndicador } from "./LegendaGrafico";
+import { PrimitivaDesenhos } from "./primitivaDesenhos";
 import { PrimitivaVerticais } from "./primitivaVerticais";
 import { PrimitivaZonas } from "./primitivaZona";
+import { PrimitivaCamadas } from "./primitivaCamadas";
+import { VISIBILIDADE_PADRAO, type CamadasAnalise, type VisibilidadeCamadas } from "@/lib/hud/camadas";
+import type { TemaHud, TipoGrafico } from "@/lib/hud/layout";
+import { inicioDoPeriodo, type Periodo } from "@/lib/hud/periodos";
+import { coresCamadas, coresDoTema } from "@/lib/hud/tema";
 
-export type Ferramenta = "cursor" | "linha" | "zona";
+export type { Ferramenta } from "@/lib/grafico/desenhos";
 type CanalCandles = Extract<Canal, `candles:${string}`>;
 
-const paraTempo = (ms: number, tempo: TempoGrafico) => tempoDoGrafico(ms, tempo) as UTCTimestamp;
+const paraTempo = (ms: number) => tempoDoGrafico(ms) as UTCTimestamp;
 
 const COR = {
   fundo: "#0a0d12",
@@ -51,6 +86,15 @@ const COR = {
   roxo: "#b48cf2",
   cinza: "rgba(163, 172, 186, 0.55)",
 };
+/** Pixels de tolerância para pegar um desenho com o mouse. */
+const RAIO_SELECAO = 6;
+/** Lacunas marcadas no gráfico (as mais recentes). */
+const MAX_LACUNAS = 50;
+
+/** PriceScaleMode do lightweight-charts (Normal, Logarithmic, Percentage). */
+const MODO_NORMAL = 0;
+const MODO_LOG = 1;
+const MODO_PORCENTAGEM = 2;
 
 function novoId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -64,8 +108,12 @@ function numerico(k: Candle): CandleNumerico {
   return { t: k.t, h: numero(k.h), l: numero(k.l), c: numero(k.c), v: numero(k.v) };
 }
 
+/** Barra parcial (faltaram minutos de coleta) sai vazada, para não passar por barra completa. */
 function barra(k: Candle, time: UTCTimestamp) {
-  return { time, open: numero(k.o), high: numero(k.h), low: numero(k.l), close: numero(k.c) };
+  const b = { time, open: numero(k.o), high: numero(k.h), low: numero(k.l), close: numero(k.c) };
+  if (!k.parcial) return b;
+  const cor = b.close >= b.open ? COR.alta : COR.baixa;
+  return { ...b, color: "rgba(0, 0, 0, 0)", borderColor: cor, wickColor: cor };
 }
 
 function barraVolume(k: Candle, time: UTCTimestamp) {
@@ -133,30 +181,72 @@ function atualizarIndicadores(
 }
 
 const SEM_ROTULO = { lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false } as const;
+const SEM_MARCACOES: Marcacoes = { marcadores: [], linhasEntrada: [], verticais: [] };
+
+/** Ações imperativas que o HUD pede ao gráfico (barra do gráfico e períodos). */
+export interface AcoesGrafico {
+  /** Imagem do gráfico (para baixar como PNG); `null` se ainda não existe. */
+  capturar(): HTMLCanvasElement | null;
+  /** Enquadra o período (1D … Tudo) terminando na última barra. */
+  periodo(p: Periodo): void;
+}
 
 export function Grafico({
+  ref,
+  camadas = null,
+  visibilidadeCamadas = VISIBILIDADE_PADRAO,
+  tema = "escuro",
+  tipo = "velas",
+  log = false,
+  porcentagem = false,
   candles,
   canal,
   tempo,
+  casas = 2,
   indicadores,
+  config = CONFIG_PADRAO,
   paineis,
   desenhos,
   ferramenta,
+  ima = false,
   aoCriarDesenho,
+  aoMudarDesenhos,
+  aoTerminarDesenho,
+  buscarHistorico,
   rotulo,
   marcacoes,
 }: {
+  ref?: Ref<AcoesGrafico>;
+  /** Camadas da análise do backend (zonas, BOS/CHoCH, pivôs, regimes) e quais estão ligadas. */
+  camadas?: CamadasAnalise | null;
+  visibilidadeCamadas?: VisibilidadeCamadas;
+  tema?: TemaHud;
+  tipo?: TipoGrafico;
+  log?: boolean;
+  porcentagem?: boolean;
   /** Histórico fechado (REST). Os ticks ao vivo chegam pelo canal e são aplicados direto no gráfico. */
   candles: Candle[];
   /** `candles:SIMB:tg` da série exibida (também identifica a série para a legenda). */
   canal: CanalCandles | null;
   tempo: TempoGrafico;
+  /** Casas decimais do preço do ativo (eixo, legenda, desenhos). */
+  casas?: number;
   indicadores: IndicadoresGrafico;
+  /** Períodos e cores dos indicadores. */
+  config?: ConfigIndicadores;
   /** RSI e MACD em painéis próprios (modo Avançado). */
   paineis: boolean;
   desenhos: Desenho[];
   ferramenta: Ferramenta;
+  /** Cursor e cliques de desenho grudam no OHLC da barra. */
+  ima?: boolean;
   aoCriarDesenho: (d: Desenho) => void;
+  /** Lista nova depois de mover ou apagar um desenho no gráfico (Delete). */
+  aoMudarDesenhos?: (lista: Desenho[]) => void;
+  /** Desenho concluído: o Terminal volta para o cursor. */
+  aoTerminarDesenho?: () => void;
+  /** Página anterior (REST com `ate`) para o histórico infinito. */
+  buscarHistorico?: (ate: number, sinal: AbortSignal) => Promise<Candle[]>;
   rotulo: string;
   /** Sinais no gráfico: entrada (candle e preço), vencimento e resultado. */
   marcacoes?: Marcacoes;
@@ -167,6 +257,8 @@ export function Grafico({
   const velas = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const volume = useRef<ISeriesApi<"Histogram"> | null>(null);
   const zonas = useRef<PrimitivaZonas | null>(null);
+  const camadasPrim = useRef<PrimitivaCamadas | null>(null);
+  const ancorados = useRef<PrimitivaDesenhos | null>(null);
   const linhas = useRef<IPriceLine[]>([]);
   const linhasEntrada = useRef<IPriceLine[]>([]);
   const marcas = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
@@ -174,47 +266,56 @@ export function Grafico({
   const linhaPreco = useRef<IPriceLine | null>(null);
   const ind = useRef<SeriesIndicadores>({ lista: [] });
   const agrupador = useRef<AgrupadorQuadros<{ canal: string; tick: CandleAoVivo }> | null>(null);
-  const canalCarregado = useRef<string | null>(null);
-  const focoRef = useRef<{ chave: string; candle: Candle } | null>(null);
-  const legenda = useRef<{ o: HTMLSpanElement | null; h: HTMLSpanElement | null; l: HTMLSpanElement | null; c: HTMLSpanElement | null }>({
-    o: null,
-    h: null,
-    l: null,
-    c: null,
-  });
+  const canalEnquadrado = useRef<string | null>(null);
+  const focoRef = useRef<number | null>(null);
   const canalRef = useRef(canal);
   const tempoRef = useRef(tempo);
+  const casasRef = useRef(casas);
   const ferramentaRef = useRef(ferramenta);
+  const imaRef = useRef(ima);
+  const desenhosRef = useRef(desenhos);
+  const marcacoesRef = useRef(marcacoes ?? SEM_MARCACOES);
   const aoCriarRef = useRef(aoCriarDesenho);
-  const pendenteRef = useRef<number | null>(null);
-  const [pendente, setPendente] = useState<number | null>(null);
+  const aoMudarRef = useRef(aoMudarDesenhos);
+  const aoTerminarRef = useRef(aoTerminarDesenho);
+  const buscarRef = useRef(buscarHistorico);
+  const pontosRef = useRef<Ancora[]>([]);
+  const selecionadoRef = useRef<string | null>(null);
+  const historicoRef = useRef<CarregadorHistorico | null>(null);
+  // Estado que o gráfico (imperativo) publica: sem setState dentro de efeitos.
+  const [lojaLegenda] = useState(() => new Loja<{ resumo: ResumoLegenda | null; indice: number | null }>({ resumo: null, indice: null }));
+  const [lojaPendente] = useState(() => new Loja<Ancora | null>(null));
+  const legenda = useSyncExternalStore(lojaLegenda.assinar, lojaLegenda.ler, lojaLegenda.ler);
+  const pendente = useSyncExternalStore(lojaPendente.assinar, lojaPendente.ler, lojaPendente.ler);
+  const [tempoReal, setTempoReal] = useState(true);
+  const [carregandoHistorico, setCarregandoHistorico] = useState(false);
   const [serie] = useState(() => new SerieAoVivo());
-  const [inc] = useState(() => new IndicadoresIncrementais());
+  const [inc] = useState(() => new IndicadoresIncrementais(config));
   const diario = TEMPOS_DIARIOS.includes(tempo);
+  const formatar = useMemo(() => criarFormatadorPreco(casas), [casas]);
 
   useEffect(() => {
     canalRef.current = canal;
     tempoRef.current = tempo;
     ferramentaRef.current = ferramenta;
+    imaRef.current = ima;
+    casasRef.current = casas;
+    desenhosRef.current = desenhos;
+    marcacoesRef.current = marcacoes ?? SEM_MARCACOES;
     aoCriarRef.current = aoCriarDesenho;
-    if (ferramenta !== "zona") pendenteRef.current = null;
+    aoMudarRef.current = aoMudarDesenhos;
+    aoTerminarRef.current = aoTerminarDesenho;
+    buscarRef.current = buscarHistorico;
   });
 
-  /** Legenda OHLC: candle do cursor (se for desta série) ou o último. Escrita direto no DOM. */
-  function desenharLegenda() {
-    const k = legendaVisivel(focoRef.current, canalRef.current ?? "", serie.candles);
-    const cor = !k || numero(k.c) >= numero(k.o) ? "text-alta" : "text-baixa";
-    const l = legenda.current;
-    for (const [campo, el] of [
-      ["o", l.o],
-      ["h", l.h],
-      ["l", l.l],
-      ["c", l.c],
-    ] as const) {
-      if (!el) continue;
-      el.textContent = k ? formatarPreco(k[campo]) : "—";
-      el.className = cor;
-    }
+  /** Legenda: barra do cursor (se houver) ou a última, com a anterior para a variação. Só re-renderiza ela. */
+  function atualizarLegenda() {
+    const lista = serie.candles;
+    const achado = focoRef.current !== null ? barraEAnterior(lista, focoRef.current) : null;
+    const k = achado?.k ?? lista.at(-1) ?? null;
+    const anterior = achado ? achado.anterior : (lista.at(-2) ?? null);
+    const indice = achado ? lista.indexOf(achado.k) : lista.length - 1;
+    lojaLegenda.definir({ resumo: resumoLegenda(k, anterior), indice: k ? indice : null });
   }
 
   /** Rótulo do último preço no eixo: cor da barra (alta/baixa) e contagem até o fechamento. */
@@ -234,33 +335,61 @@ export function Grafico({
     }
   }
 
-  /** Depois de qualquer mudança na última barra: preço, legenda, atributos para testes e preço ao vivo. */
+  /** Marcações dos sinais + lacunas de coleta (linhas verticais tracejadas). */
+  function desenharVerticais() {
+    const cores = { alta: COR.alta, baixa: COR.baixa, neutro: COR.texto, ouro: COR.ouro } as const;
+    const m = marcacoesRef.current;
+    const dur = duracaoTempo(tempoRef.current);
+    const lacunas = acharLacunas(serie.candles, dur)
+      .slice(-MAX_LACUNAS)
+      .map((l) => ({ time: paraTempo(l.antes), rotulo: `Lacuna: ${l.periodos} ${l.periodos === 1 ? "barra" : "barras"}`, cor: COR.texto }));
+    verticais.current?.definir([...m.verticais.map((x) => ({ time: x.time, rotulo: x.rotulo, cor: cores[x.cor] })), ...lacunas]);
+  }
+
+  /** Depois de qualquer mudança na série: preço, legenda, atributos para testes e preço ao vivo. */
   function aposMudanca() {
     const ultimo = serie.candles.at(-1);
     atualizarRotuloPreco();
-    desenharLegenda();
+    atualizarLegenda();
     const el = raiz.current;
     if (el) {
       el.dataset.barras = String(serie.candles.length);
       el.dataset.ultimoFechamento = ultimo?.c ?? "";
+      const v = velas.current;
+      // O texto que o eixo de preço mostra para o último preço (formatador da própria série).
+      el.dataset.rotuloPreco = v && ultimo ? v.priceFormatter().format(numero(ultimo.c)) : "";
     }
     const simbolo = serie.canal?.split(":")[1];
     if (simbolo && ultimo) publicarPreco(simbolo, ultimo.c);
   }
 
+  /** Recarrega todas as séries a partir de `serie.candles` (histórico novo ou páginas antigas). */
+  function recarregarSeries() {
+    const v = velas.current;
+    const vol = volume.current;
+    if (!v || !vol) return;
+    const tempos = serie.candles.map((k) => paraTempo(k.t));
+    v.setData(serie.candles.map((k, i) => barra(k, tempos[i]!)));
+    vol.setData(serie.candles.map((k, i) => barraVolume(k, tempos[i]!)));
+    inc.carregar(serie.candles.map(numerico));
+    preencherIndicadores(ind.current, inc, tempos);
+    desenharVerticais();
+  }
+
   /**
    * Um quadro de ticks: aplica na série e atualiza só as barras tocadas, em ordem de tempo. Uma barra anterior
-   * à última (1m oficial atrasado) usa a atualização histórica do gráfico, e os indicadores são reescritos
+   * à última (oficial atrasado) usa a atualização histórica do gráfico, e os indicadores são reescritos
    * dela até o fim (dependem das barras anteriores).
    */
   function descarregar(itens: { canal: string; tick: CandleAoVivo }[]) {
     const v = velas.current;
     const vol = volume.current;
     if (!v || !vol) return;
+    const n0 = serie.candles.length;
     const tocados = serie.aplicarLote(itens);
     if (tocados.length === 0) return;
     const ultimo = serie.candles.length - 1;
-    const tempos = (i: number) => paraTempo(serie.candles[i]!.t, tempoRef.current);
+    const tempos = (i: number) => paraTempo(serie.candles[i]!.t);
     let desde = Infinity;
     for (const i of tocados) {
       const k = serie.candles[i]!;
@@ -270,7 +399,86 @@ export function Grafico({
       desde = Math.min(desde, inc.aplicar(numerico(k)).desde);
     }
     for (let i = desde; i <= ultimo; i++) atualizarIndicadores(ind.current, inc, i, tempos(i), i < ultimo);
+    if (serie.candles.length !== n0) desenharVerticais();
     aposMudanca();
+  }
+
+  /** Âncora (tempo da barra, preço) de um ponto do gráfico; com ímã, o preço gruda no OHLC da barra. */
+  function ancoraEm(p: Ponto): Ancora | null {
+    const chart = grafico.current;
+    const v = velas.current;
+    if (!chart || !v) return null;
+    const bruto = v.coordinateToPrice(p.y);
+    const preco = bruto === null ? null : arredondarPreco(Number(bruto), casasRef.current);
+    const logico = chart.timeScale().coordinateToLogical(p.x);
+    if (preco === null || logico === null) return null;
+    const lista = serie.candles;
+    if (lista.length === 0) return null;
+    const i = Math.round(logico);
+    const dur = duracaoTempo(tempoRef.current);
+    // Fora das barras carregadas (à direita, no futuro): extrapola pelo período.
+    const t = i < lista.length ? lista[Math.max(0, i)]!.t : lista.at(-1)!.t + (i - lista.length + 1) * dur;
+    let valor = preco;
+    const k = lista[i];
+    if (imaRef.current && k) {
+      valor = precoMagneticoProximo(valor, p.y, { o: numero(k.o), h: numero(k.h), l: numero(k.l), c: numero(k.c) }, (x) =>
+        v.priceToCoordinate(x),
+      );
+    }
+    return { t: aberturaBarra(t, tempoRef.current), preco: arredondarPreco(valor, casasRef.current) };
+  }
+
+  /** Coordenada x de um instante, mesmo fora das barras carregadas (extrapolação pelo período). */
+  function xDoTempo(t: number): number | null {
+    const chart = grafico.current;
+    const lista = serie.candles;
+    if (!chart || lista.length === 0) return null;
+    const dur = duracaoTempo(tempoRef.current);
+    let lo = 0;
+    let hi = lista.length - 1;
+    let logico: number;
+    if (t <= lista[0]!.t) logico = (t - lista[0]!.t) / dur;
+    else if (t >= lista[hi]!.t) logico = hi + (t - lista[hi]!.t) / dur;
+    else {
+      while (hi - lo > 1) {
+        const m = (lo + hi) >> 1;
+        if (lista[m]!.t <= t) lo = m;
+        else hi = m;
+      }
+      const a = lista[lo]!.t;
+      const b = lista[hi]!.t;
+      logico = lo + (t - a) / (b - a);
+    }
+    return chart.timeScale().logicalToCoordinate(logico as Logical);
+  }
+
+  /** Desenho mais perto do ponto (tolerância de alguns pixels). */
+  function desenhoEm(p: Ponto): Desenho | null {
+    const v = velas.current;
+    const prim = ancorados.current;
+    const el = caixa.current;
+    if (!v || !el) return null;
+    let melhor: { d: Desenho; dist: number } | null = null;
+    for (const d of desenhosRef.current) {
+      let dist = Infinity;
+      if (d.tipo === "linha") {
+        const y = v.priceToCoordinate(d.preco);
+        if (y !== null) dist = Math.abs(y - p.y);
+      } else if (d.tipo === "zona") {
+        const y1 = v.priceToCoordinate(d.de);
+        const y2 = v.priceToCoordinate(d.ate);
+        if (y1 !== null && y2 !== null) dist = Math.min(Math.abs(y1 - p.y), Math.abs(y2 - p.y));
+      } else if (prim) {
+        const s = prim.segmento(d, el.clientWidth);
+        if (s) dist = distanciaAoSegmento(p, s);
+      }
+      if (dist <= RAIO_SELECAO && (!melhor || dist < melhor.dist)) melhor = { d, dist };
+    }
+    return melhor?.d ?? null;
+  }
+
+  function redesenharAncorados(rascunho: Desenho | null = null) {
+    ancorados.current?.definir(desenhosRef.current, rascunho, selecionadoRef.current);
   }
 
   // Criação do gráfico (uma vez).
@@ -289,13 +497,19 @@ export function Grafico({
       },
       grid: { vertLines: { color: COR.grade }, horzLines: { color: COR.grade } },
       crosshair: {
-        mode: CrosshairMode.Normal,
+        mode: modoCursor(imaRef.current) === 3 ? CrosshairMode.MagnetOHLC : CrosshairMode.Normal,
         vertLine: { color: "#3a4556", labelBackgroundColor: "#283241" },
         horzLine: { color: "#3a4556", labelBackgroundColor: "#283241" },
       },
       rightPriceScale: { borderColor: COR.borda },
-      timeScale: { borderColor: COR.borda, timeVisible: true, secondsVisible: false, rightOffset: 6 },
-      localization: { locale: "pt-BR" },
+      timeScale: {
+        borderColor: COR.borda,
+        timeVisible: !TEMPOS_DIARIOS.includes(tempoRef.current),
+        secondsVisible: false,
+        rightOffset: 6,
+        tickMarkFormatter: (time: Time, tipo: number) => rotuloMarca(time as number, tipo, tempoRef.current),
+      },
+      localization: { locale: "pt-BR", timeFormatter: (time: Time) => rotuloCursor(time as number, tempoRef.current) },
     });
     const v = chart.addSeries(CandlestickSeries, {
       upColor: COR.alta,
@@ -306,9 +520,12 @@ export function Grafico({
       // Linha e rótulo do último preço são desenhados por nós (cor da barra + contagem até o fechamento).
       lastValueVisible: false,
       priceLineVisible: false,
+      priceFormat: formatoPrecoSerie(casas),
     });
+    // Volume nos 18% de baixo; as velas ficam acima dele (B9).
+    v.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.22 } });
     const vol = chart.addSeries(HistogramSeries, {
-      priceFormat: { type: "volume" },
+      priceFormat: formatoVolumeSerie(),
       priceScaleId: "volume",
       lastValueVisible: false,
       priceLineVisible: false,
@@ -316,41 +533,106 @@ export function Grafico({
     vol.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
     const z = new PrimitivaZonas();
     v.attachPrimitive(z);
+    const cam = new PrimitivaCamadas();
+    v.attachPrimitive(cam);
+    camadasPrim.current = cam;
     const vert = new PrimitivaVerticais();
     v.attachPrimitive(vert);
+    const anc = new PrimitivaDesenhos((t) => xDoTempo(t));
+    v.attachPrimitive(anc);
     verticais.current = vert;
+    ancorados.current = anc;
     marcas.current = createSeriesMarkers(v, []);
 
-
     const clique = (p: MouseEventParams<Time>) => {
+      if (!p.point) return;
       const modo = ferramentaRef.current;
-      if (modo === "cursor" || !p.point) return;
-      const preco = v.coordinateToPrice(p.point.y);
-      if (preco === null) return;
-      const valor = Number(preco);
-      if (modo === "linha") {
-        aoCriarRef.current({ id: novoId(), tipo: "linha", preco: valor });
-      } else if (pendenteRef.current === null) {
-        pendenteRef.current = valor;
-        setPendente(valor);
-      } else {
-        const inicio = pendenteRef.current;
-        pendenteRef.current = null;
-        setPendente(null);
-        aoCriarRef.current({ id: novoId(), tipo: "zona", de: Math.min(inicio, valor), ate: Math.max(inicio, valor) });
+      if (modo === "cursor") {
+        // Seleciona (ou solta) um desenho; Delete apaga o selecionado.
+        const d = desenhoEm(p.point);
+        selecionadoRef.current = d?.id ?? null;
+        aplicarDesenhosNoGrafico();
+        return;
+      }
+      const a = ancoraEm(p.point);
+      if (!a) return;
+      const pontos = [...pontosRef.current, a];
+      if (pontos.length < PONTOS[modo]) {
+        pontosRef.current = pontos;
+        lojaPendente.definir(a);
+        return;
+      }
+      pontosRef.current = [];
+      lojaPendente.definir(null);
+      redesenharAncorados();
+      const d = criarDesenho(modo, novoId(), pontos);
+      if (d) {
+        aoCriarRef.current(d);
+        aoTerminarRef.current?.();
       }
     };
-    const porTempo = (time: Time | undefined) => {
-      if (time === undefined) return undefined;
-      return serie.candles.find((k) => paraTempo(k.t, tempoRef.current) === (time as number));
-    };
     const mover = (p: MouseEventParams<Time>) => {
-      const candle = porTempo(p.time);
-      focoRef.current = candle ? { chave: canalRef.current ?? "", candle } : null;
-      desenharLegenda();
+      focoRef.current = p.time === undefined ? null : (p.time as number) * 1000;
+      atualizarLegenda();
+      // Rascunho do desenho de 2 pontos acompanha o mouse.
+      const modo = ferramentaRef.current;
+      const primeiro = pontosRef.current[0];
+      if (primeiro && p.point && (modo === "tendencia" || modo === "raio")) {
+        const b = ancoraEm(p.point);
+        if (b) redesenharAncorados({ id: "rascunho", tipo: modo, a: primeiro, b });
+      }
     };
+    const aoMudarFaixa = (r: LogicalRange | null) => {
+      if (!r) return;
+      const n = serie.candles.length;
+      const el2 = raiz.current;
+      if (el2) {
+        el2.dataset.faixaDe = r.from.toFixed(2);
+        el2.dataset.faixaAte = r.to.toFixed(2);
+        el2.dataset.largura = String(chart.timeScale().width());
+      }
+      setTempoReal(!foraDoTempoReal(r, n));
+      if (precisaHistorico(r) && buscarRef.current) void carregarAnterior();
+    };
+    historicoRef.current = new CarregadorHistorico((ate, sinal) => buscarRef.current?.(ate, sinal) ?? Promise.resolve([]));
     chart.subscribeClick(clique);
     chart.subscribeCrosshairMove(mover);
+    chart.timeScale().subscribeVisibleLogicalRangeChange(aoMudarFaixa);
+
+    // Arrastar um desenho selecionado (cursor): desliga a rolagem do gráfico durante o arraste.
+    let arraste: { id: string; inicio: Ancora; original: Desenho } | null = null;
+    const ponto = (e: PointerEvent): Ponto => {
+      const r = el.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+    const aoApertar = (e: PointerEvent) => {
+      if (ferramentaRef.current !== "cursor" || !selecionadoRef.current) return;
+      const d = desenhoEm(ponto(e));
+      const inicio = d && d.id === selecionadoRef.current ? ancoraEm(ponto(e)) : null;
+      if (!d || !inicio) return;
+      arraste = { id: d.id, inicio, original: d };
+      chart.applyOptions({ handleScroll: false, handleScale: false });
+    };
+    const aoMoverPonteiro = (e: PointerEvent) => {
+      if (!arraste) return;
+      const a = ancoraEm(ponto(e));
+      if (!a) return;
+      const movido = moverDesenho(arraste.original, a.t - arraste.inicio.t, a.preco - arraste.inicio.preco);
+      desenhosRef.current = desenhosRef.current.map((x) => (x.id === movido.id ? movido : x));
+      aplicarDesenhosNoGrafico();
+    };
+    const aoSoltar = () => {
+      if (!arraste) return;
+      const { id, original } = arraste;
+      arraste = null;
+      chart.applyOptions({ handleScroll: true, handleScale: true });
+      // Clique sem mover (dt = dp = 0): nada mudou, sem passo de desfazer nem salvamento.
+      if (desenhosRef.current.find((x) => x.id === id) === original) return;
+      aoMudarRef.current?.(desenhosRef.current);
+    };
+    el.addEventListener("pointerdown", aoApertar);
+    window.addEventListener("pointermove", aoMoverPonteiro);
+    window.addEventListener("pointerup", aoSoltar);
 
     grafico.current = chart;
     velas.current = v;
@@ -361,6 +643,10 @@ export function Grafico({
     return () => {
       ag.descartar();
       agrupador.current = null;
+      el.removeEventListener("pointerdown", aoApertar);
+      window.removeEventListener("pointermove", aoMoverPonteiro);
+      window.removeEventListener("pointerup", aoSoltar);
+      chart.timeScale().unsubscribeVisibleLogicalRangeChange(aoMudarFaixa);
       chart.unsubscribeClick(clique);
       chart.unsubscribeCrosshairMove(mover);
       chart.remove();
@@ -368,18 +654,50 @@ export function Grafico({
       velas.current = null;
       volume.current = null;
       zonas.current = null;
+      camadasPrim.current = null;
+      ancorados.current = null;
       verticais.current = null;
       marcas.current = null;
       linhasEntrada.current = [];
       linhas.current = [];
       linhaPreco.current = null;
       ind.current = { lista: [] };
-      canalCarregado.current = null;
+      canalEnquadrado.current = null;
+      historicoRef.current?.reiniciar();
+      historicoRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Séries dos indicadores (recriadas quando a seleção muda).
+  /** Página anterior do histórico (borda esquerda perto do começo). */
+  async function carregarAnterior() {
+    const chart = grafico.current;
+    const c = canalRef.current;
+    const historico = historicoRef.current;
+    if (!chart || !c || !historico || historico.carregando || historico.acabou) return;
+    const geracao = historico.geracao;
+    setCarregandoHistorico(true);
+    try {
+      const pagina = await historico.anterior(serie.candles[0]?.t);
+      if (!pagina || canalRef.current !== c || grafico.current !== chart) return;
+      const faixa = chart.timeScale().getVisibleLogicalRange();
+      const inseridas = serie.prefixar(c, pagina);
+      if (inseridas === 0) {
+        historico.acabou = true; // nada mais antigo que o que já está na tela
+        return;
+      }
+      recarregarSeries();
+      if (faixa) chart.timeScale().setVisibleLogicalRange(deslocarFaixa(faixa, inseridas));
+      aposMudanca();
+    } catch {
+      // Falha de rede: a próxima rolagem tenta de novo.
+    } finally {
+      // Requisição descartada (trocou de ativo/tempo): o indicador é da busca atual, não desta.
+      if (historico.geracao === geracao) setCarregandoHistorico(false);
+    }
+  }
+
+  // Séries dos indicadores (recriadas quando a seleção ou a configuração muda).
   useEffect(() => {
     const chart = grafico.current;
     if (!chart) return;
@@ -389,57 +707,72 @@ export function Grafico({
       novo.lista.push(s as unknown as ISeriesApi<SeriesType>);
       return s;
     };
+    const pf = { priceFormat: formatoPrecoSerie(casas) };
+    const cores = config.cores;
+    const r = rotulos(config);
     if (indicadores.ema) {
-      novo.ema9 = add(chart.addSeries(LineSeries, { color: COR.ouro, lineWidth: 1, ...SEM_ROTULO, title: "EMA 9" }));
-      novo.ema21 = add(chart.addSeries(LineSeries, { color: COR.azul, lineWidth: 1, ...SEM_ROTULO, title: "EMA 21" }));
+      novo.ema9 = add(chart.addSeries(LineSeries, { color: cores.emaRapida, lineWidth: 1, ...SEM_ROTULO, ...pf, title: r.emaRapida }));
+      novo.ema21 = add(chart.addSeries(LineSeries, { color: cores.emaLenta, lineWidth: 1, ...SEM_ROTULO, ...pf, title: r.emaLenta }));
     }
     if (indicadores.bollinger) {
-      novo.bbSup = add(chart.addSeries(LineSeries, { color: COR.cinza, lineWidth: 1, ...SEM_ROTULO }));
-      novo.bbMedia = add(chart.addSeries(LineSeries, { color: COR.cinza, lineWidth: 1, lineStyle: LineStyle.Dashed, ...SEM_ROTULO }));
-      novo.bbInf = add(chart.addSeries(LineSeries, { color: COR.cinza, lineWidth: 1, ...SEM_ROTULO }));
+      novo.bbSup = add(chart.addSeries(LineSeries, { color: cores.bollinger, lineWidth: 1, ...SEM_ROTULO, ...pf }));
+      novo.bbMedia = add(chart.addSeries(LineSeries, { color: cores.bollinger, lineWidth: 1, lineStyle: LineStyle.Dashed, ...SEM_ROTULO, ...pf }));
+      novo.bbInf = add(chart.addSeries(LineSeries, { color: cores.bollinger, lineWidth: 1, ...SEM_ROTULO, ...pf }));
     }
     // VWAP ancorado em 00:00 UTC: só faz sentido em tempos intradiários.
     if (indicadores.vwap && !diario) {
-      novo.vwap = add(chart.addSeries(LineSeries, { color: COR.roxo, lineWidth: 1, lineStyle: LineStyle.Dotted, ...SEM_ROTULO, title: "VWAP" }));
+      novo.vwap = add(chart.addSeries(LineSeries, { color: cores.vwap, lineWidth: 1, lineStyle: LineStyle.Dotted, ...SEM_ROTULO, ...pf, title: "VWAP" }));
     }
     let painel = 1;
     if (paineis && indicadores.rsi) {
-      const r = add(chart.addSeries(LineSeries, { color: COR.roxo, lineWidth: 1, priceLineVisible: false, title: "RSI 14" }, painel));
-      r.createPriceLine({ price: 70, color: "#3a4556", lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false, title: "" });
-      r.createPriceLine({ price: 30, color: "#3a4556", lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false, title: "" });
-      novo.rsi = r;
+      const rsi = add(chart.addSeries(LineSeries, { color: cores.rsi, lineWidth: 1, priceLineVisible: false, title: r.rsi }, painel));
+      rsi.createPriceLine({ price: 70, color: "#3a4556", lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false, title: "" });
+      rsi.createPriceLine({ price: 30, color: "#3a4556", lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false, title: "" });
+      novo.rsi = rsi;
       painel += 1;
     }
     if (paineis && indicadores.macd) {
       novo.macdHist = add(chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, painel));
-      novo.macd = add(chart.addSeries(LineSeries, { color: COR.azul, lineWidth: 1, ...SEM_ROTULO, title: "MACD" }, painel));
+      novo.macd = add(chart.addSeries(LineSeries, { color: COR.azul, lineWidth: 1, ...SEM_ROTULO, title: r.macd }, painel));
       novo.macdSinal = add(chart.addSeries(LineSeries, { color: COR.ouro, lineWidth: 1, ...SEM_ROTULO }, painel));
       painel += 1;
     }
     const panes = chart.panes();
     for (let i = 1; i < panes.length; i++) panes[i]?.setHeight(110);
     ind.current = novo;
-    preencherIndicadores(novo, inc, serie.candles.map((k) => paraTempo(k.t, tempoRef.current)));
-  }, [indicadores.ema, indicadores.bollinger, indicadores.vwap, indicadores.rsi, indicadores.macd, paineis, diario]);
+    inc.configurar(config);
+    preencherIndicadores(novo, inc, serie.candles.map((k) => paraTempo(k.t)));
+    atualizarLegenda();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [indicadores.ema, indicadores.bollinger, indicadores.vwap, indicadores.rsi, indicadores.macd, paineis, diario, config, casas]);
 
+  // Formato de preço do ativo (B2) e eixo de tempo do tempo gráfico (B7).
+  useEffect(() => {
+    velas.current?.applyOptions({ priceFormat: formatoPrecoSerie(casas) });
+    aposMudanca();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [casas]);
+  useEffect(() => {
+    grafico.current?.applyOptions({ timeScale: { timeVisible: !diario } });
+  }, [diario]);
+  useEffect(() => {
+    grafico.current?.applyOptions({ crosshair: { mode: ima ? CrosshairMode.MagnetOHLC : CrosshairMode.Normal } });
+  }, [ima]);
 
   // Histórico (REST): carga completa. Também roda após reconectar (o Terminal recarrega o REST).
   useEffect(() => {
     const chart = grafico.current;
-    const v = velas.current;
-    const vol = volume.current;
-    if (!chart || !v || !vol || !canal) return;
+    if (!chart || !velas.current || !canal) return;
+    if (serie.canal !== canal) historicoRef.current?.reiniciar();
     serie.carregar(canal, candles);
-    const tempos = serie.candles.map((k) => paraTempo(k.t, tempo));
-    v.setData(serie.candles.map((k, i) => barra(k, tempos[i]!)));
-    vol.setData(serie.candles.map((k, i) => barraVolume(k, tempos[i]!)));
-    inc.carregar(serie.candles.map(numerico));
-    preencherIndicadores(ind.current, inc, tempos);
-    if (canalCarregado.current !== canal && serie.candles.length > 0) {
-      const n = serie.candles.length;
-      chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 140), to: n + 4 });
+    recarregarSeries();
+    // Enquadramento na primeira carga com barras de cada série (B1): espaçamento fixo, última barra à direita.
+    if (canalEnquadrado.current !== canal && serie.candles.length > 0) {
+      const largura = chart.timeScale().width() || caixa.current?.clientWidth || 800;
+      const f = faixaInicial(serie.candles.length, largura);
+      if (f) chart.timeScale().setVisibleLogicalRange(f);
+      canalEnquadrado.current = canal;
     }
-    canalCarregado.current = canal;
     focoRef.current = null;
     aposMudanca();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -460,28 +793,120 @@ export function Grafico({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Desenhos: linhas horizontais (price lines) e zonas (primitiva).
+  useImperativeHandle(ref, () => ({
+    capturar: () => grafico.current?.takeScreenshot() ?? null,
+    periodo: (p: Periodo) => {
+      const chart = grafico.current;
+      const lista = serie.candles;
+      if (!chart || lista.length === 0) return;
+      const inicio = inicioDoPeriodo(p, lista[lista.length - 1]!.t);
+      if (inicio === null) {
+        chart.timeScale().fitContent();
+        return;
+      }
+      let i = lista.findIndex((k) => k.t >= inicio);
+      if (i < 0) i = lista.length - 1;
+      chart.timeScale().setVisibleLogicalRange({ from: i - 1, to: lista.length - 1 + 6 } as LogicalRange);
+    },
+  }));
+
+  // Camadas da análise (dados, liga/desliga e tempo gráfico atual).
   useEffect(() => {
+    camadasPrim.current?.definir(camadas, visibilidadeCamadas, tempo, coresCamadas(tema));
+  }, [camadas, visibilidadeCamadas, tempo, tema]);
+
+  // Tema (claro/escuro), tipo de vela e escala de preço.
+  useEffect(() => {
+    const chart = grafico.current;
+    const v = velas.current;
+    if (!chart || !v) return;
+    const c = coresDoTema(tema);
+    chart.applyOptions({
+      layout: { background: { type: ColorType.Solid, color: c.fundo }, textColor: c.texto, panes: { separatorColor: c.borda, separatorHoverColor: c.borda, enableResize: true } },
+      grid: { vertLines: { color: c.grade }, horzLines: { color: c.grade } },
+      crosshair: { vertLine: { color: c.cursor, labelBackgroundColor: c.borda }, horzLine: { color: c.cursor, labelBackgroundColor: c.borda } },
+      rightPriceScale: { borderColor: c.borda, mode: porcentagem ? MODO_PORCENTAGEM : log ? MODO_LOG : MODO_NORMAL },
+      timeScale: { borderColor: c.borda },
+    });
+    const vazada = tipo === "vazadas";
+    v.applyOptions({
+      upColor: vazada ? "rgba(0, 0, 0, 0)" : c.alta,
+      downColor: c.baixa,
+      borderVisible: vazada,
+      borderUpColor: c.alta,
+      borderDownColor: c.baixa,
+      wickUpColor: c.alta,
+      wickDownColor: c.baixa,
+    });
+  }, [tema, tipo, log, porcentagem]);
+
+  /** Linhas horizontais (price lines), zonas e desenhos ancorados a partir de `desenhosRef`. */
+  function aplicarDesenhosNoGrafico() {
     const v = velas.current;
     if (!v) return;
     for (const l of linhas.current) v.removePriceLine(l);
-    linhas.current = desenhos
+    linhas.current = desenhosRef.current
       .filter((d): d is Extract<Desenho, { tipo: "linha" }> => d.tipo === "linha")
       .map((d) =>
-        v.createPriceLine({ price: d.preco, color: COR.ouro, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: "" }),
+        v.createPriceLine({
+          price: d.preco,
+          color: COR.ouro,
+          lineWidth: d.id === selecionadoRef.current ? 2 : 1,
+          lineStyle: LineStyle.Dashed,
+          axisLabelVisible: true,
+          title: "",
+        }),
       );
     zonas.current?.definir(
-      desenhos.filter((d): d is Extract<Desenho, { tipo: "zona" }> => d.tipo === "zona").map((d) => ({ de: d.de, ate: d.ate })),
+      desenhosRef.current.filter((d): d is Extract<Desenho, { tipo: "zona" }> => d.tipo === "zona").map((d) => ({ de: d.de, ate: d.ate })),
     );
+    redesenharAncorados();
+  }
+
+  useEffect(() => {
+    desenhosRef.current = desenhos;
+    if (selecionadoRef.current && !desenhos.some((d) => d.id === selecionadoRef.current)) selecionadoRef.current = null;
+    aplicarDesenhosNoGrafico();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [desenhos]);
 
+  // Trocar de ferramenta descarta o desenho pela metade.
+  useEffect(() => {
+    pontosRef.current = [];
+    lojaPendente.definir(null);
+    redesenharAncorados();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ferramenta]);
+
+  // Delete/Backspace apaga o desenho selecionado; Esc solta a seleção e o desenho pela metade.
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      const alvo = e.target as HTMLElement | null;
+      if (alvo && (alvo.tagName === "INPUT" || alvo.tagName === "TEXTAREA" || alvo.isContentEditable)) return;
+      if (e.key === "Escape") {
+        selecionadoRef.current = null;
+        pontosRef.current = [];
+        lojaPendente.definir(null);
+        redesenharAncorados();
+        aplicarDesenhosNoGrafico();
+      } else if ((e.key === "Delete" || e.key === "Backspace") && selecionadoRef.current) {
+        const id = selecionadoRef.current;
+        selecionadoRef.current = null;
+        aoMudarRef.current?.(desenhosRef.current.filter((d) => d.id !== id));
+      }
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Sinais: marcadores (entrada e resultado), linha da entrada e vertical do vencimento.
   useEffect(() => {
     const v = velas.current;
     if (!v) return;
     const cores = { alta: COR.alta, baixa: COR.baixa, neutro: COR.texto, ouro: COR.ouro } as const;
-    const m = marcacoes ?? { marcadores: [], linhasEntrada: [], verticais: [] };
+    const m = marcacoes ?? SEM_MARCACOES;
+    marcacoesRef.current = m;
     marcas.current?.setMarkers(
       m.marcadores.map((x) => ({
         time: x.time as UTCTimestamp,
@@ -496,55 +921,73 @@ export function Grafico({
     linhasEntrada.current = m.linhasEntrada.map((l) =>
       v.createPriceLine({ price: l.preco, color: cores[l.cor], lineWidth: 1, lineStyle: LineStyle.Solid, axisLabelVisible: true, title: l.titulo }),
     );
-    verticais.current?.definir(m.verticais.map((x) => ({ time: x.time, rotulo: x.rotulo, cor: cores[x.cor] })));
+    desenharVerticais();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [marcacoes]);
 
-  function zoom(fator: number) {
-    const ts = grafico.current?.timeScale();
-    const r = ts?.getVisibleLogicalRange();
-    if (!ts || !r) return;
-    const centro = (r.from + r.to) / 2;
-    const meia = Math.max(10, ((r.to - r.from) / 2) * fator);
-    ts.setVisibleLogicalRange({ from: centro - meia, to: centro + meia });
+  function faixaAtual(): Faixa | null {
+    return grafico.current?.timeScale().getVisibleLogicalRange() ?? null;
   }
 
+  function zoom(fator: number) {
+    const f = faixaAtual();
+    if (f) grafico.current?.timeScale().setVisibleLogicalRange(zoomFaixa(f, fator));
+  }
 
+  function irParaTempoReal() {
+    const f = faixaAtual();
+    if (f) grafico.current?.timeScale().setVisibleLogicalRange(faixaTempoReal(f, serie.candles.length));
+  }
+
+  function redefinir() {
+    const chart = grafico.current;
+    if (!chart) return;
+    const f = faixaInicial(serie.candles.length, chart.timeScale().width() || 800);
+    if (f) chart.timeScale().setVisibleLogicalRange(f);
+  }
+
+  const valoresIndicadores: ValorIndicador[] = [];
+  if (legenda.indice !== null && legenda.indice >= 0) {
+    const p = inc.ponto(legenda.indice);
+    const r = rotulos(config);
+    if (indicadores.ema) {
+      valoresIndicadores.push({ rotulo: r.emaRapida, cor: config.cores.emaRapida, valor: p.ema9 });
+      valoresIndicadores.push({ rotulo: r.emaLenta, cor: config.cores.emaLenta, valor: p.ema21 });
+    }
+    if (indicadores.bollinger) valoresIndicadores.push({ rotulo: r.bollinger, cor: config.cores.bollinger, valor: p.bbMedia });
+    if (indicadores.vwap && !diario) valoresIndicadores.push({ rotulo: "VWAP", cor: config.cores.vwap, valor: p.vwap });
+  }
+
+  const botao = "h-7 rounded border border-borda bg-painel/90 text-suave hover:text-texto";
   return (
-    <div ref={raiz} data-testid="grafico" className="relative flex min-h-[340px] flex-1 flex-col">
-      <div className="pointer-events-none absolute top-2 left-3 z-10 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px]">
-        <span className="num text-apagado" data-testid="legenda-ohlc">
-          A <span ref={(el) => void (legenda.current.o = el)}>—</span> M{" "}
-          <span ref={(el) => void (legenda.current.h = el)}>—</span> m{" "}
-          <span ref={(el) => void (legenda.current.l = el)}>—</span> F{" "}
-          <span ref={(el) => void (legenda.current.c = el)} data-testid="ultimo-fechamento">
-            —
-          </span>
-        </span>
-        {indicadores.ema && (
-          <span className="text-apagado">
-            <span className="text-ouro">EMA 9</span> · <span className="text-info">EMA 21</span>
+    <div ref={raiz} data-testid="grafico" data-tempo={tempo} className="relative flex min-h-[340px] flex-1 flex-col">
+      <div className="pointer-events-none absolute top-2 left-3 z-10 flex flex-col gap-1">
+        <LegendaGrafico resumo={legenda.resumo} formatar={formatar} indicadores={valoresIndicadores} />
+        {pendente !== null && (
+          <span className="w-fit rounded bg-ouro/15 px-1.5 py-0.5 text-[11px] text-ouro">
+            Primeiro ponto em {formatar(pendente.preco)}: clique no segundo (Esc cancela)
           </span>
         )}
-        {pendente !== null && (
-          <span className="rounded bg-ouro/15 px-1.5 py-0.5 text-ouro">
-            Zona a partir de {formatarPreco(pendente)}: clique no segundo nível
+        {carregandoHistorico && (
+          <span role="status" className="w-fit text-[11px] text-apagado">
+            Carregando histórico…
           </span>
         )}
       </div>
       <div className="absolute right-16 bottom-8 z-10 flex gap-1">
-        <button type="button" onClick={() => zoom(0.7)} aria-label="Aproximar" className="size-7 rounded border border-borda bg-painel/90 text-sm text-suave hover:text-texto">
+        {!tempoReal && (
+          <button type="button" onClick={irParaTempoReal} aria-label="Ir para o tempo real" title="Ir para o tempo real" className={`${botao} px-2 text-[12px]`}>
+            »
+          </button>
+        )}
+        <button type="button" onClick={() => zoom(0.7)} aria-label="Aproximar" className={`${botao} size-7 text-sm`}>
           +
         </button>
-        <button type="button" onClick={() => zoom(1.4)} aria-label="Afastar" className="size-7 rounded border border-borda bg-painel/90 text-sm text-suave hover:text-texto">
+        <button type="button" onClick={() => zoom(1.4)} aria-label="Afastar" className={`${botao} size-7 text-sm`}>
           −
         </button>
-        <button
-          type="button"
-          onClick={() => grafico.current?.timeScale().fitContent()}
-          aria-label="Ajustar ao conteúdo"
-          className="h-7 rounded border border-borda bg-painel/90 px-2 text-[11px] text-suave hover:text-texto"
-        >
-          Ajustar
+        <button type="button" onClick={redefinir} aria-label="Redefinir enquadramento" className={`${botao} px-2 text-[11px]`}>
+          Redefinir
         </button>
       </div>
       <div

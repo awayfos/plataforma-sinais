@@ -6,8 +6,10 @@ import { useSessao } from "@/components/sessao/ProvedorSessao";
 import { Carregando } from "@/components/ui/Estado";
 
 const SECOES = [
+  { href: "/admin/negocio", rotulo: "Negócio" },
   { href: "/admin/usuarios", rotulo: "Usuários" },
   { href: "/admin/sombra", rotulo: "Modo sombra" },
+  { href: "/admin/mente-da-ia", rotulo: "Mente da IA" },
   { href: "/admin/diario", rotulo: "Diários (agregado)" },
   { href: "/admin/planos", rotulo: "Planos" },
   { href: "/admin/assinaturas", rotulo: "Assinaturas" },
@@ -15,6 +17,8 @@ const SECOES = [
   { href: "/admin/auditoria", rotulo: "Auditoria" },
   { href: "/admin/payout", rotulo: "Payout" },
   { href: "/admin/qualidade", rotulo: "Qualidade de dados" },
+  { href: "/admin/saude", rotulo: "Saúde da plataforma" },
+  { href: "/admin/lgpd", rotulo: "LGPD" },
 ];
 
 export function LayoutAdmin({ children }: { children: React.ReactNode }) {

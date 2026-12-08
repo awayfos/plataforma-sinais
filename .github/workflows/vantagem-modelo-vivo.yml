@@ -1,0 +1,46 @@
+name: Vantagem — modelo ao vivo (T1–T3, sombra)
+
+# Fase 14: treina o primário B do ETH (15m e 30m) para as candidatas T1/T2/T3 do motor de sinais
+# ao vivo e grava o artefato no registro de modelos (artefato do Actions "registro-vantagem-vivo").
+# Só sombra, só admin. Reaproveita o carregamento de dados da Fase 6d (executar ativo) e treina
+# 6 meses + calibra 1 mês terminando em --congelar. Depois de baixar o artefato, copie para
+# <registro>/ETHUSDT/<exp>/vantagem-vivo e rode a verificação de paridade
+# (pytest tests/unit/vantagem/test_vivo.py) antes de preencher "paridade_verificada_em" no
+# metricas.json. Como retreinar: docs/fases/fase-14-inteligencia-ao-vivo.md.
+on:
+  workflow_dispatch:
+    inputs:
+      congelar:
+        description: "Mês de corte (treino 6 meses + calibração 1 mês antes dele), ex.: 2026-12"
+        default: "2026-12"
+      inicio:
+        description: "Início dos dados"
+        default: "2025-06"
+
+jobs:
+  treinar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - run: uv sync
+      - name: Treina e exporta o modelo
+        env:
+          CONGELAR: ${{ inputs.congelar }}
+          INICIO: ${{ inputs.inicio }}
+        run: |
+          uv run python -m sinais.vantagem.executar ativo --ativo ETHUSDT \
+            --inicio "$INICIO" --fim "$CONGELAR" --testes-desde 2099-01 \
+            --congelar "$CONGELAR" --exportar-modelo registro --saida saida-ETHUSDT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: registro-vantagem-vivo
+          path: backend/registro/
+          retention-days: 30
