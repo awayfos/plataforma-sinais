@@ -405,6 +405,9 @@ export function Terminal() {
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
   }, []);
+  const alertasQ = useDados("alertas:sino", (sinal) => api.alertas.listar(sinal), reconexoes + Math.floor(agora / 60_000));
+  const alertasAtivos = (alertasQ.dados ?? []).filter((a) => a.ativo).length;
+
   if (ativosQ.erro) {
     return (
       <main className="p-6">
@@ -413,8 +416,6 @@ export function Terminal() {
     );
   }
 
-  const alertasQ = useDados("alertas:sino", (sinal) => api.alertas.listar(sinal), reconexoes + Math.floor(agora / 60_000));
-  const alertasAtivos = (alertasQ.dados ?? []).filter((a) => a.ativo).length;
   // "Mente da IA" é só do admin (paper trading não validado).
   const abasDoca = admin ? ABAS_DOCA : ABAS_DOCA.filter((a) => a !== "mente");
   const abaDoca = abasDoca.includes(hud.doca) ? hud.doca : abasDoca[0]!;
