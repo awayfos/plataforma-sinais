@@ -37,7 +37,7 @@ jobs:
           INICIO: ${{ inputs.inicio }}
         run: |
           uv run python -m sinais.vantagem.executar ativo --ativo ETHUSDT \
-            --inicio "$INICIO" --fim "$CONGELAR" --testes-desde "$CONGELAR" \
+            --inicio "$INICIO" --fim "$CONGELAR" --testes-desde 2099-01 \
             --congelar "$CONGELAR" --exportar-modelo registro --saida saida-ETHUSDT
       - uses: actions/upload-artifact@v4
         with:
