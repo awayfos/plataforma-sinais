@@ -50,7 +50,7 @@ describe("Telegram", () => {
     render(<ConectarTelegram />);
     await user.click(await screen.findByRole("checkbox", { name: "Relatório semanal" }));
     await vi.waitFor(() => expect(chamadas.find((c) => c.metodo === "PATCH")?.corpo).toEqual({ tipos: { relatorio: false } }));
-    await user.click(screen.getByRole("button", { name: "Desconectar" }));
+    await user.click(await screen.findByRole("button", { name: "Desconectar" }));
     await vi.waitFor(() => expect(chamadas.some((c) => c.metodo === "DELETE")).toBe(true));
   });
 
@@ -81,7 +81,7 @@ describe("Telegram", () => {
     });
     const user = userEvent.setup();
     render(<PainelTelegram />);
-    expect(await screen.findByRole("status")).toHaveTextContent("SINAIS_TELEGRAM_TOKEN");
+    expect(await screen.findByText(/SINAIS_TELEGRAM_TOKEN/)).toBeInTheDocument();
     await user.type(screen.getByLabelText(/Texto/), "a & b");
     await user.click(screen.getByRole("button", { name: "Pré-visualizar" }));
     const previa = await screen.findByLabelText("Prévia do post");

@@ -74,7 +74,7 @@ async def principal() -> None:  # pragma: no cover - ligação de I/O
     cfg = carregar_configuracao()
     configurar_logs(cfg.nivel_log)
     tg = carregar_configuracao_telegram()
-    redis = Redis.from_url(cfg.redis_url.get_secret_value(), decode_responses=True)
+    redis: Any = Redis.from_url(cfg.redis_url.get_secret_value(), decode_responses=True)
     relogio = RelogioSistema()
     parar = asyncio.Event()
     laco = asyncio.get_running_loop()
