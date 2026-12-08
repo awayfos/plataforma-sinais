@@ -5,7 +5,7 @@ import { URL_SITE } from "@/lib/site";
 import { SCRIPT_TEMA } from "@/lib/hud/tema";
 import "./globals.css";
 
-const sans = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--fonte-sans" });
+const sans = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], variable: "--fonte-sans" });
 const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--fonte-mono" });
 
 const marca = Anton({ subsets: ["latin"], weight: "400", variable: "--fonte-marca" });

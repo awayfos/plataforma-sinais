@@ -2,18 +2,15 @@
 import { expect, test } from "@playwright/test";
 import { simularSitePublico } from "./site-mocks";
 
-test("landing para visitante: proposta, recursos, preços e perguntas", async ({ page }) => {
+test("landing para visitante: proposta, preços e perguntas", async ({ page }) => {
   await simularSitePublico(page);
   await page.goto("/");
   await expect(page).toHaveTitle(/RAVORA/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Leia o mercado com clareza");
-  await expect(page.getByRole("heading", { name: "Gráfico tick a tick idêntico à Binance" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Sinais só quando comprovados" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("O mercado fala. A RAVORA traduz.");
   await expect(page.getByText("Anual (teste)")).toBeVisible();
-  await expect(page.getByText("Melhor custo")).toBeVisible();
   await expect(page.getByRole("link", { name: "Assinar com Pix" }).first()).toHaveAttribute("href", "/checkout/3");
-  await page.getByText("Vocês dão sinais de compra e venda?").click();
-  await expect(page.getByText(/nenhum modelo foi aprovado/i).first()).toBeVisible();
+  await page.getByText("A RAVORA garante lucro?").click();
+  await expect(page.getByText(/Nenhuma ferramenta honesta garante/)).toBeVisible();
   await expect(page.getByRole("banner").getByRole("link", { name: "Entrar" })).toBeVisible();
   const og = await page.locator('meta[property="og:image"]').getAttribute("content");
   expect(og).toContain("/opengraph-image");

@@ -18,12 +18,12 @@ export const PLANOS_TESTE = [
   },
 ];
 
-export async function simularSitePublico(page: Page, opcoes: { pagamentos?: boolean } = {}) {
+export async function simularSitePublico(page: Page, opcoes: { pagamentos?: boolean; planos?: unknown[] } = {}) {
   await page.route("**/api/publico/**", (route) => {
     const p = new URL(route.request().url()).pathname;
     const corpo =
       p === "/api/publico/planos"
-        ? PLANOS_TESTE
+        ? (opcoes.planos ?? PLANOS_TESTE)
         : p === "/api/publico/config"
           ? { cadastro: true, pagamentos: opcoes.pagamentos ?? true, pagamentos_teste: false }
           : [];
