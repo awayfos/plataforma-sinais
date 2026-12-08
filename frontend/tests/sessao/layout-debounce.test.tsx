@@ -23,6 +23,7 @@ function Espiao() {
 }
 
 async function montar() {
+  window.localStorage.clear();
   document.cookie = "sinais_csrf=abc; path=/";
   const chamadas = simularFetch((c) => {
     if (caminho(c.url) === "/api/eu" && c.metodo === "GET") return { corpo: usuarioTeste };
