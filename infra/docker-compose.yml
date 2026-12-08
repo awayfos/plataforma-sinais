@@ -42,6 +42,8 @@ services:
       SINAIS_HISTORICO_DIAS_1S: ${SINAIS_HISTORICO_DIAS_1S:-2}
       SINAIS_BINANCE_REST_URL: ${SINAIS_BINANCE_REST_URL:-https://api.binance.com}
       SINAIS_BINANCE_WS_URL: ${SINAIS_BINANCE_WS_URL:-wss://data-stream.binance.vision}
+      SINAIS_BINANCE_FUTUROS_REST_URL: ${SINAIS_BINANCE_FUTUROS_REST_URL:-https://fapi.binance.com}
+      SINAIS_BINANCE_FUTUROS_WS_URL: ${SINAIS_BINANCE_FUTUROS_WS_URL:-wss://fstream.binance.com}
       # API e contas (ADR-12). A chave cifra o segredo TOTP dos admins: gere uma por ambiente.
       SINAIS_CHAVE_CIFRA: ${SINAIS_CHAVE_CIFRA:?defina SINAIS_CHAVE_CIFRA no .env}
       SINAIS_COOKIE_SEGURO: ${SINAIS_COOKIE_SEGURO:-true}
@@ -84,6 +86,45 @@ services:
       redis:
         condition: service_healthy
     command: ["python", "-m", "sinais.processos.ticks_binance"]
+    restart: unless-stopped
+
+  # Fase 18: derivativos USD-M ao vivo (mark price 1 s, funding, OI, long/short, taker,
+  # liquidações) → tabelas futuros_*; alimentam o fs-3 das estratégias T1–T3 (sombra).
+  coletor_futuros:
+    build:
+      context: ../backend
+      dockerfile: ../infra/docker/backend.Dockerfile
+    environment: *ambiente_backend
+    depends_on:
+      migracoes:
+        condition: service_completed_successfully
+    command: ["python", "-m", "sinais.processos.coletor_futuros"]
+    restart: unless-stopped
+
+  # Fase 18: depth20@100ms → Pub/Sub livro:{SIMBOLO} (≤ 1 mensagem / 250 ms por ativo).
+  livro_ao_vivo:
+    build:
+      context: ../backend
+      dockerfile: ../infra/docker/backend.Dockerfile
+    environment: *ambiente_backend
+    depends_on:
+      redis:
+        condition: service_healthy
+    command: ["python", "-m", "sinais.processos.livro_ao_vivo"]
+    restart: unless-stopped
+
+  # Gravador do livro para pesquisa (perfil opcional): docker compose --profile pesquisa up -d
+  gravador_livro:
+    build:
+      context: ../backend
+      dockerfile: ../infra/docker/backend.Dockerfile
+    profiles: [pesquisa]
+    environment:
+      <<: *ambiente_backend
+      SINAIS_LIVRO_DIR: /dados/livro
+    volumes:
+      - livro:/dados/livro
+    command: ["python", "-m", "sinais.processos.gravador_livro"]
     restart: unless-stopped
 
   motor_analise:
@@ -172,3 +213,4 @@ services:
 volumes:
   dados_db:
   registro_modelos:
+  livro:

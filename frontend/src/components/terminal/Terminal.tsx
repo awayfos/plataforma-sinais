@@ -45,6 +45,8 @@ import { EsqueletoPainel } from "@/components/hud/Esqueleto";
 import { Favoritos } from "@/components/hud/Favoritos";
 import { PresetsPeriodo } from "@/components/hud/PresetsPeriodo";
 import { MenteDaIADoca } from "@/components/hud/MenteDaIADoca";
+import { LivroDoca } from "@/components/terminal/LivroDoca";
+import { NegociosDoca } from "@/components/terminal/NegociosDoca";
 import { Secao } from "@/components/hud/Secao";
 import { publicarTicker } from "@/lib/grafico/tickers";
 import { ABAS_DOCA } from "@/lib/hud/layout";
@@ -649,8 +651,8 @@ export function Terminal() {
 
   const conteudoDoca: Record<AbaDoca, ReactNode> = {
     mente: admin ? <MenteDaIADoca /> : null,
-    livro: nota("Livro de ofertas indisponível: esta plataforma ainda não recebe a profundidade de mercado."),
-    negocios: nota("Sinais publicados e resultados ficam em “Área de sinais” (painel direito); o histórico completo está em Histórico, no menu superior."),
+    livro: simbolo ? <LivroDoca simbolo={simbolo} /> : nota("Escolha um ativo para ver o livro de ofertas."),
+    negocios: simbolo ? <NegociosDoca simbolo={simbolo} /> : nota("Escolha um ativo para ver os negócios."),
     diario: simbolo && aberto ? (
       <div className="space-y-2">
         <BotaoEntrei simbolo={simbolo} />

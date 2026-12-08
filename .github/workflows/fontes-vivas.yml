@@ -1,0 +1,36 @@
+name: Fontes ao vivo — janela real e paridade
+
+# Fase 18: grava respostas REAIS dos endpoints públicos de futuros (ontem, UTC), compara velas,
+# prêmio e carimbo das métricas com o arquivo da pesquisa (data.binance.vision) e roda o teste de
+# paridade com a janela gravada. O artefato "janela-gravada" é o fixture de
+# tests/unit/vantagem/test_janela_gravada.py (copie para tests/fixtures/vivo/janela.json).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 7 * * 1"
+
+jobs:
+  janela:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - run: uv sync
+      - name: Grava e confere a janela real
+        run: uv run python -m sinais.vantagem.gravar_janela /tmp/janela.json
+      - name: Paridade com a janela gravada
+        env:
+          SINAIS_JANELA_GRAVADA: /tmp/janela.json
+        run: uv run pytest tests/unit/vantagem/test_janela_gravada.py -q
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: janela-gravada
+          path: /tmp/janela.json

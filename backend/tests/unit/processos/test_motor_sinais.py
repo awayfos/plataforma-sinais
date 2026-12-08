@@ -109,3 +109,28 @@ def test_gc_de_prints_orfaos_no_liquidador() -> None:
     asyncio.run(repo.salvar_print(1, "image/png", b"x", T0))
     assert asyncio.run(limpar_prints(repo, T0 + GC_PRINTS_MS)) == 0
     assert asyncio.run(limpar_prints(repo, T0 + GC_PRINTS_MS + 1)) == 1
+
+
+def test_preparar_roda_antes_do_motor_e_falha_dele_nao_derruba() -> None:
+    candles = RepositorioCandlesMemoria()
+    asyncio.run(candles.inserir([vela(T0 + i * M, "100", M) for i in range(31)]))
+    ordem: list[str] = []
+
+    motor = MotorSinais([Falsa()], RepositorioSinaisMemoria(), lambda *_: False)
+    original = motor.processar
+
+    async def processar(simbolo, velas):  # type: ignore[no-untyped-def]
+        ordem.append("motor")
+        return await original(simbolo, velas)
+
+    motor.processar = processar  # type: ignore[method-assign]
+
+    async def preparar(simbolo, velas):  # type: ignore[no-untyped-def]
+        ordem.append("preparar")
+        raise RuntimeError("banco")
+
+    c = ConsumidorSinais(["BTCUSDT"], candles, motor, RelogioFixo(T0 + 30 * M), preparar=preparar)
+    asyncio.run(c.carregar())
+    c._relogio = RelogioFixo(T0 + 31 * M + 1500)
+    asyncio.run(c.processar([evento(30)]))
+    assert ordem == ["preparar", "motor"]

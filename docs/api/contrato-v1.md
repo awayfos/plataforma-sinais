@@ -160,7 +160,11 @@ O cliente envia `{"acao": "assinar", "canal": ...}` e `{"acao": "cancelar", "can
 | `ticker:SIMB` | o mesmo objeto de `/api/ticker24h`, no máximo 1 vez por segundo | o valor atual, se houver |
 | `situacoes:SIMB` | `SituacoesAgora` a cada fechamento de 1m (Fase 14); só plano com modo avançado (senão `{canal, erro: {codigo: "recurso_nao_incluido"}}`) | o último valor, se houver |
 | `analise:SIMB` | `Analise` | a última análise, se houver |
+| `livro:SIMB` | `{t, bids: [[preço, qtd], ...], asks: [[preço, qtd], ...]}`: até **20 níveis** por lado, em texto, `bids` do maior ao menor preço e `asks` do menor ao maior; `t` = recebimento no servidor (ms). No máximo **1 mensagem a cada 250 ms** por ativo (a mais recente). Só plano com modo avançado (senão `recurso_nao_incluido`) | o último livro, se houver |
+| `negocios:SIMB` | **lista** de `{id, t, p, q, lado: "compra"\|"venda"}` (aggTrade; `lado` = o do agressor). Depois da foto, lotes enviados a cada 250 ms só com os negócios novos. Só plano com modo avançado | os últimos 50 negócios |
 | `sinais:SIMB` | a lista de `/api/sinais` (filtrada pelas expirações do plano) | a lista atual |
+
+`livro:` e `negocios:` contam no limite de **20 canais** por conexão (`limite_canais`), como os demais.
 
 O servidor envia `{"canal": ..., "dados": ...}`.
 

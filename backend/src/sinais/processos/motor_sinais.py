@@ -14,7 +14,7 @@ import asyncio
 import os
 import signal
 from collections import deque
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any
 
 from sinais.core.tempo import Relogio
@@ -53,7 +53,9 @@ class ConsumidorSinais:
         motor: MotorSinais,
         relogio: Relogio,
         janela_min: int = JANELA_MIN,
+        preparar: Callable[[str, Sequence[Candle]], Awaitable[None]] | None = None,
     ) -> None:
+        self._preparar = preparar
         self._candles = candles
         self._motor = motor
         self._relogio = relogio
@@ -94,11 +96,23 @@ class ConsumidorSinais:
                 and velas[-1].abertura == abertura
                 and (self._relogio.agora_ms() - (abertura + _M) <= ATRASO_MAXIMO_MS)
             ):
+                if self._preparar is not None:
+                    try:
+                        await self._preparar(simbolo, velas)  # fontes ao vivo (T1–T3)
+                    except Exception as erro:
+                        _log.error(
+                            "motor_sinais.preparar_falhou",
+                            extra={"campos": {"simbolo": simbolo, "erro": repr(erro)}},
+                        )
                 gravados.extend(await self._motor.processar(simbolo, velas))
             # Só depois do processamento: uma falha deixa a janela como estava e a nova
             # tentativa do mesmo evento recalcula o minuto.
             janela.extend(novos)
         return gravados
+
+
+async def _nada() -> None:
+    return None
 
 
 async def principal() -> None:  # pragma: no cover - ligação de I/O
@@ -133,11 +147,17 @@ async def principal() -> None:  # pragma: no cover - ligação de I/O
     campeao = campeao_do_registro(os.environ.get("SINAIS_REGISTRO_MODELOS", "/app/registro"))
     relogio = RelogioSistema()
     from sinais.modelos.registro import Registro
+    from sinais.persistencia.repositorio_futuros_pg import RepositorioFuturosPg
+    from sinais.vantagem.fontes_vivas import ProvedorFontesBanco
+    from sinais.vantagem.vivo import ATIVO as ATIVO_VANTAGEM
     from sinais.vantagem.vivo import EstrategiaVantagem
 
-    # T1–T3 (Fase 6d) só em sombra; sem fonte ao vivo de 1 s e derivativos ela não emite (doc 14).
+    # T1–T3 (Fase 6d) só em sombra, agora com 1 s e derivativos ao vivo (Fase 18). Sem alguma
+    # fonte do minuto, ``obter`` devolve None e a estratégia não emite.
+    repo_candles = RepositorioCandlesPg(engine)
+    fontes = ProvedorFontesBanco(repo_candles, RepositorioFuturosPg(engine), relogio)
     vantagem = EstrategiaVantagem(
-        Registro(os.environ.get("SINAIS_REGISTRO_MODELOS", "/app/registro")), None
+        Registro(os.environ.get("SINAIS_REGISTRO_MODELOS", "/app/registro")), fontes
     )
     motor = MotorSinais(
         estrategias_padrao(campeao, extras=[vantagem]),
@@ -145,7 +165,11 @@ async def principal() -> None:  # pragma: no cover - ligação de I/O
         aprovada_pelo_registro(campeao),
     )
     consumidor = ConsumidorSinais(
-        [a.simbolo for a in ATIVOS_V1], RepositorioCandlesPg(engine), motor, relogio
+        [a.simbolo for a in ATIVOS_V1],
+        repo_candles,
+        motor,
+        relogio,
+        preparar=lambda s, v: fontes.preparar(s, v) if s == ATIVO_VANTAGEM else _nada(),
     )
     await consumidor.carregar()
     nome = nome_consumidor(os.environ)

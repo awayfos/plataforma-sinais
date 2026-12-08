@@ -138,3 +138,59 @@ def test_agg_trades_pagina_por_id_ate_o_fim() -> None:
     assert [n.id for n in negocios] == [1, 2, 3]  # o 4 já está fora de [inicio, fim)
     assert pedidos[0]["startTime"] == str(T0) and pedidos[0]["endTime"] == str(T0 + 3)
     assert pedidos[1] == {"symbol": "BTCUSDT", "fromId": "3", "limit": "2"}
+
+
+def test_rest_futuros_caminhos_e_juncao_de_metricas() -> None:
+    from sinais.dados.futuros import ErroFuturos
+    from sinais.dados.provedores.binance.rest_futuros import ClienteRestFuturos
+
+    chamadas: list[tuple[str, dict[str, str]]] = []
+
+    def handler(r: httpx.Request) -> httpx.Response:
+        chamadas.append((r.url.path, dict(r.url.params)))
+        p = r.url.path
+        if p.endswith("klines") or p.endswith("premiumIndexKlines"):
+            return httpx.Response(200, json=[linha(0), linha(1)])
+        if p.endswith("fundingRate"):
+            return httpx.Response(
+                200, json=[{"symbol": "ETHUSDT", "fundingTime": T0, "fundingRate": "0.0001"}]
+            )
+        if p.endswith("openInterest"):
+            return httpx.Response(200, json={"symbol": "ETHUSDT", "openInterest": "10", "time": T0})
+        campo = {
+            "openInterestHist": {"sumOpenInterest": "5", "sumOpenInterestValue": "9"},
+            "takerlongshortRatio": {"buySellRatio": "1.1"},
+        }.get(p.rsplit("/", 1)[1], {"longShortRatio": "1.2"})
+        return httpx.Response(200, json=[{"symbol": "ETHUSDT", "timestamp": T0, **campo}])
+
+    http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    c = ClienteRestFuturos("https://fapi.binance.com", http)
+
+    async def roda() -> None:
+        assert [v.abertura for v in await c.klines("ETHUSDT", T0, T0 + 2 * M)] == [T0, T0 + M]
+        assert len(await c.premio("ETHUSDT", T0, T0 + 2 * M)) == 2
+        assert (await c.funding("ETHUSDT", T0))[0].taxa == 0.0001
+        assert (await c.oi_instantaneo("ETHUSDT")).oi == 10.0
+        m = await c.metricas("ETHUSDT", observado_em=T0 + 9 * M)
+        assert [(x.carimbo, x.oi, x.taker_ls) for x in m] == [(T0, 5.0, 1.1)]
+
+    asyncio.run(roda())
+    paths = [p for p, _ in chamadas]
+    assert paths[0] == "/fapi/v1/klines" and paths[1] == "/fapi/v1/premiumIndexKlines"
+    assert chamadas[0][1]["endTime"] == str(T0 + 2 * M - 1)
+    assert sum(p.startswith("/futures/data/") for p in paths) == 4
+
+    async def lixo() -> None:
+        http2 = httpx.AsyncClient(
+            transport=httpx.MockTransport(lambda r: httpx.Response(200, json={}))
+        )
+        with pytest.raises(ErroFuturos):
+            await ClienteRestFuturos("https://x", http2).klines("ETHUSDT", T0, T0 + M)
+        with pytest.raises(ErroFuturos):
+            await ClienteRestFuturos("https://x", http2).oi_instantaneo("ETHUSDT")
+        http3 = httpx.AsyncClient(
+            transport=httpx.MockTransport(lambda r: httpx.Response(200, json=[]))
+        )
+        assert await ClienteRestFuturos("https://x", http3).metricas("ETHUSDT", 0) == []
+
+    asyncio.run(lixo())

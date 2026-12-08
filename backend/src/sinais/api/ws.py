@@ -35,6 +35,12 @@ FECHA_SESSAO = 4401
 FECHA_ASSINATURA = 4402
 FECHA_ORIGEM = 4403
 MAX_CANAIS = 20
+# Canais do modo avançado (plano) → texto da recusa. ``livro`` e ``negocios`` contam nos 20 canais.
+RECURSO_AVANCADO = {
+    "situacoes": "As situações não estão incluídas no seu plano.",
+    "livro": "O livro de ofertas não está incluído no seu plano.",
+    "negocios": "Os negócios não estão incluídos no seu plano.",
+}
 
 
 class _Fechar(Exception):
@@ -93,13 +99,13 @@ class ConexaoWs:
                 }
             )
             return
-        if tipo == "situacoes" and not pode_modo_avancado(ctx):
+        if tipo in RECURSO_AVANCADO and not pode_modo_avancado(ctx):
             self._enfileirar(
                 {
                     "canal": nome,
                     "erro": {
                         "codigo": "recurso_nao_incluido",
-                        "mensagem": "As situações não estão incluídas no seu plano.",
+                        "mensagem": RECURSO_AVANCADO[tipo],
                     },
                 }
             )
@@ -113,6 +119,12 @@ class ConexaoWs:
             texto = await self._s.analises.obter(simbolo)
             if texto is not None:
                 self._enfileirar({"canal": nome, "dados": json.loads(texto)})
+        elif tipo == "livro":
+            livro = self._s.livro.livro(simbolo)
+            if livro is not None:
+                self._enfileirar({"canal": nome, "dados": livro})
+        elif tipo == "negocios":
+            self._enfileirar({"canal": nome, "dados": self._s.livro.recentes(simbolo)})
         elif tipo in ("candles", "preco", "ticker"):
             foto = self._s.velas.snapshot(nome) if self._s.velas is not None else None
             if foto is not None:
@@ -166,7 +178,9 @@ class ConexaoWs:
             # O plano pode ter mudado: canais de ativo que saiu do plano são cancelados.
             for canal in sorted(self._assinante.canais):
                 simbolo = canal.split(":")[1]
-                sem_recurso = canal.startswith("situacoes:") and not pode_modo_avancado(ctx)
+                sem_recurso = canal.split(":")[0] in RECURSO_AVANCADO and not pode_modo_avancado(
+                    ctx
+                )
                 if sem_recurso or not pode_ver_ativo(ctx, simbolo):
                     self._s.distribuidor.cancelar(self._assinante, canal)
                     self._enfileirar(

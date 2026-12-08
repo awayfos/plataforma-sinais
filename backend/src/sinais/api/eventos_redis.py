@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import Callable, Coroutine, Sequence
 from typing import Any
 
+from sinais.api.livro_ws import INTERVALO_ENVIO_MS, EstadoLivro
 from sinais.api.servicos import FonteEventos, Servicos
 from sinais.api.sinais_ao_vivo import BuscaCampeao
 from sinais.api.velas import GestorVelas
@@ -71,7 +72,9 @@ def fonte_redis(redis: Any, bloqueio_ms: int = 5000) -> FonteEventos:  # pragma:
     return ler
 
 
-async def reproduzir_recentes(redis: Any, velas: GestorVelas) -> int:
+async def reproduzir_recentes(
+    redis: Any, velas: GestorVelas, livro: EstadoLivro | None = None
+) -> int:
     """Relê ``ticks.recentes:{SIMBOLO}`` (minuto atual e anterior) e entrega à vela. Devolve
     quantos negócios foram lidos; repetidos são descartados pela própria vela (id)."""
     lidos = 0
@@ -90,11 +93,15 @@ async def reproduzir_recentes(redis: Any, velas: GestorVelas) -> int:
             except ErroNegocio:
                 continue
             velas.ao_negocio(s, n)
+            if livro is not None:
+                livro.adicionar_negocio(s, n)
             lidos += 1
     return lidos
 
 
-def fonte_ticks(redis: Any, velas: GestorVelas) -> Callable[[], Coroutine[Any, Any, None]]:
+def fonte_ticks(
+    redis: Any, velas: GestorVelas, livro: EstadoLivro | None = None
+) -> Callable[[], Coroutine[Any, Any, None]]:
     """Assina ``ticks:*`` no Pub/Sub e entrega cada negócio à vela em formação.
 
     A cada confirmação de assinatura (subida da API, reconexão do Pub/Sub ou reinício pela
@@ -108,7 +115,7 @@ def fonte_ticks(redis: Any, velas: GestorVelas) -> Callable[[], Coroutine[Any, A
             async for msg in pubsub.listen():
                 tipo = msg.get("type")
                 if tipo == "psubscribe":
-                    lidos = await reproduzir_recentes(redis, velas)
+                    lidos = await reproduzir_recentes(redis, velas, livro)
                     _log.info("api.ticks_ressincronizados", extra={"campos": {"n": lidos}})
                     continue
                 if tipo != "pmessage":
@@ -119,7 +126,51 @@ def fonte_ticks(redis: Any, velas: GestorVelas) -> Callable[[], Coroutine[Any, A
                     _log.error("api.tick_invalido", extra={"campos": {"erro": str(erro)}})
                     continue
                 velas.ao_negocio(simbolo, n)
+                if livro is not None:
+                    livro.adicionar_negocio(simbolo, n)
         finally:
             await pubsub.aclose()
 
     return ouvir
+
+
+def fonte_livro(
+    redis: Any, livro: EstadoLivro, distribuidor: Distribuidor
+) -> Callable[[], Coroutine[Any, Any, None]]:  # pragma: no cover - CI
+    """Assina ``livro:*`` (publicado a cada 250 ms pelo processo do livro) e entrega aos canais."""
+
+    async def ouvir() -> None:
+        pubsub = redis.pubsub()
+        await pubsub.psubscribe("livro:*")
+        try:
+            async for msg in pubsub.listen():
+                if msg.get("type") != "pmessage":
+                    continue
+                lido = livro.definir_livro(msg["data"])
+                if lido is None:
+                    _log.error("api.livro_invalido")
+                    continue
+                distribuidor.publicar(f"livro:{lido[0]}", lido[1])
+        finally:
+            await pubsub.aclose()
+
+    return ouvir
+
+
+async def enviar_negocios_uma_vez(livro: EstadoLivro, distribuidor: Distribuidor) -> int:
+    """Entrega aos canais ``negocios:SIMB`` o que chegou desde o último envio (em lote)."""
+    n = 0
+    for simbolo, lista in livro.descarregar().items():
+        n += distribuidor.publicar(f"negocios:{simbolo}", lista)
+    return n
+
+
+def fonte_negocios(
+    livro: EstadoLivro, distribuidor: Distribuidor
+) -> Callable[[], Coroutine[Any, Any, None]]:  # pragma: no cover - laço
+    async def laco() -> None:
+        while True:
+            await asyncio.sleep(INTERVALO_ENVIO_MS / 1000)
+            await enviar_negocios_uma_vez(livro, distribuidor)
+
+    return laco

@@ -19,7 +19,9 @@ from sinais.api.sinais_ao_vivo import EXPIRACOES, BuscaCampeao, sinais_para
 from sinais.core.dominio import TempoGrafico
 from sinais.eventos.contratos import STREAM_ANALISE_ATUALIZADA, STREAM_CANDLE_FECHADO
 
-type TipoCanal = Literal["candles", "analise", "sinais", "preco", "ticker", "situacoes"]
+type TipoCanal = Literal[
+    "candles", "analise", "sinais", "preco", "ticker", "situacoes", "livro", "negocios"
+]
 TAMANHO_MAXIMO = 512
 _POR_DURACAO = {tg.duracao_ms: tg.value for tg in TempoGrafico}
 
@@ -60,7 +62,10 @@ def interpretar(
         raise ErroMensagem("canal ou ativo desconhecido")
     if tipo == "candles" and len(partes) == 3 and partes[2] in _POR_DURACAO.values():
         return acao, Canal("candles", partes[1], partes[2])
-    if tipo in ("analise", "sinais", "preco", "ticker", "situacoes") and len(partes) == 2:
+    if (
+        tipo in ("analise", "sinais", "preco", "ticker", "situacoes", "livro", "negocios")
+        and len(partes) == 2
+    ):
         return acao, Canal(tipo, partes[1], None)  # type: ignore[arg-type]
     raise ErroMensagem("canal desconhecido")
 

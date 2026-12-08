@@ -8,7 +8,7 @@ COMPOSE="docker compose -f infra/docker-compose.yml --env-file ${ENV_FILE:-.env.
 API=http://127.0.0.1:8000
 TMP=$(mktemp -d)
 $COMPOSE up -d --build
-trap '$COMPOSE logs --tail=50 coletor ticks motor_analise motor_sinais liquidador ia_trader api; $COMPOSE down -v; rm -rf "$TMP"' EXIT
+trap '$COMPOSE logs --tail=50 coletor coletor_futuros livro_ao_vivo ticks motor_analise motor_sinais liquidador ia_trader api; $COMPOSE down -v; rm -rf "$TMP"' EXIT
 
 # Espera até 5 min pelos primeiros eventos ao vivo (o histórico é baixado antes).
 for i in $(seq 1 300); do
@@ -28,6 +28,26 @@ echo "== Ticks (aggTrade → Pub/Sub) =="
 ticks=$( (timeout 15 $COMPOSE exec -T redis redis-cli PSUBSCRIBE 'ticks:*' || true) | grep -c '"preco"' || true)
 echo "ticks recebidos em 15 s: $ticks"
 [ "${ticks:-0}" -gt 0 ] || { echo "FALHOU: nenhum tick no Pub/Sub"; exit 1; }
+
+echo "== Futuros USD-M (Fase 18) =="
+# velas de 1m e prêmio chegam em até ~1 min; funding e métricas de 5 min entram na partida (REST)
+for t in futuros_klines_1m futuros_premio_1m futuros_funding futuros_metricas futuros_oi futuros_mark; do
+  n=0
+  for i in $(seq 1 120); do
+    n=$($COMPOSE exec -T db psql -U sinais -d sinais -tAc "SELECT count(*) FROM $t" || echo 0)
+    [ "${n:-0}" -gt 0 ] && break
+    sleep 1
+  done
+  echo "$t=$n"
+  [ "${n:-0}" -gt 0 ] || { echo "FALHOU: $t vazia"; exit 1; }
+done
+ret=$($COMPOSE exec -T db psql -U sinais -d sinais -tAc "SELECT count(*) FROM timescaledb_information.jobs WHERE proc_name='policy_retention' AND hypertable_name='candles_1s'")
+[ "${ret:-0}" -ge 1 ] || { echo "FALHOU: sem retenção em candles_1s"; exit 1; }
+
+echo "== Livro ao vivo (Pub/Sub livro:*) =="
+livro=$( (timeout 15 $COMPOSE exec -T redis redis-cli PSUBSCRIBE 'livro:*' || true) | grep -c '"bids"' || true)
+echo "livros recebidos em 15 s: $livro"
+[ "${livro:-0}" -gt 3 ] || { echo "FALHOU: livro ao vivo não publica"; exit 1; }
 
 echo "== API =="
 for i in $(seq 1 120); do
