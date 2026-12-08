@@ -4799,6 +4799,17 @@
               }
             ]
           },
+          "candles": {
+            "items": {
+              "$ref": "#/components/schemas/CandleSaida"
+            },
+            "title": "Candles",
+            "type": "array"
+          },
+          "corte_t": {
+            "title": "Corte T",
+            "type": "integer"
+          },
           "decisao": {
             "$ref": "#/components/schemas/DecisaoTreino"
           },
@@ -4873,8 +4884,10 @@
           "id",
           "decisao",
           "expiracao",
+          "corte_t",
           "vencimento_t",
           "preco_entrada",
+          "candles",
           "preco_vencimento",
           "resultado",
           "finais",
@@ -4894,10 +4907,6 @@
             },
             "title": "Candles",
             "type": "array"
-          },
-          "corte_t": {
-            "title": "Corte T",
-            "type": "integer"
           },
           "id": {
             "title": "Id",
@@ -4929,7 +4938,6 @@
           "id",
           "simbolo",
           "tg",
-          "corte_t",
           "preco_entrada",
           "candles",
           "vencimentos"
