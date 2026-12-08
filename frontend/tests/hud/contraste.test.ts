@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CORES_GRAFICO } from "@/lib/hud/tema";
 
-const css = readFileSync(new URL("../../src/app/globals.css", import.meta.url), "utf8");
+const css = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf8");
 
 function bloco(inicio: string): Record<string, string> {
   const i = css.indexOf(inicio);
