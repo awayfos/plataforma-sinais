@@ -110,7 +110,7 @@
 ---
 ## Expiração não é cronômetro
 
-Muita gente imagina que uma operação de 1 minuto dura exatamente 60 segundos a partir do clique. Na Exnova (e na IQ Option, que usa a mesma plataforma Quadcode) não é assim nas Opções Binárias clássicas: o **vencimento é alinhado ao relógio**. Existe uma grade de horários de vencimento e um **prazo de compra** antes de cada um.
+Muita gente imagina que uma operação de 1 minuto dura exatamente 60 segundos a partir do clique. Na Exnova (e na IQ Option, que usa a mesma plataforma Quadcode) não é assim nas opções binárias clássicas: o **vencimento é alinhado ao relógio**. Existe uma grade de horários de vencimento e um **prazo de compra** antes de cada um.
 
 ## A regra de 1 minuto
 

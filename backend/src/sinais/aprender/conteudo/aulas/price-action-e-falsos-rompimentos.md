@@ -52,7 +52,7 @@
    "pergunta": "O painel mostra impulso 2,5. O que isso significa?",
    "alternativas": [
     "O preço subiu 2,5%",
-    "O preço andou 2,5 ATRs (para cima ou para baixo) nos últimos 14 candles",
+    "O preço andou 2,5 ATR (para cima ou para baixo) nos últimos 14 candles",
     "2,5 candles de alta seguidos",
     "ADX de 2,5"
    ],

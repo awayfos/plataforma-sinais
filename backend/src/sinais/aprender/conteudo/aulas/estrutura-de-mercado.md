@@ -140,7 +140,7 @@ O painel mostra o **último evento** de estrutura e os preços do último topo e
 
 ## Estrutura em vários tempos gráficos
 
-Cada tempo gráfico tem a sua estrutura. É comum ver um CHoCH de baixa no 1 minuto dentro de uma alta firme no 1 hora: no tempo maior, isso costuma ser só uma correção. O painel mostra a tendência estrutural em 1, 5, 15 minutos e 1 hora justamente para você enxergar esse quadro de uma vez. Para uma operação de 15 minutos, um CHoCH no 15 minutos pesa muito mais do que um no 1 minuto.
+Cada tempo gráfico tem a sua estrutura. É comum ver um CHoCH de baixa no 1 minuto dentro de uma alta firme no de 1 hora: no tempo maior, isso costuma ser só uma correção. O painel mostra a tendência estrutural em 1, 5, 15 minutos e 1 hora justamente para você enxergar esse quadro de uma vez. Para uma operação de 15 minutos, um CHoCH no 15 minutos pesa muito mais do que um no 1 minuto.
 
 ## O que a estrutura não faz
 

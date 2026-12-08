@@ -457,7 +457,7 @@ def fibonacci() -> dict[str, Any]:
         "fig-fibonacci",
         "Retrações de Fibonacci sobre um impulso de alta",
         "Os níveis dividem o impulso em proporções (23,6% a 78,6%). São regiões de atenção, "
-        "não pontos exatos de virada: aqui a correção passou do 50% e parou perto do 61,8%.",
+        "não pontos exatos de virada: aqui a correção passou de 50% e parou perto de 61,8%.",
         velas,
         anot,
     )

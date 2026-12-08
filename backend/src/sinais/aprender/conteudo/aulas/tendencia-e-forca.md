@@ -161,5 +161,5 @@ A lição para quem opera prazos curtos: uma regra simples de tendência pode te
 - **Ler ADX alto como alta.** ADX é força, não direção.
 - **Operar cada cruzamento de médias.** Na lateral, a maioria é falsa.
 - **Esquecer o atraso.** Médias e ADX confirmam o que já aconteceu.
-- **Ignorar o tempo gráfico maior.** A alta do 1 minuto pode ser um repique dentro da baixa do 1 hora.
+- **Ignorar o tempo gráfico maior.** A alta de 1 minuto pode ser um repique dentro da baixa de 1 hora.
 - **Confiar numa regra porque funcionou no passado.** Sem teste em dados novos, o passado engana.

@@ -140,7 +140,7 @@ Ninguém que mostra "uma semana de resultados" tem dados para afirmar vantagem.
 
 ## Sorte contra vantagem
 
-Imagine mil pessoas operando completamente ao acaso, 50 operações cada. A chance de uma delas acertar 60% ou mais (30 de 50) é de cerca de 10%. Ou seja, **cerca de cem** terão resultados "excelentes" só por sorte. Quem você acha que monta grupo de sinais e posta os prints? Não são as outras novecentas.
+Imagine mil pessoas operando completamente ao acaso, 50 operações cada. A chance de uma delas acertar 60% ou mais (30 de 50) é de cerca de 10%. Ou seja, **cerca de cem** terão resultados "excelentes" só por sorte. Quem você acha que monta um grupo de sinais e posta os prints? Não são as outras novecentas.
 
 Esse é o **viés de sobrevivência**: você só vê quem teve sorte. Somado a práticas comuns — apagar mensagens de sinais perdidos, mostrar só o dia bom, usar "gale" (martingale) para transformar derrotas em vitórias contadas, operar em ativos OTC cujo preço é definido pela própria corretora —, ele explica por que a maioria dos sinais vendidos por aí não resiste a uma conta honesta. Os reguladores americanos (SEC e CFTC) mantêm alertas sobre fraudes envolvendo opções binárias, incluindo promessas de retorno e manipulação de resultados.
 
