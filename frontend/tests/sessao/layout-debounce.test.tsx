@@ -13,6 +13,7 @@ function Espiao() {
   const s = useSessao();
   return (
     <div>
+      <p data-testid="usuario">{s.usuario?.email ?? "carregando"}</p>
       <p data-testid="layout">{JSON.stringify(s.layout)}</p>
       <button onClick={() => void s.salvarLayout({ tempo: "5m" }).catch(() => {})}>tempo</button>
       <button onClick={() => void s.salvarLayout({ ima: true }).catch(() => {})}>ima</button>
@@ -33,8 +34,7 @@ async function montar() {
       <Espiao />
     </ProvedorSessao>,
   );
-  await vi.waitFor(() => expect(screen.getByTestId("layout")).toBeInTheDocument());
-  await vi.waitFor(() => expect(chamadas.length).toBeGreaterThan(0));
+  await vi.waitFor(() => expect(screen.getByTestId("usuario")).toHaveTextContent(usuarioTeste.email));
   return chamadas;
 }
 

@@ -90,10 +90,9 @@ const ao = (id: string, resultado: "WIN" | "LOSS", decisao_t: number): SinalAoVi
 const proibidos = () => chamadas.filter((c) => ["/api/analise", "/api/situacoes"].includes(caminho(c.url)));
 
 afterEach(() => redefinirRelogio());
+beforeEach(() => vi.stubGlobal("Notification", Object.assign(vi.fn(), { permission: "default", requestPermission: vi.fn(async () => "granted") })));
 
 describe("Modo Simples", () => {
-  beforeEach(() => vi.stubGlobal("Notification", Object.assign(vi.fn(), { permission: "default", requestPermission: vi.fn(async () => "granted") })));
-
   it("mostra ESPERAR nas 5 expirações com a frase em português claro", async () => {
     montar();
     const cartoes = await screen.findAllByRole("article");
