@@ -45,7 +45,8 @@ def test_instantes_das_camadas_alinhados_ao_tempo_grafico(intervalo: int) -> Non
     agora = lista[-1].abertura + intervalo
     cam = montar_camadas_tempo(lista, agora)
     assert cam.pivos and cam.eventos
-    instantes = [p.t for p in cam.pivos] + [e.t for e in cam.eventos] + [e.t_origem for e in cam.eventos]
+    instantes = [p.t for p in cam.pivos]
+    instantes += [e.t for e in cam.eventos] + [e.t_origem for e in cam.eventos]
     assert all(t % intervalo == 0 and T0 <= t < agora for t in instantes)
     # um pivô de 1h cobre horas, não minutos: espaçamento mínimo de 1 período
     assert all(b.t - a.t >= intervalo for a, b in zip(cam.pivos, cam.pivos[1:], strict=False))
