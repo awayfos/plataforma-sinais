@@ -549,9 +549,12 @@ export function Terminal({ encaixes = SEM_ENCAIXES }: { encaixes?: EncaixesTermi
     </>
   );
 
-  const areaConteudo =
+  const areaSecao =
     (area.length > 0 || admin) && simbolo ? (
-      <div>
+      <section className="border-b border-borda px-4 py-3" aria-labelledby="t-area">
+        <h2 id="t-area" className={`${tituloPainel} mb-2`}>
+          Área de sinais
+        </h2>
         {admin && (
           <label className="mb-2 flex items-center gap-1.5 text-[11px] text-apagado">
             <input type="checkbox" checked={verSombra} onChange={(e) => setVerSombra(e.target.checked)} />
@@ -568,7 +571,7 @@ export function Terminal({ encaixes = SEM_ENCAIXES }: { encaixes?: EncaixesTermi
             ) : null
           }
         />
-      </div>
+      </section>
     ) : null;
 
   const nota = (texto: string) => <p className="text-apagado">{texto}</p>;
@@ -607,6 +610,7 @@ export function Terminal({ encaixes = SEM_ENCAIXES }: { encaixes?: EncaixesTermi
       <Secao id="sinais" titulo="Sinais por expiração" {...sec("sinais")}>
         {sinaisConteudo}
       </Secao>
+      {areaSecao}
       <Secao id="analise" titulo="Análise" {...sec("analise")}>
         <div className={`-mx-4 -mb-3 transition-opacity ${desatualizado ? "opacity-50" : ""}`}>
           <PainelAnalise
@@ -633,7 +637,7 @@ export function Terminal({ encaixes = SEM_ENCAIXES }: { encaixes?: EncaixesTermi
   const conteudoDoca: Record<AbaDoca, ReactNode> = {
     mente: encaixes.mente ?? nota("As operações mentais da IA (simulação) aparecem aqui assim que estiverem disponíveis."),
     livro: nota("Livro de ofertas indisponível: esta plataforma ainda não recebe a profundidade de mercado."),
-    negocios: areaConteudo ?? nota("Nenhum sinal publicado para este ativo: nenhuma estratégia aprovada ainda."),
+    negocios: nota("Sinais publicados e resultados ficam em “Área de sinais” (painel direito); o histórico completo está em Histórico, no menu superior."),
     diario: simbolo && aberto ? (
       <div className="space-y-2">
         <BotaoEntrei simbolo={simbolo} />

@@ -31,7 +31,7 @@ test.describe("desktop", () => {
 
   test("camadas ligam e desligam e o estado sobrevive ao recarregar", async ({ page, context }) => {
     await abrir(page, context);
-    await page.getByText("Indicadores", { exact: true }).click();
+    await page.locator("summary", { hasText: "Indicadores" }).click();
     const regime = page.getByRole("checkbox", { name: /Regime de tendência/ });
     await expect(page.getByRole("checkbox", { name: /Zonas de oferta e demanda/ })).toBeChecked();
     await expect(regime).not.toBeChecked();
@@ -40,7 +40,7 @@ test.describe("desktop", () => {
     await page.waitForTimeout(300);
     await page.reload();
     await expect(page.getByTestId("ultimo-fechamento")).toHaveText("43.300,50");
-    await page.getByText("Indicadores", { exact: true }).click();
+    await page.locator("summary", { hasText: "Indicadores" }).click();
     await expect(page.getByRole("checkbox", { name: /Regime de tendência/ })).toBeChecked();
     await expect(page.getByRole("checkbox", { name: /Zonas de oferta e demanda/ })).not.toBeChecked();
   });
