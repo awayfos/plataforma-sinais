@@ -41,7 +41,7 @@ export function MiniBarraDesenho({ d, x, y, acoes }: { d: Desenho; x: number; y:
             <span className="size-4 rounded-full border border-borda" style={{ background: e.cor }} />
           </button>
           {aberto === "cor" && (
-            <div role="group" aria-label="Cores" className="absolute top-9 left-0 grid grid-cols-4 gap-1 rounded-md border border-borda bg-painel p-2 shadow-lg">
+            <div role="group" aria-label="Cores" className="absolute top-9 left-0 grid grid-cols-[repeat(4,1.25rem)] gap-1 rounded-md border border-borda bg-painel p-2 shadow-lg">
               {PALETA.map((c) => (
                 <button
                   key={c}
