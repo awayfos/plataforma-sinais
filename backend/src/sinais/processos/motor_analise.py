@@ -48,12 +48,23 @@ from sinais.eventos.contratos import (
 )
 from sinais.features.snapshot import JANELA_AO_VIVO_1M, montar_snapshot
 from sinais.logs import obter_logger
-from sinais.persistencia.analises import ArmazemAnalises
+from sinais.persistencia.analises import CHAVE_SITUACOES, ArmazemAnalises
 from sinais.persistencia.repositorio import RepositorioCandles
+from sinais.situacoes.ao_vivo import situacoes_agora
 
 _log = obter_logger(__name__)
 _M = 60_000
 GRUPO = "motor_analise"
+_JANELA_SITUACOES = 1440  # mesma janela que o motor de sinais usa nas situações (em sombra)
+_MINIMO_SITUACOES = 240
+
+
+def _detectar_padrao(df: pd.DataFrame) -> pd.DataFrame:
+    from sinais.situacoes.motor import detectar_todas
+
+    return detectar_todas(df)
+
+
 _TENDENCIAS: tuple[tuple[TempoTendencia, str], ...] = (
     ("1m", "est_tendencia"),
     ("5m", "m5_est_tendencia"),
@@ -357,7 +368,11 @@ class MotorAnalise:
         armazem: ArmazemAnalises,
         publicador: Publicador,
         janela_min: int = JANELA_AO_VIVO_1M,
+        situacoes: ArmazemAnalises | None = None,
+        detectar: Callable[[pd.DataFrame], pd.DataFrame] | None = None,
     ) -> None:
+        self._situacoes = situacoes
+        self._detectar = detectar
         self._repo = repo
         self._armazem = armazem
         self._pub = publicador
@@ -449,13 +464,49 @@ class MotorAnalise:
         velas = [*janela, *novos][-self._janela_min :]
         analise = await asyncio.to_thread(self.calcular, simbolo, velas)
         if analise is not None:
-            texto = analise.model_dump_json()
-            await self._armazem.salvar(simbolo, texto)
-            await self._pub.publicar(
-                STREAM_ANALISE_ATUALIZADA, evento_analise_atualizada(simbolo, analise.t, texto)
-            )
+            await self.publicar_analise(simbolo, analise, velas)
         janela.extend(novos)
         return 0 if analise is None else 1
+
+    async def publicar_analise(
+        self, simbolo: str, analise: Analise, velas: Sequence[Candle] | None = None
+    ) -> None:
+        """Guarda e publica a análise; com ``situacoes`` ligado, junta o painel "Situação agora"
+        (os detectores S1–S8 sobre os mesmos candles fechados). Falha do detector não impede a
+        análise: só deixa o painel sem atualizar."""
+        texto = analise.model_dump_json()
+        texto_sit = await self._calcular_situacoes(simbolo, velas)
+        await self._armazem.salvar(simbolo, texto)
+        if texto_sit is not None and self._situacoes is not None:
+            await self._situacoes.salvar(simbolo, texto_sit)
+        await self._pub.publicar(
+            STREAM_ANALISE_ATUALIZADA,
+            evento_analise_atualizada(simbolo, analise.t, texto, texto_sit),
+        )
+
+    async def _calcular_situacoes(self, simbolo: str, velas: Sequence[Candle] | None) -> str | None:
+        if self._situacoes is None:
+            return None
+        lista = list(velas) if velas is not None else self.janela(simbolo)
+        lista = lista[-_JANELA_SITUACOES:]
+        if len(lista) < _MINIMO_SITUACOES:
+            return None
+
+        def calcular() -> str:
+            detectar = self._detectar or _detectar_padrao
+            quadro = para_quadro(lista)
+            eventos = detectar(quadro)
+            decisao = lista[-1].abertura + _M
+            return situacoes_agora(simbolo, decisao, eventos).model_dump_json()
+
+        try:
+            return await asyncio.to_thread(calcular)
+        except Exception as erro:
+            _log.error(
+                "motor_analise.situacoes_falhou",
+                extra={"campos": {"simbolo": simbolo, "erro": type(erro).__name__}},
+            )
+            return None
 
     def calcular(self, simbolo: str, velas: Sequence[Candle] | None = None) -> Analise | None:
         """Análise da janela de ``simbolo`` (ou de ``velas``, quando informadas)."""
@@ -499,17 +550,13 @@ async def principal() -> None:  # pragma: no cover - ligação de I/O
         RepositorioCandlesPg(engine),
         ArmazemAnalisesRedis(redis),
         PublicadorRedis(redis),
+        situacoes=ArmazemAnalisesRedis(redis, CHAVE_SITUACOES),
     )
     await motor.carregar(RelogioSistema().agora_ms())
-    armazem, publicador = ArmazemAnalisesRedis(redis), PublicadorRedis(redis)
     for simbolo in (a.simbolo for a in ATIVOS_V1):
         analise = await asyncio.to_thread(motor.calcular, simbolo)
         if analise is not None:
-            texto = analise.model_dump_json()
-            await armazem.salvar(simbolo, texto)
-            await publicador.publicar(
-                STREAM_ANALISE_ATUALIZADA, evento_analise_atualizada(simbolo, analise.t, texto)
-            )
+            await motor.publicar_analise(simbolo, analise)
     consumidor = nome_consumidor(os.environ)
     _log.info("motor_analise.iniciado", extra={"campos": {"consumidor": consumidor}})
 

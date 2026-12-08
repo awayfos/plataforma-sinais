@@ -9,7 +9,7 @@ pytest.importorskip("fastapi")
 
 from sinais.processos.motor_analise import montar_analise  # noqa: E402
 
-from ..contas.dubles import SO_BTC, D, admin, cliente  # noqa: E402
+from ..contas.dubles import SO_BTC, TODOS, D, admin, cliente  # noqa: E402
 from ..contas.dubles import T0 as T0_CONTAS  # noqa: E402
 from ..contrato_candles import velas  # noqa: E402
 from ..processos.test_motor_analise import linha  # noqa: E402
@@ -409,3 +409,30 @@ def test_historico_sem_simbolo_devolve_todos_os_ativos_do_plano() -> None:
     # um ativo fora do plano continua 403 quando pedido explicitamente
     r = c.get("/api/sinais/historico?simbolo=ETHUSDT")
     assert r.status_code == 403 and erro_de(r)["codigo"] == "ativo_nao_incluido"
+
+
+def test_situacoes_rest_exige_plano_com_modo_avancado() -> None:
+    from sinais.situacoes.ao_vivo import situacoes_agora
+    from sinais.situacoes.eventos import evento, quadro_eventos
+
+    agora = 1_795_575_600_000
+    corpo = situacoes_agora("BTCUSDT", agora, quadro_eventos([evento(agora, "S1", "S1", "topo")]))
+    app = preparar(recursos=SO_BTC)
+    asyncio.run(app.situacoes.salvar("BTCUSDT", corpo.model_dump_json()))
+    c = app.cliente()
+    entrar(c, "ana@exemplo.com", SENHA)
+    r = c.get("/api/situacoes?simbolo=BTCUSDT")
+    assert r.status_code == 403 and erro_de(r)["codigo"] == "recurso_nao_incluido"
+
+    completo = preparar(recursos=TODOS)
+    asyncio.run(completo.situacoes.salvar("BTCUSDT", corpo.model_dump_json()))
+    c2 = completo.cliente()
+    entrar(c2, "ana@exemplo.com", SENHA)
+    r = c2.get("/api/situacoes?simbolo=BTCUSDT")
+    assert r.status_code == 200 and r.json() == json.loads(corpo.model_dump_json())
+    assert (
+        r.json()["itens"][0]["historico"] is None
+        or "não validado" in (r.json()["itens"][0]["historico"]["rotulo"])
+    )
+    vazio = c2.get("/api/situacoes?simbolo=ETHUSDT").json()
+    assert vazio["itens"] == [] and vazio["aviso"] == "Descritivo — não é sinal"

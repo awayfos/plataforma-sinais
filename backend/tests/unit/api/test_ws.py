@@ -1,6 +1,7 @@
 """WebSocket ``/api/ws``: assinatura, fan-out, permissões e fechamento 4401/4402."""
 
 import asyncio
+import json
 from typing import Any
 
 import pytest
@@ -216,3 +217,21 @@ def test_vela_em_formacao_no_websocket_com_foto_na_assinatura() -> None:
             assert recebidas["candles:BTCUSDT:5m"]["c"] == "101.5"
             assert recebidas["candles:BTCUSDT:5m"]["v"] == "3"
             assert recebidas["preco:BTCUSDT"] == {"preco": "101.5", "t": T0 + 9}
+
+
+def test_canal_situacoes_recebe_a_foto_e_respeita_o_plano() -> None:
+    from ..contas.dubles import SO_BTC, TODOS
+
+    corpo = {"simbolo": "BTCUSDT", "t": 1, "itens": [], "aviso": "Descritivo — não é sinal"}
+    for recursos, permitido in ((TODOS, True), (SO_BTC, False)):
+        app = preparar(recursos=recursos)
+        asyncio.run(app.situacoes.salvar("BTCUSDT", json.dumps(corpo)))
+        with app.cliente() as c:
+            entrar(c, "ana@exemplo.com", SENHA)
+            with c.websocket_connect("/api/ws", headers=cabecalho(c)) as ws:
+                ws.send_json({"acao": "assinar", "canal": "situacoes:BTCUSDT"})
+                msg = ws.receive_json()
+                if permitido:
+                    assert msg == {"canal": "situacoes:BTCUSDT", "dados": corpo}
+                else:
+                    assert msg["erro"]["codigo"] == "recurso_nao_incluido"

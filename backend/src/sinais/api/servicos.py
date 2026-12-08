@@ -17,7 +17,7 @@ from sinais.core.tempo import RelogioSistema
 from sinais.diario.repositorio import RepositorioDiarioMemoria
 from sinais.diario.servico import ServicoDiario
 from sinais.operacoes.repositorio import RepositorioSinais, RepositorioSinaisMemoria
-from sinais.persistencia.analises import ArmazemAnalises
+from sinais.persistencia.analises import ArmazemAnalises, ArmazemAnalisesMemoria
 from sinais.persistencia.consultas_mercado import ConsultasMercado
 
 NOMES_ATIVOS = {"BTCUSDT": "Bitcoin", "ETHUSDT": "Ethereum"}
@@ -42,6 +42,8 @@ class Servicos:
     analises: ArmazemAnalises
     campeao: BuscaCampeao
     cookie_seguro: bool = True
+    # Painel "Situação agora" (última por símbolo); só plano com modo avançado.
+    situacoes: ArmazemAnalises = field(default_factory=ArmazemAnalisesMemoria)
     ws_verificacao_s: float = 5.0
     origens_permitidas: tuple[str, ...] = ()
     proxies_confiaveis: tuple[RedeIp, ...] = ()

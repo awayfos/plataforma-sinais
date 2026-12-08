@@ -463,3 +463,48 @@ def test_idade_do_ultimo_evento_em_minutos() -> None:
 def test_resumo_diz_o_tempo_do_adx() -> None:
     a = montar_analise("BTCUSDT", linha(ind_adx=26.98), "50000")
     assert "Tendência forte (ADX 26,98 no 1m)" in a.resumo
+
+
+def test_motor_guarda_e_publica_as_situacoes_agora() -> None:
+    from sinais.situacoes.eventos import evento, quadro_eventos
+
+    async def caso() -> None:
+        repo, velas, _ = await preparar()
+        pub, armazem, sit = PublicadorMemoria(), ArmazemAnalisesMemoria(), ArmazemAnalisesMemoria()
+        decisao = velas[400].abertura + M
+
+        def detectar(df: pd.DataFrame) -> pd.DataFrame:
+            assert df.index[-1] == velas[400].abertura  # só dados fechados até a decisão
+            return quadro_eventos([evento(decisao, "S8", "S8", "fundo", nivel=1.5)])
+
+        motor = MotorAnalise(
+            ["BTCUSDT"], repo, armazem, pub, janela_min=300, situacoes=sit, detectar=detectar
+        )
+        await motor.carregar(velas[399].fechamento_ms)
+        await repo.inserir([velas[400]])
+        await motor.processar_lote([evento_candle_fechado(velas[400])])
+        guardada = json.loads(await sit.obter("BTCUSDT") or "null")
+        assert guardada["t"] == decisao and guardada["itens"][0]["variacao"] == "S8"
+        assert json.loads(pub.publicados[0][1]["situacoes"]) == guardada
+
+    asyncio.run(caso())
+
+
+def test_falha_do_detector_nao_derruba_a_analise() -> None:
+    async def caso() -> None:
+        repo, velas, _ = await preparar()
+        pub, armazem, sit = PublicadorMemoria(), ArmazemAnalisesMemoria(), ArmazemAnalisesMemoria()
+
+        def quebra(df: pd.DataFrame) -> pd.DataFrame:
+            raise RuntimeError("falhou")
+
+        motor = MotorAnalise(
+            ["BTCUSDT"], repo, armazem, pub, janela_min=300, situacoes=sit, detectar=quebra
+        )
+        await motor.carregar(velas[399].fechamento_ms)
+        await repo.inserir([velas[400]])
+        assert await motor.processar_lote([evento_candle_fechado(velas[400])]) == 1
+        assert await sit.obter("BTCUSDT") is None
+        assert "situacoes" not in pub.publicados[0][1]
+
+    asyncio.run(caso())

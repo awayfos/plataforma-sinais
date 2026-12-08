@@ -26,7 +26,7 @@ def montar_servicos() -> Any:  # pragma: no cover - ligação de I/O
     from sinais.core.dominio import ATIVOS_V1
     from sinais.core.tempo import RelogioSistema
     from sinais.logs import configurar_logs
-    from sinais.persistencia.analises import ArmazemAnalisesRedis
+    from sinais.persistencia.analises import CHAVE_SITUACOES, ArmazemAnalisesRedis
     from sinais.persistencia.consultas_mercado import ConsultasMercadoPg
     from sinais.persistencia.limites_redis import ContadorRedis
     from sinais.persistencia.repositorio_contas_pg import RepositorioContasPg
@@ -83,6 +83,7 @@ def montar_servicos() -> Any:  # pragma: no cover - ligação de I/O
         admin=ServicoAdmin(contas, [a.simbolo for a in ATIVOS_V1]),
         mercado=ConsultasMercadoPg(engine),
         analises=ArmazemAnalisesRedis(redis),
+        situacoes=ArmazemAnalisesRedis(redis, CHAVE_SITUACOES),
         campeao=campeao_do_registro(api.registro_modelos),
         cookie_seguro=api.cookie_seguro,
         ws_verificacao_s=api.ws_verificacao_s,

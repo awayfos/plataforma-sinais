@@ -206,6 +206,40 @@ class Analise(_Saida):
     leitura: Leitura | None = None
 
 
+class HistoricoSituacao(_Saida):
+    """Resultado fora da amostra da Fase 6c (15 min, camada A) da mesma situação, ativo e espelho.
+    Histórico de pesquisa, não validado: nenhuma situação passou nos critérios."""
+
+    rotulo: str
+    expiracao: str
+    n: int
+    taxa: float
+    wilson_inf: float
+    wilson_sup: float
+    ponto_equilibrio: float
+    elegivel: bool
+
+
+class SituacaoAtiva(_Saida):
+    variacao: str
+    nome: str
+    aponta_para: Literal["alta", "baixa"]
+    fundamento: str
+    decisao_t: int
+    ha_min: int
+    nivel: float | None
+    conflito: bool
+    confluencias: int
+    historico: HistoricoSituacao | None
+
+
+class SituacoesAgora(_Saida):
+    simbolo: str
+    t: int
+    itens: list[SituacaoAtiva]
+    aviso: str
+
+
 class Sinal(_Saida):
     expiracao: ExpiracaoRotulo
     direcao: Literal["COMPRA", "VENDA", "AGUARDAR"]

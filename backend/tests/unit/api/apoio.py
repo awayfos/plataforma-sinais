@@ -32,6 +32,7 @@ class App:
     servicos: Servicos
     candles: RepositorioCandlesMemoria
     analises: ArmazemAnalises
+    situacoes: ArmazemAnalises
     campeoes: dict[tuple[str, str], str] = field(default_factory=dict)
     sinais: RepositorioSinaisMemoria = field(default_factory=RepositorioSinaisMemoria)
     diario: RepositorioDiarioMemoria = field(default_factory=RepositorioDiarioMemoria)
@@ -57,6 +58,7 @@ def montar(
     sinais = RepositorioSinaisMemoria()
     repo_diario = RepositorioDiarioMemoria()
     precos: dict[str, Decimal] = {}
+    situacoes = ArmazemAnalisesMemoria()
 
     async def payout(corretora: str, simbolo: str, e: object) -> float | None:
         return 0.87 if corretora == "exnova" else None
@@ -70,10 +72,11 @@ def montar(
         admin=ServicoAdmin(amb.servico, ("BTCUSDT", "ETHUSDT")),
         mercado=mercado if mercado is not None else ConsultasMercadoMemoria(candles),
         analises=analises,
+        situacoes=situacoes,
         campeao=lambda s, e: campeoes.get((s, e)),
         ws_verificacao_s=ws_verificacao_s,
     )
-    return App(amb, servicos, candles, analises, campeoes, sinais, repo_diario, precos)
+    return App(amb, servicos, candles, analises, situacoes, campeoes, sinais, repo_diario, precos)
 
 
 def entrar(c: TestClient, email: str, senha: str, totp: str | None = None) -> Any:
