@@ -26,6 +26,15 @@ class OperacaoIA:
     p_prevista: float
     pesos_versao: int
     resultado: str | None = None
+    texto: str = ""
+    decisao_t: int = 0
+    entrada_t: int = 0
+    vencimento_t: int = 0
+    preco_referencia: str = ""
+    # Preço do último negócio ao vivo até ``entrada_t`` (regra de entrada pré-registrada).
+    preco_entrada_tick: str | None = None
+    preco_final: str | None = None
+    aprendida: bool = False
 
 
 @dataclass(frozen=True, slots=True)
