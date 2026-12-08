@@ -15,7 +15,7 @@ from fastapi import APIRouter, Path
 from sinais.api import esquemas_educacao as e
 from sinais.api.dependencias import Svc
 from sinais.api.erros import RESPOSTAS_ERRO
-from sinais.api.esquemas import RespostaErro, decimal_texto
+from sinais.api.esquemas import CandleSaida, RespostaErro, decimal_texto
 from sinais.api.rotas.aprender import Aluno, AlunoMutacao
 from sinais.api.rotas.mercado import exigir_ativo
 from sinais.api.servicos import Servicos
@@ -43,7 +43,7 @@ _CEM = Decimal(100)
 _PASSO = Decimal("0.0001")
 
 
-def _rebasear(candles: list[Candle], base: Decimal, corte: int) -> list[e.CandleSaida]:
+def _rebasear(candles: list[Candle], base: Decimal, corte: int) -> list[CandleSaida]:
     """Candles sem data nem preço absoluto: tempo relativo ao corte, preço com ``base`` = 100 e
     volume relativo à média."""
     media = sum((c.volume for c in candles), Decimal(0)) / max(1, len(candles))
@@ -56,7 +56,7 @@ def _rebasear(candles: list[Candle], base: Decimal, corte: int) -> list[e.Candle
         return texto(x * _CEM / base)
 
     return [
-        e.CandleSaida(
+        CandleSaida(
             t=c.abertura - corte,
             o=p(c.abertura_preco),
             h=p(c.maxima),
