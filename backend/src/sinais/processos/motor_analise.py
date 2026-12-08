@@ -25,6 +25,7 @@ from typing import Any
 
 import pandas as pd
 
+from sinais.analise.leitura import faixa_de, fase_price_action, ler
 from sinais.analise.quadro import para_quadro
 from sinais.api.esquemas import (
     Analise,
@@ -78,17 +79,23 @@ def _sinal(x: object) -> int:
     return 1 if v > 0 else -1
 
 
-def _ultimo_evento(snapshot: pd.DataFrame) -> EventoEstrutura | None:
+def _evento_e_idade(snapshot: pd.DataFrame) -> tuple[EventoEstrutura | None, int | None]:
+    """Último BOS/CHoCH e quantos candles de 1m se passaram desde ele (0 = o último candle)."""
     if "est_bos" not in snapshot or "est_choch" not in snapshot:
-        return None
+        return None, None
     choch = snapshot["est_choch"].to_numpy()
     bos = snapshot["est_bos"].to_numpy()
-    for i in range(len(snapshot) - 1, -1, -1):
+    n = len(snapshot)
+    for i in range(n - 1, -1, -1):
         if choch[i] == choch[i] and choch[i] != 0:
-            return "CHOCH_ALTA" if choch[i] > 0 else "CHOCH_BAIXA"
+            return ("CHOCH_ALTA" if choch[i] > 0 else "CHOCH_BAIXA"), n - 1 - i
         if bos[i] == bos[i] and bos[i] != 0:
-            return "BOS_ALTA" if bos[i] > 0 else "BOS_BAIXA"
-    return None
+            return ("BOS_ALTA" if bos[i] > 0 else "BOS_BAIXA"), n - 1 - i
+    return None, None
+
+
+def _ultimo_evento(snapshot: pd.DataFrame) -> EventoEstrutura | None:
+    return _evento_e_idade(snapshot)[0]
 
 
 def montar_analise(
@@ -121,24 +128,37 @@ def montar_analise(
             return None
         return Regiao(preco=p, distancia_atr=_num(d) or 0.0, toques=int(n))
 
+    atr_15m = c * campo("m15_ind_atr_rel")
+    atr_15m_ok = math.isfinite(atr_15m) and atr_15m > 0
+    evento, idade = _evento_e_idade(snapshot)
+    pressao = _num(campo("vol_pressao"), 4)
+    regioes_ = Regioes(
+        resistencia=regiao("reg_res_dist", "reg_res_toques", 1),
+        suporte=regiao("reg_sup_dist", "reg_sup_toques", -1),
+    )
     analise = Analise(
         simbolo=simbolo,
         t=int(snapshot.index[-1]),
         preco=preco,
         tendencia={rotulo: _sinal(campo(col)) for rotulo, col in _TENDENCIAS},  # type: ignore[misc]
         forca_tendencia=_num(campo("ind_adx")),
-        regioes=Regioes(
-            resistencia=regiao("reg_res_dist", "reg_res_toques", 1),
-            suporte=regiao("reg_sup_dist", "reg_sup_toques", -1),
+        forca_tendencia_tempo="1m",  # ADX da base do snapshot
+        regioes=regioes_.model_copy(
+            update={
+                "faixa": faixa_de(regioes_, _num(atr_15m, casas_preco + 2) if atr_15m_ok else None)
+            }
         ),
         estrutura=Estrutura(
-            ultimo_evento=_ultimo_evento(snapshot),
+            ultimo_evento=evento,
             topo=preco_a(campo("est_dist_topo")),
             fundo=preco_a(-campo("est_dist_fundo")),
+            evento_ha_min=idade,
         ),
         volume=VolumeAnalise(
             relativo=_num(campo("vol_relativo")),
             pressao_compradora=_num(campo("vol_pressao")),
+            # saldo -1..1 → parcela 0..1 (0,5 = equilíbrio)
+            parcela_compradora=None if pressao is None else _num((pressao + 1) / 2, 4),
         ),
         indicadores=Indicadores(
             rsi=_num(campo("ind_rsi")),
@@ -146,6 +166,7 @@ def montar_analise(
             estoc_k=_num(campo("ind_estoc_k")),
             bb_pct=_num(campo("ind_bb_pct")),
             atr=_num(atr, casas_preco + 2) if atr_ok else None,
+            atr_15m=_num(atr_15m, casas_preco + 2) if atr_15m_ok else None,
         ),
         price_action=PriceAction(
             impulso=_num(campo("pa_impulso")),
@@ -154,8 +175,16 @@ def montar_analise(
         ),
         resumo=[],
     )
+    analise = analise.model_copy(
+        update={
+            "price_action": analise.price_action.model_copy(
+                update={"fase": fase_price_action(analise.price_action)}
+            )
+        }
+    )
     sem_dados = [rotulo for rotulo, col in _TENDENCIAS if not math.isfinite(campo(col))]
-    return analise.model_copy(update={"resumo": montar_resumo(analise, sem_dados)})
+    resumida = analise.model_copy(update={"resumo": montar_resumo(analise, sem_dados)})
+    return resumida.model_copy(update={"leitura": ler(resumida)})
 
 
 # ------------------------------------------------------------------ resumo
@@ -203,9 +232,9 @@ def montar_resumo(a: Analise, sem_dados: Sequence[str] = ()) -> list[str]:
     bos = a.estrutura.ultimo_evento in ("BOS_ALTA", "BOS_BAIXA")
     sem_confirmacao = a.price_action.lateral and (bos or len(alta) >= 2 or len(baixa) >= 2)
     if adx is not None and adx >= 25:
-        frases.append(f"Tendência forte (ADX {_fmt(adx)})")
+        frases.append(f"Tendência forte (ADX {_fmt(adx)} no {a.forca_tendencia_tempo})")
     elif adx is not None and adx < 20 and not sem_confirmacao:
-        frases.append(f"Tendência fraca (ADX {_fmt(adx)})")
+        frases.append(f"Tendência fraca (ADX {_fmt(adx)} no {a.forca_tendencia_tempo})")
     if a.regioes.resistencia is not None:
         r = a.regioes.resistencia
         if r.distancia_atr > 0:
@@ -241,7 +270,7 @@ def montar_resumo(a: Analise, sem_dados: Sequence[str] = ()) -> list[str]:
         frases.append(f"Agressão vendedora predominante ({_fmt(abs(pressao))})")
     pa = a.price_action
     if sem_confirmacao:
-        forca = f" (ADX {_fmt(adx)})" if adx is not None else ""
+        forca = f" (ADX {_fmt(adx)} no {a.forca_tendencia_tempo})" if adx is not None else ""
         frases.append(f"Força de tendência baixa{forca} — movimento ainda sem confirmação")
     elif pa.lateral:
         frases.append("Mercado lateral")

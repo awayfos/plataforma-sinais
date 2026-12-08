@@ -171,7 +171,7 @@ def test_lateral_com_tendencia_ou_bos_nao_diz_mercado_lateral() -> None:
             "ind_adx": 15.0, "pa_lateral": 1.0, "est_bos": 1.0, "est_choch": 0.0}  # fmt: skip
     a = montar_analise("BTCUSDT", linha(**base), "50000.10")
     assert "Mercado lateral" not in a.resumo
-    assert "Força de tendência baixa (ADX 15) — movimento ainda sem confirmação" in a.resumo
+    assert "Força de tendência baixa (ADX 15 no 1m) — movimento ainda sem confirmação" in a.resumo
     assert not any(f.startswith("Tendência fraca") for f in a.resumo)  # sem repetir o ADX
     # só BOS, sem tendência alinhada
     so_bos = {**base, "est_tendencia": 0.0, "m5_est_tendencia": 0.0, "m15_est_tendencia": 0.0,
@@ -413,3 +413,53 @@ def test_falha_no_calculo_depois_de_ler_o_banco_nao_pula_a_nova_tentativa() -> N
         assert motor.ultima_abertura("BTCUSDT") == velas[400].abertura
 
     asyncio.run(caso())
+
+
+# ---------------------------------------------------- leitura da IA e correções do painel
+def test_parcela_compradora_e_o_saldo_reescalado_de_0_a_1() -> None:
+    a = montar_analise("BTCUSDT", linha(vol_pressao=-0.17), "50000")
+    assert a.volume.pressao_compradora == -0.17  # campo antigo: saldo -1..1, inalterado
+    assert a.volume.parcela_compradora == pytest.approx(0.415)
+    assert (
+        montar_analise("BTCUSDT", linha(vol_pressao=math.nan), "50000").volume.parcela_compradora
+        is None
+    )
+
+
+def test_forca_da_tendencia_diz_de_que_tempo_grafico_e() -> None:
+    assert montar_analise("BTCUSDT", linha(), "50000").forca_tendencia_tempo == "1m"
+
+
+def test_atr_15m_e_faixa_de_consolidacao() -> None:
+    s = linha(m15_ind_atr_rel=0.004, reg_res_dist=0.4, reg_sup_dist=0.4, reg_sup_toques=7.0)
+    a = montar_analise("BTCUSDT", s, "50000")
+    assert a.indicadores.atr_15m == pytest.approx(200.0)
+    atr1 = 50000 * 0.001
+    # 0,8 ATR(1m) = 40 USD entre as regiões, 0,2 ATR(15m): uma faixa só
+    assert a.regioes.faixa is not None
+    assert a.regioes.faixa.largura_atr_15m == pytest.approx(0.2)
+    assert a.regioes.faixa.superior - a.regioes.faixa.inferior == pytest.approx(
+        0.8 * atr1, abs=0.02
+    )
+    longe = montar_analise("BTCUSDT", linha(m15_ind_atr_rel=0.0002, reg_sup_dist=0.4), "50000")
+    assert longe.regioes.faixa is None
+
+
+def test_analise_traz_a_leitura_e_a_fase_do_price_action() -> None:
+    a = montar_analise("BTCUSDT", linha(pa_impulso=2.5, pa_desaceleracao=-0.3), "50000")
+    assert a.price_action.fase == "Impulso forte perdendo força"
+    assert a.leitura is not None and a.leitura.aviso == "Leitura descritiva — não é sinal"
+    assert Analise.model_validate_json(a.model_dump_json()) == a
+
+
+def test_idade_do_ultimo_evento_em_minutos() -> None:
+    s = pd.concat([linha(est_bos=1.0), linha(), linha(), linha()])
+    s.index = pd.Index([T0 + i * M for i in range(4)], name="abertura")
+    assert montar_analise("BTCUSDT", s, "1").estrutura.evento_ha_min == 3
+    assert montar_analise("BTCUSDT", s.iloc[:1], "1").estrutura.evento_ha_min == 0
+    assert montar_analise("BTCUSDT", linha(), "1").estrutura.evento_ha_min is None
+
+
+def test_resumo_diz_o_tempo_do_adx() -> None:
+    a = montar_analise("BTCUSDT", linha(ind_adx=26.98), "50000")
+    assert "Tendência forte (ADX 26,98 no 1m)" in a.resumo
