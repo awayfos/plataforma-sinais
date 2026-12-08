@@ -92,12 +92,16 @@ export function BarraSuperior({
       <div className="flex items-baseline gap-2.5">{preco}</div>
       <div className="hidden min-[1400px]:block">{estatisticas}</div>
       <div className="flex-1" />
-      <div role="status" aria-live="polite" className="flex items-center gap-1.5 text-xs text-apagado" title={status.texto}>
+      <div className="flex items-center gap-1.5 text-xs text-apagado">
         <span className={`size-[7px] rounded-full ${status.cor}`} aria-hidden="true" />
-        <span className="hidden sm:inline">
+        <span role="status" aria-live="polite" title={status.texto} className="hidden sm:inline">
           {status.texto}
-          {estado === "conectado" && latenciaMs != null && <span className="num"> · {Math.round(latenciaMs)} ms</span>}
         </span>
+        {estado === "conectado" && latenciaMs != null && (
+          <span className="num hidden sm:inline" aria-label={`Latência da API: ${Math.round(latenciaMs)} milissegundos`}>
+            · {Math.round(latenciaMs)} ms
+          </span>
+        )}
       </div>
       <div className="hidden sm:block">
         <AlternadorModo />
