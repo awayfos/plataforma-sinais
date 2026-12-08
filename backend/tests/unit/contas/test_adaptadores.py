@@ -32,4 +32,4 @@ def test_totp_aceita_passo_atual_e_vizinho_e_recusa_resto() -> None:
     assert t.passo_valido(segredo, "12345", T0) is None
     assert t.passo_valido(segredo, "abcdef", T0) is None
     uri = t.uri(segredo, "admin@exemplo.com")
-    assert uri.startswith("otpauth://totp/") and f"secret={segredo}" in uri and "Sinais" in uri
+    assert uri.startswith("otpauth://totp/") and f"secret={segredo}" in uri and "RAVORA" in uri

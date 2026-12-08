@@ -8,6 +8,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
+from sinais.analise.camadas import montar_camadas_tempo
 from sinais.api import esquemas as e
 from sinais.api import esquemas_operacoes as eo
 from sinais.api.dependencias import Assinante, Svc
@@ -32,6 +33,8 @@ from sinais.situacoes.ao_vivo import AVISO as AVISO_SITUACOES
 
 rotas = APIRouter(prefix="/api", tags=["mercado"], responses=RESPOSTAS_ERRO)
 LIMITE_CANDLES = 1500
+#: Períodos do tempo gráfico usados para calcular as camadas (janela da análise por tempo).
+PERIODOS_CAMADAS = 300
 
 Simbolo = Annotated[str, Query(min_length=1, max_length=32)]
 
@@ -101,6 +104,23 @@ async def analise(ctx: Assinante, s: Svc, simbolo: Simbolo) -> e.Analise:
             404, "analise_indisponivel", "Análise ainda não disponível para este ativo."
         )
     return e.Analise.model_validate(json.loads(texto))
+
+
+@rotas.get("/camadas", response_model=e.Camadas)
+async def camadas(
+    ctx: Assinante, s: Svc, simbolo: Simbolo, tg: e.TempoGraficoRotulo = "1m"
+) -> e.Camadas:
+    """Camadas do gráfico (pivôs, BOS/CHoCH, zonas, regimes) calculadas no tempo gráfico ``tg``.
+
+    Usa só períodos encerrados do próprio ``tg`` (causal): os instantes devolvidos são aberturas de
+    candles desse tempo, então caem nas barras do gráfico em 1h, 1d etc.
+    """
+    exigir_ativo(ctx, s, simbolo)
+    lista = await s.mercado.candles(
+        simbolo, TempoGrafico(tg), ctx.agora, PERIODOS_CAMADAS, ctx.agora
+    )
+    casas = next((a.precisao_preco for a in s.ativos if a.simbolo == simbolo), 2)
+    return montar_camadas_tempo([v.candle for v in lista], ctx.agora, casas)
 
 
 @rotas.get(

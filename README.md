@@ -1,4 +1,4 @@
-# Plataforma de Inteligência de Mercado
+# RAVORA — Plataforma de Inteligência de Mercado
 
 Análise de mercado e sinais validados estatisticamente para opções binárias (V1: BTCUSDT e ETHUSDT).
 

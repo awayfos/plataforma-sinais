@@ -74,6 +74,8 @@ def test_publico_vira_venda_na_tabela_e_na_area_com_resultado() -> None:
     linhas = {s["expiracao"]: s for s in c.get("/api/sinais?simbolo=BTCUSDT").json()}
     assert linhas["15m"]["direcao"] == "VENDA" and linhas["15m"]["preco_referencia"] == "43120.55"
     assert linhas["15m"]["janela_ate"] == T0 - 55 * M and linhas["1m"]["direcao"] == "AGUARDAR"
+    # vencimento do sinal (relógio do servidor): só quando há COMPRA/VENDA
+    assert linhas["15m"]["vencimento_t"] == T0 + 30 * M and linhas["1m"]["vencimento_t"] is None
     asyncio.run(app.sinais.liquidar(sid, Decimal("43120"), Decimal("43000"),
                                     ResultadoOperacao.WIN, T0 + 31 * M))  # fmt: skip
     [a] = c.get("/api/sinais/area?simbolo=BTCUSDT").json()

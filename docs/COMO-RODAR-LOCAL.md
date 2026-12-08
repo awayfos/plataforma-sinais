@@ -1,4 +1,4 @@
-# Como rodar a plataforma no seu computador
+# Como rodar a RAVORA no seu computador
 
 Guia do zero até ver o terminal com o gráfico ao vivo. Leva uns 15 minutos na primeira vez (a maior parte é o Docker baixando imagens e o histórico de preços sendo baixado da Binance).
 

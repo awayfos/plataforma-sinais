@@ -3,7 +3,7 @@
 // direto para a rede. Arquivos estáticos versionados do Next (/_next/static) ficam em cache.
 const VERSAO = "sinais-v1";
 const OFFLINE = "/offline.html";
-const PRECACHE = [OFFLINE, "/icones/192.png"];
+const PRECACHE = [OFFLINE, "/icon-192.png"];
 
 self.addEventListener("install", (evento) => {
   evento.waitUntil(caches.open(VERSAO).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));

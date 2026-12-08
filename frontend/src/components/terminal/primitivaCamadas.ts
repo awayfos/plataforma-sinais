@@ -40,6 +40,8 @@ export class PrimitivaCamadas implements ISeriesPrimitive<Time> {
   private serie: ISeriesApi<SeriesType> | null = null;
   private chart: IChartApiBase<Time> | null = null;
   private pedirAtualizacao: (() => void) | null = null;
+  /** Elementos do quadro atual: calculados no passe de fundo e reaproveitados no da frente. */
+  private elementos: Elemento[] | null = null;
   private readonly visoes: readonly IPrimitivePaneView[];
 
   constructor() {
@@ -71,10 +73,14 @@ export class PrimitivaCamadas implements ISeriesPrimitive<Time> {
     this.visivel = visivel;
     this.tempo = tempo;
     if (cores) this.cores = cores;
+    this.elementos = null;
     this.pedirAtualizacao?.();
   }
 
-  updateAllViews(): void {}
+  /** Chamado a cada quadro antes de pintar: invalida a lista de elementos. */
+  updateAllViews(): void {
+    this.elementos = null;
+  }
 
   paneViews(): readonly IPrimitivePaneView[] {
     return this.visoes;
@@ -98,7 +104,9 @@ export class PrimitivaCamadas implements ISeriesPrimitive<Time> {
     alvo.useMediaCoordinateSpace(({ context, mediaSize }) => {
       const conv = this.conversor(mediaSize.width);
       if (!conv) return;
-      const todos = elementosCamadas(this.dados, this.visivel, conv);
+      // O fundo abre o quadro e calcula; a frente reaproveita (mesma geometria, uma só conversão).
+      if (passe === "fundo" || !this.elementos) this.elementos = elementosCamadas(this.dados, this.visivel, conv);
+      const todos = this.elementos;
       const cor = (t: Tom) => (t === "alta" ? this.cores.alta : this.cores.baixa);
       for (const e of todos) {
         const fundo = e.tipo === "banda" || e.tipo === "faixa";
@@ -135,11 +143,11 @@ function pintar(ctx: CanvasRenderingContext2D, e: Elemento, cor: string, texto: 
       ctx.font = `700 ${forte ? 10 : 9}px Inter, system-ui, sans-serif`;
       const largura = ctx.measureText(e.texto).width + 8;
       const x = e.camada === "zonas" ? e.x : e.x - largura / 2;
-      ctx.fillStyle = e.camada === "pivos" ? rgba(cor, 0.25) : cor;
+      ctx.fillStyle = cor;
       ctx.beginPath();
       ctx.roundRect(x, e.y, largura, 14, 3);
       ctx.fill();
-      ctx.fillStyle = e.camada === "pivos" ? cor : texto;
+      ctx.fillStyle = texto;
       ctx.textBaseline = "middle";
       ctx.fillText(e.texto, x + 4, e.y + 7.5);
       return;

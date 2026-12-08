@@ -172,6 +172,16 @@ export function Terminal() {
   // Área de sinais (só sinais públicos; o admin pode ver também os do modo sombra) e marcações no gráfico.
   const agora = agoraServidor(useAgora(1000));
   const ciclo = Math.floor(agora / 15_000);
+  // Camadas no tempo do gráfico: a análise traz as de 1m; de 3m em diante o backend recalcula no próprio
+  // tempo (períodos encerrados), senão as de 1m ficariam espremidas numa barra de 1h ou 1d.
+  const camadasQ = useDados(
+    candlesQ.chaveDados && tempoGrafico !== "1m" ? `camadas:${simboloExibido}:${tempoGrafico}` : null,
+    (s) => api.camadas(simboloExibido, tempoGrafico, s),
+    reconexoes + Math.floor(agora / 60_000),
+  );
+  const camadasGrafico =
+    tempoGrafico === "1m" ? (analise?.simbolo === simboloExibido ? (analise.camadas ?? null) : null) : (camadasQ.dados ?? null);
+
   const [verSombra, setVerSombra] = useState(false);
   const admin = usuario?.papel === "admin";
   const areaQ = useDados(simbolo ? `area:${simbolo}` : null, (s) => api.areaSinais({ simbolo: simbolo!, limite: 50 }, s), reconexoes + ciclo);
@@ -518,7 +528,7 @@ export function Terminal() {
         buscarHistorico={buscarHistorico}
         rotulo={`Gráfico de candles de ${simbolo ?? ""} em ${tempo}`}
         marcacoes={simboloExibido === simbolo ? marcacoes : undefined}
-        camadas={analise?.simbolo === simboloExibido ? (analise.camadas ?? null) : null}
+        camadas={camadasGrafico}
         visibilidadeCamadas={hud.camadas}
         tema={hud.tema}
         tipo={hud.tipo}

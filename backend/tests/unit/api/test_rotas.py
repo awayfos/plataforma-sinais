@@ -436,3 +436,19 @@ def test_situacoes_rest_exige_plano_com_modo_avancado() -> None:
     )
     vazio = c2.get("/api/situacoes?simbolo=ETHUSDT").json()
     assert vazio["itens"] == [] and vazio["aviso"] == "Descritivo — não é sinal"
+
+
+def test_camadas_por_tempo_grafico_contrato_e_erros() -> None:
+    app = preparar(recursos=SO_BTC)
+    c = app.cliente()
+    assert c.get("/api/camadas?simbolo=BTCUSDT&tg=1h").status_code == 401
+    entrar(c, "ana@exemplo.com", SENHA)
+    asyncio.run(app.candles.inserir(velas(720)))
+    app.amb.relogio.avancar(13 * 3_600_000)
+    for tg in ("1m", "1h", "1d"):
+        r = c.get(f"/api/camadas?simbolo=BTCUSDT&tg={tg}")
+        assert r.status_code == 200, (tg, r.text)
+        assert set(r.json()) == {"pivos", "eventos", "zonas", "regimes"}
+    assert c.get("/api/camadas?simbolo=BTCUSDT&tg=2m").status_code == 422
+    assert erro_de(c.get("/api/camadas?simbolo=XRPUSDT&tg=1h"))["codigo"] == "ativo_desconhecido"
+    assert erro_de(c.get("/api/camadas?simbolo=ETHUSDT&tg=1h"))["codigo"] == "ativo_nao_incluido"

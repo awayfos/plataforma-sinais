@@ -53,6 +53,7 @@ html[data-tema="claro"] {
 
 @theme inline {
   --font-sans: var(--fonte-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-marca: var(--fonte-marca), Impact, "Arial Narrow", sans-serif;
   --font-mono: var(--fonte-mono), ui-monospace, SFMono-Regular, monospace;
 }
 

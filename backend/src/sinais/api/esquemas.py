@@ -294,6 +294,8 @@ class Sinal(_Saida):
     # referência (string decimal). Nulos enquanto a direção for AGUARDAR.
     tolerancia_preco: float | None = None
     preco_referencia: str | None = None
+    # Instante do vencimento do sinal (ms, relógio do servidor); nulo enquanto for AGUARDAR.
+    vencimento_t: int | None = None
 
 
 class SinalHistorico(_Saida):
