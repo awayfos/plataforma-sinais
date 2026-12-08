@@ -313,9 +313,7 @@ class ServicoTreino:
             for c in await self._candles(rodada.simbolo, tempo, fim, n, fim)
             if c.abertura >= corte
         ]
-        janela = await self._candles(
-            rodada.simbolo, TempoGrafico.M1, corte, self._janela, corte
-        )
+        janela = await self._candles(rodada.simbolo, TempoGrafico.M1, corte, self._janela, corte)
         analise = await asyncio.to_thread(_analise, rodada.simbolo, janela)
         return Revelacao(gravada, futuro, finais, analise, await self.estatisticas(usuario_id))
 
