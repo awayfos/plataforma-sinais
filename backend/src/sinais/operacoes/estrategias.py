@@ -121,5 +121,10 @@ class EstrategiaSituacoes:
         ]
 
 
-def estrategias_padrao(campeao: BuscaCampeao, preditor: Preditor | None = None) -> list[Estrategia]:
-    return [EstrategiaCampeaoV2(campeao, preditor), EstrategiaSituacoes()]
+def estrategias_padrao(
+    campeao: BuscaCampeao,
+    preditor: Preditor | None = None,
+    extras: Sequence[Estrategia] = (),
+) -> list[Estrategia]:
+    """``extras``: estratégias só de sombra (ex.: ``vantagem.vivo.EstrategiaVantagem``)."""
+    return [EstrategiaCampeaoV2(campeao, preditor), EstrategiaSituacoes(), *extras]

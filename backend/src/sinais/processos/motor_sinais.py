@@ -132,8 +132,17 @@ async def principal() -> None:  # pragma: no cover - ligação de I/O
             raise
     campeao = campeao_do_registro(os.environ.get("SINAIS_REGISTRO_MODELOS", "/app/registro"))
     relogio = RelogioSistema()
+    from sinais.modelos.registro import Registro
+    from sinais.vantagem.vivo import EstrategiaVantagem
+
+    # T1–T3 (Fase 6d) só em sombra; sem fonte ao vivo de 1 s e derivativos ela não emite (doc 14).
+    vantagem = EstrategiaVantagem(
+        Registro(os.environ.get("SINAIS_REGISTRO_MODELOS", "/app/registro")), None
+    )
     motor = MotorSinais(
-        estrategias_padrao(campeao), RepositorioSinaisPg(engine), aprovada_pelo_registro(campeao)
+        estrategias_padrao(campeao, extras=[vantagem]),
+        RepositorioSinaisPg(engine),
+        aprovada_pelo_registro(campeao),
     )
     consumidor = ConsumidorSinais(
         [a.simbolo for a in ATIVOS_V1], RepositorioCandlesPg(engine), motor, relogio
