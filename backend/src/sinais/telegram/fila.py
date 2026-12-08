@@ -182,6 +182,10 @@ class Remetente:
                 continue
             if await self._enviar(item, agora_ms):
                 enviados += 1
+            if await self._fila.pausado_ate() > agora_ms:  # 429: o resto espera a pausa
+                for resto in itens[i + 1 :]:
+                    await self._fila.empurrar(resto, agora_ms)
+                break
         return enviados
 
     async def _enviar(self, item: Item, agora_ms: int) -> bool:

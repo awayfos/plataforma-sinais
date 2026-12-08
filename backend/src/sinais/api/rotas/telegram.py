@@ -47,20 +47,20 @@ class PreferenciasTelegram(BaseModel):
     pausado: bool | None = None
 
 
-class ContatoSaida(_Saida):
+class ContatoMensagensSaida(_Saida):
     telefone: str | None
     consentimento: bool
     consentimento_em: int | None
     revogado_em: int | None
 
 
-class ContatoEntrada(BaseModel):
+class ContatoMensagensEntrada(BaseModel):
     model_config = ConfigDict(extra="forbid")
     telefone: Annotated[str | None, Field(max_length=32)] = None
     consentimento: bool
 
 
-class StatusAdmin(_Saida):
+class StatusTelegramAdmin(_Saida):
     ativo: bool
     aviso: str | None
     modo: str | None
@@ -69,13 +69,13 @@ class StatusAdmin(_Saida):
     admin_configurado: bool
 
 
-class PostEntrada(BaseModel):
+class PostCanalEntrada(BaseModel):
     model_config = ConfigDict(extra="forbid")
     texto: Annotated[str, Field(min_length=1, max_length=4000)]
     agendado_para: int | None = None  # ms UTC; omitido = enviar já
 
 
-class PostSaida(_Saida):
+class PostCanalSaida(_Saida):
     id: int
     texto: str
     agendado_para: int
@@ -84,7 +84,7 @@ class PostSaida(_Saida):
     enviado_em: int | None
 
 
-class Previa(_Saida):
+class PreviaPostCanal(_Saida):
     html: str
     caracteres: int
 
@@ -95,19 +95,19 @@ def _svc(s: Servicos) -> ServicoTelegramApi:
     return s.telegram  # type: ignore[no-any-return]
 
 
-def _post(p: Post) -> PostSaida:
-    return PostSaida(
+def _post(p: Post) -> PostCanalSaida:
+    return PostCanalSaida(
         id=p.id, texto=p.texto, agendado_para=p.agendado_para, status=p.status,
         criado_em=p.criado_em, enviado_em=p.enviado_em,
     )  # fmt: skip
 
 
-def _contato(c: Contato | None) -> ContatoSaida:
+def _contato(c: Contato | None) -> ContatoMensagensSaida:
     if c is None:
-        return ContatoSaida(
+        return ContatoMensagensSaida(
             telefone=None, consentimento=False, consentimento_em=None, revogado_em=None
         )
-    return ContatoSaida(
+    return ContatoMensagensSaida(
         telefone=c.telefone, consentimento=c.consentimento,
         consentimento_em=c.consentimento_em, revogado_em=c.revogado_em,
     )  # fmt: skip
@@ -143,13 +143,15 @@ async def preferencias(corpo: PreferenciasTelegram, ctx: Mutacao, s: Svc) -> dic
     return await svc.estado(ctx.usuario.id)
 
 
-@rotas.get("/api/eu/contato", response_model=ContatoSaida)
-async def ler_contato(ctx: Sessao, s: Svc) -> ContatoSaida:
+@rotas.get("/api/eu/contato", response_model=ContatoMensagensSaida)
+async def ler_contato(ctx: Sessao, s: Svc) -> ContatoMensagensSaida:
     return _contato(await _svc(s).contato(ctx.usuario.id))
 
 
-@rotas.put("/api/eu/contato", response_model=ContatoSaida)
-async def salvar_contato(corpo: ContatoEntrada, ctx: Mutacao, s: Svc) -> ContatoSaida:
+@rotas.put("/api/eu/contato", response_model=ContatoMensagensSaida)
+async def salvar_contato(
+    corpo: ContatoMensagensEntrada, ctx: Mutacao, s: Svc
+) -> ContatoMensagensSaida:
     c = await _svc(s).salvar_contato(ctx.usuario.id, corpo.telefone, corpo.consentimento)
     return _contato(c)
 
@@ -165,24 +167,24 @@ async def webhook(
     return Response(status_code=204)
 
 
-@rotas.get("/api/admin/telegram", response_model=StatusAdmin)
+@rotas.get("/api/admin/telegram", response_model=StatusTelegramAdmin)
 async def status_admin(ctx: Admin, s: Svc) -> dict[str, Any]:
     return await _svc(s).status()
 
 
-@rotas.post("/api/admin/telegram/previa", response_model=Previa)
-async def previa(corpo: PostEntrada, ctx: Admin, s: Svc) -> Previa:
+@rotas.post("/api/admin/telegram/previa", response_model=PreviaPostCanal)
+async def previa(corpo: PostCanalEntrada, ctx: Admin, s: Svc) -> PreviaPostCanal:
     html = _svc(s).previa(corpo.texto)
-    return Previa(html=html, caracteres=len(html))
+    return PreviaPostCanal(html=html, caracteres=len(html))
 
 
-@rotas.get("/api/admin/telegram/posts", response_model=list[PostSaida])
-async def listar_posts(ctx: Admin, s: Svc) -> list[PostSaida]:
+@rotas.get("/api/admin/telegram/posts", response_model=list[PostCanalSaida])
+async def listar_posts(ctx: Admin, s: Svc) -> list[PostCanalSaida]:
     return [_post(p) for p in await _svc(s).posts()]
 
 
-@rotas.post("/api/admin/telegram/posts", response_model=PostSaida, status_code=201)
-async def criar_post(corpo: PostEntrada, ctx: AdminMutacao, s: Svc) -> PostSaida:
+@rotas.post("/api/admin/telegram/posts", response_model=PostCanalSaida, status_code=201)
+async def criar_post(corpo: PostCanalEntrada, ctx: AdminMutacao, s: Svc) -> PostCanalSaida:
     return _post(await _svc(s).agendar(corpo.texto, corpo.agendado_para, ctx.usuario.id))
 
 
