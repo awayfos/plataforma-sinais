@@ -1,4 +1,5 @@
 import { requisicao } from "./cliente";
+import type { CamadasAnalise } from "@/lib/hud/camadas";
 import type {
   AgregadoDiario,
   AlertaAdmin,
@@ -74,6 +75,9 @@ export const api = {
     requisicao<Candle[]>(`/api/candles${consulta(p)}`, { sinal }),
   analise: (simbolo: string, sinal?: AbortSignal) =>
     requisicao<Analise>(`/api/analise${consulta({ simbolo })}`, { sinal }),
+  /** Camadas do gráfico calculadas no tempo gráfico `tg` (causal, só períodos encerrados). */
+  camadas: (simbolo: string, tg: TempoGrafico, sinal?: AbortSignal) =>
+    requisicao<CamadasAnalise>(`/api/camadas${consulta({ simbolo, tg })}`, { sinal }),
   situacoes: (simbolo: string, sinal?: AbortSignal) =>
     requisicao<SituacoesAgora>(`/api/situacoes${consulta({ simbolo })}`, { sinal }),
   alertas: {

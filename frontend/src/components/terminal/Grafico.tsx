@@ -67,7 +67,7 @@ import { PrimitivaCamadas } from "./primitivaCamadas";
 import { VISIBILIDADE_PADRAO, type CamadasAnalise, type VisibilidadeCamadas } from "@/lib/hud/camadas";
 import type { TemaHud, TipoGrafico } from "@/lib/hud/layout";
 import { inicioDoPeriodo, type Periodo } from "@/lib/hud/periodos";
-import { coresDoTema } from "@/lib/hud/tema";
+import { coresCamadas, coresDoTema } from "@/lib/hud/tema";
 
 export type { Ferramenta } from "@/lib/grafico/desenhos";
 type CanalCandles = Extract<Canal, `candles:${string}`>;
@@ -95,11 +95,6 @@ const MAX_LACUNAS = 50;
 const MODO_NORMAL = 0;
 const MODO_LOG = 1;
 const MODO_PORCENTAGEM = 2;
-
-function coresCamadas(tema: TemaHud) {
-  const c = coresDoTema(tema);
-  return { alta: c.alta, baixa: c.baixa, texto: tema === "claro" ? "#ffffff" : "#0b0e13" };
-}
 
 function novoId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
