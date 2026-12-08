@@ -140,7 +140,7 @@ export default function Inicio() {
               </Exemplo>
             </article>
             <article className="card">
-              <span className="kick">Modo simples</span>
+              <span className="kick">Modo Simples</span>
               <h3>Só o que fazer agora</h3>
               <p>Para quem não quer análise: comprar, vender ou esperar — e, quando houver sinal, com a janela de entrada.</p>
               <div className="tres" aria-label="Os três estados do Modo Simples">
