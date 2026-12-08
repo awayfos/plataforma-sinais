@@ -61,9 +61,9 @@ def montar_servicos() -> Any:  # pragma: no cover - ligação de I/O
         [a.simbolo for a in ATIVOS_V1], RepositorioCandlesPg(engine), RelogioSistema(), distribuidor
     )
     from sinais.diario.servico import ServicoDiario
+    from sinais.ia_trader.feed_redis import FeedRedis
     from sinais.operacoes.payouts import payout_vigente
     from sinais.persistencia.repositorio_diario_pg import RepositorioDiarioPg
-    from sinais.ia_trader.feed_redis import FeedRedis
     from sinais.persistencia.repositorio_ia_pg import RepositorioAlertasPg, RepositorioIAPg
     from sinais.persistencia.repositorio_sinais_pg import RepositorioSinaisPg
 
