@@ -74,7 +74,8 @@ def criar_app(servicos: Servicos) -> FastAPI:
             resposta.headers.setdefault(nome, valor)
         return resposta
 
-    for modulo in (auth, eu, mercado, alertas, diario, admin, sombra, ia, publico, aprender, treino):
+    modulos = (auth, eu, mercado, alertas, diario, admin, sombra, ia, publico, aprender, treino)
+    for modulo in modulos:
         app.include_router(modulo.rotas)
     # Negócio (Fase 13): site público, cadastro, pagamentos, admin de negócio.
     for router in (
