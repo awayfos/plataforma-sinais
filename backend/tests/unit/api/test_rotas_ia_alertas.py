@@ -61,8 +61,11 @@ def test_alerta_exige_csrf_ativo_do_plano_e_parametros_validos() -> None:
 
 def test_mente_da_ia_so_para_admin() -> None:
     app = preparar()
-    op = OperacaoIA("a1", "BTCUSDT", -1, Expiracao.M15, [{"id": "pressao", "sinal": -1, "forca": 0.5, "texto": "t"}],
-                    -3.0, 0.6, 0, "WIN", texto="03:53 — vou vender", decisao_t=1)  # fmt: skip
+    razoes = [{"id": "pressao", "sinal": -1, "forca": 0.5, "texto": "t"}]
+    op = OperacaoIA(
+        "a1", "BTCUSDT", -1, Expiracao.M15, razoes, -3.0, 0.6, 0, "WIN",
+        texto="03:53 — vou vender", decisao_t=1,
+    )  # fmt: skip
     asyncio.run(app.servicos.ia.registrar(op))
     asyncio.run(app.servicos.ia.salvar_pesos(Pesos.inicial()))
     cli = logado(app, "ana@exemplo.com")

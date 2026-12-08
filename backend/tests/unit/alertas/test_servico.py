@@ -67,7 +67,7 @@ def test_limite_de_alertas_ativos_e_taxa_de_criacao() -> None:
         assert e.value.status == 409 and e.value.codigo == "limite_alertas"
         t = servico()
         with pytest.raises(ErroConta) as e2:
-            for i in range(MAX_CRIACOES_POR_HORA + 1):
+            for _ in range(MAX_CRIACOES_POR_HORA + 1):
                 a = await t.criar(2, novo())
                 await t.remover(2, a.id)
         assert e2.value.status == 429
