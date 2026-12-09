@@ -78,7 +78,8 @@ import { PrimitivaVerticais } from "./primitivaVerticais";
 import { PrimitivaCamadas } from "./primitivaCamadas";
 import { atrSimples, VISIBILIDADE_PADRAO, type CamadasAnalise, type VisibilidadeCamadas } from "@/lib/hud/camadas";
 import type { TemaHud, TipoGrafico } from "@/lib/hud/layout";
-import { faixaDoPeriodo, precisaMaisHistorico, type Periodo } from "@/lib/hud/periodos";
+import { executarPeriodo } from "@/lib/grafico/periodoExec";
+import type { Periodo } from "@/lib/hud/periodos";
 import { coresCamadas, coresDoTema } from "@/lib/hud/tema";
 
 export type { Ferramenta } from "@/lib/grafico/desenhos";
@@ -228,7 +229,7 @@ export interface AcoesGrafico {
   /** Imagem do gráfico (para baixar como PNG); `null` se ainda não existe. */
   capturar(): HTMLCanvasElement | null;
   /** Enquadra o período (1D … Tudo) terminando na última barra. */
-  periodo(p: Periodo, tempoAlvo?: TempoGrafico): Promise<{ curto: boolean }>;
+  periodo(p: Periodo, tempoAlvo?: TempoGrafico): Promise<{ curto: boolean; cancelado: boolean }>;
 }
 
 export function Grafico({
@@ -332,6 +333,8 @@ export function Grafico({
   const estadoRef = useRef<EstadoDesenhos>(ESTADO_VAZIO);
   const aoSelecionarRef = useRef(aoSelecionar);
   const emArrasteRef = useRef(false);
+  /** Geração do preset de período em curso; qualquer mudança que o invalide soma 1. */
+  const periodoGeracao = useRef(0);
   const instRef = useRef<Map<string, InstanciaNoGrafico>>(new Map());
   const aoMudarInstRef = useRef(aoMudarInstancias);
   const instanciasRef = useRef(instancias);
@@ -448,14 +451,26 @@ export function Grafico({
     desenharVerticais();
   }
 
+  /** Série inteira de uma saída; as projetadas (Senkou) ganham pontos nas barras futuras. */
+  function dadosSaida(e: InstanciaNoGrafico, saida: DefSaida) {
+    const dados = serie.candles.map((k, i) => pontoInstancia(e, saida, i, paraTempo(k.t), serie.candles));
+    const ultimo = serie.candles.at(-1);
+    if (saida.projetada && ultimo) {
+      const dur = duracaoTempo(tempoRef.current);
+      const fut = e.motor.projecao()[saida.chave] ?? [];
+      fut.forEach((v, j) => {
+        const time = paraTempo(ultimo.t + (j + 1) * dur);
+        dados.push((v === null ? { time } : { time, value: v }) as never);
+      });
+    }
+    return dados;
+  }
+
   /** Carga completa das linhas de todos os indicadores por instância. */
   function preencherInstancias() {
-    const tempos = serie.candles.map((k) => paraTempo(k.t));
     for (const e of instRef.current.values()) {
       e.motor.carregar(serie.candles.map(numerico));
-      for (const saida of DEF[e.inst.tipo].saidas) {
-        e.series[saida.chave]?.setData(tempos.map((t, i) => pontoInstancia(e, saida, i, t, serie.candles)) as never);
-      }
+      for (const saida of DEF[e.inst.tipo].saidas) e.series[saida.chave]?.setData(dadosSaida(e, saida) as never);
     }
   }
 
@@ -466,6 +481,10 @@ export function Grafico({
       let desde = Infinity;
       for (const i of tocados) desde = Math.min(desde, e.motor.aplicar(numerico(serie.candles[i]!)).desde);
       for (const saida of DEF[e.inst.tipo].saidas) {
+        if (saida.projetada) {
+          e.series[saida.chave]?.setData(dadosSaida(e, saida) as never);
+          continue;
+        }
         const d = saida.deslocada ? Number(e.inst.entradas.deslocamento ?? 0) : 0;
         for (let i = Math.max(0, desde - d); i <= ultimo; i++) {
           e.series[saida.chave]?.update(pontoInstancia(e, saida, i, paraTempo(serie.candles[i]!.t), serie.candles) as never, i < ultimo);
@@ -916,6 +935,7 @@ export function Grafico({
     const ag = new AgrupadorQuadros<{ canal: string; tick: CandleAoVivo }>((itens) => descarregar(itens));
     agrupador.current = ag;
     return () => {
+      periodoGeracao.current += 1;
       ag.descartar();
       agrupador.current = null;
       el.removeEventListener("pointerdown", aoApertar, true);
@@ -1153,31 +1173,33 @@ export function Grafico({
 
   useImperativeHandle(ref, () => ({
     capturar: () => grafico.current?.takeScreenshot() ?? null,
-    periodo: async (p: Periodo, tempoAlvo?: TempoGrafico) => {
+    periodo: (p: Periodo, tempoAlvo?: TempoGrafico) => {
       const alvo = tempoAlvo ?? tempoRef.current;
-      const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
-      // Espera a série do tempo gráfico escolhido chegar (a troca de tempo busca os candles de novo).
-      for (let n = 0; n < 100 && !(tempoRef.current === alvo && serie.candles.length > 0 && serie.canal?.endsWith(`:${alvo}`)); n++) await espera(50);
-      if (!grafico.current || serie.candles.length === 0) return { curto: false };
-      // Pagina o histórico até cobrir o início do preset (Tudo: até 20 páginas).
-      for (let n = 0, ocupado = 0; n < (p === "Tudo" ? 20 : 40); ) {
-        const primeira = serie.candles[0]!.t;
-        if (p !== "Tudo" && !precisaMaisHistorico(p, primeira, serie.candles.at(-1)!.t)) break;
-        const r = await carregarAnterior();
-        if (r === null) {
-          if (++ocupado > 30) break;
-          await espera(100);
-          continue;
-        }
-        if (!r) break;
-        n++;
-      }
-      const chart = grafico.current;
-      if (!chart) return { curto: false };
-      const f = faixaDoPeriodo(p, serie.candles.map((k) => k.t));
-      if (!f) chart.timeScale().fitContent();
-      else chart.timeScale().setVisibleLogicalRange({ from: f.from, to: f.to } as LogicalRange);
-      return { curto: f?.curto ?? false };
+      const minha = ++periodoGeracao.current;
+      const simbolo0 = canalRef.current?.split(":")[1];
+      let viuAlvo = false;
+      return executarPeriodo(p, {
+        esperar: (ms) => new Promise((r) => setTimeout(r, ms)),
+        serieAlvoPronta: () => {
+          const pronta = tempoRef.current === alvo && serie.candles.length > 0 && !!serie.canal?.endsWith(`:${alvo}`) && serie.canal.split(":")[1] === simbolo0;
+          if (pronta) viuAlvo = true;
+          return pronta;
+        },
+        // Outro preset, desmontagem, ativo diferente ou tempo trocado depois de chegar ao alvo.
+        cancelado: () =>
+          periodoGeracao.current !== minha ||
+          !grafico.current ||
+          (canalRef.current !== null && canalRef.current.split(":")[1] !== simbolo0) ||
+          (viuAlvo && tempoRef.current !== alvo),
+        tempos: () => serie.candles.map((k) => k.t),
+        carregarAnterior,
+        aplicar: (f) => {
+          const chart = grafico.current;
+          if (!chart) return;
+          if (!f) chart.timeScale().fitContent();
+          else chart.timeScale().setVisibleLogicalRange({ from: f.from, to: f.to } as LogicalRange);
+        },
+      });
     },
   }));
 

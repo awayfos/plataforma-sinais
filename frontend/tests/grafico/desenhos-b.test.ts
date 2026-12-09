@@ -13,6 +13,8 @@ import {
   criarDesenho,
   descreverDesenho,
   estiloEfetivo,
+  excedeLimite,
+  MAX_DESENHOS_POR_ATIVO,
   moverDesenho,
   ocultarTodos,
   tamanhoLayout,
@@ -152,7 +154,7 @@ describe("serialização", () => {
   });
 
   it("o limite de layout continua em 60 KB", () => {
-    expect(LIMITE_LAYOUT_BYTES).toBe(60 * 1024);
+    expect(LIMITE_LAYOUT_BYTES).toBe(56 * 1024); // folga sobre os 64 KB do servidor
     expect(tamanhoLayout({ desenhos: { X: todos } })).toBeLessThan(LIMITE_LAYOUT_BYTES);
   });
 
@@ -331,5 +333,48 @@ describe("ímã e Shift", () => {
     expect(restringirHorizontal({ t: 9, preco: 55 }, { t: 1, preco: 40 }, true)).toEqual({ t: 9, preco: 40 });
     expect(restringirHorizontal({ t: 9, preco: 55 }, { t: 1, preco: 40 }, false)).toEqual({ t: 9, preco: 55 });
     expect(restringirHorizontal({ t: 9, preco: 55 }, null, true)).toEqual({ t: 9, preco: 55 });
+  });
+});
+
+describe("limite do layout (antes de cada mudança)", () => {
+  const grande = (n: number) => ({ x: "a".repeat(n) });
+  it("recusa o que passa do limite e cresce; aceita o que encolhe ou cabe", () => {
+    const atual = grande(1000);
+    expect(excedeLimite(atual, grande(2000))).toBe(false);
+    expect(excedeLimite(atual, grande(LIMITE_LAYOUT_BYTES + 10))).toBe(true);
+    // já acima do limite (layout antigo): encolher ou manter vale, crescer não
+    const acima = grande(LIMITE_LAYOUT_BYTES + 500);
+    expect(excedeLimite(acima, grande(LIMITE_LAYOUT_BYTES + 100))).toBe(false);
+    expect(excedeLimite(acima, grande(LIMITE_LAYOUT_BYTES + 900))).toBe(true);
+  });
+  it("conta bytes UTF-8, como o servidor", () => {
+    expect(excedeLimite({}, { x: "é".repeat(LIMITE_LAYOUT_BYTES / 2 + 10) })).toBe(true);
+  });
+  it("o máximo por ativo é 200", () => {
+    expect(MAX_DESENHOS_POR_ATIVO).toBe(200);
+  });
+});
+
+describe("posição long/short nunca fica invertida", () => {
+  it("lado derivado do alvo quando a ferramenta é 'posicao' e o lado explícito é corrigido se o alvo contradiz", () => {
+    const cima = criarDesenho("posicao", "1", [{ t: 1, preco: 100 }, { t: 5, preco: 110 }])!;
+    const baixo = criarDesenho("posicao", "2", [{ t: 1, preco: 100 }, { t: 5, preco: 90 }])!;
+    expect(cima).toMatchObject({ lado: "long", stop: 95 });
+    expect(baixo).toMatchObject({ lado: "short", stop: 105 });
+    // Ferramenta long com o segundo clique abaixo da entrada: alvo e stop trocam, o lado continua long.
+    const l = criarDesenho("long", "3", [{ t: 1, preco: 100 }, { t: 5, preco: 90 }])!;
+    expect(l).toMatchObject({ lado: "long", b: { preco: 110 }, stop: 90 });
+    const s = criarDesenho("short", "4", [{ t: 1, preco: 100 }, { t: 5, preco: 110 }])!;
+    expect(s).toMatchObject({ lado: "short", b: { preco: 90 }, stop: 110 });
+  });
+  it("alvo do lado certo, stop do lado oposto, em qualquer ferramenta", () => {
+    for (const f of ["long", "short", "posicao"] as const) {
+      for (const alvo of [90, 110]) {
+        const d = criarDesenho(f, "x", [{ t: 1, preco: 100 }, { t: 5, preco: alvo }])! as Extract<Desenho, { tipo: "posicao" }>;
+        const sobe = d.lado === "long";
+        expect(sobe ? d.b.preco > 100 : d.b.preco < 100).toBe(true);
+        expect(sobe ? d.stop < 100 : d.stop > 100).toBe(true);
+      }
+    }
   });
 });

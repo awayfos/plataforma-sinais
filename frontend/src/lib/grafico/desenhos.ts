@@ -28,14 +28,23 @@ export const PONTOS: Record<FerramentaDesenho, 1 | 2 | 3> = {
 };
 export const MAX_DESENHOS_POR_ATIVO = 200;
 export const MAX_PASSOS_DESFAZER = 100;
-/** O servidor recusa layouts acima de 64 KB; paramos antes, com folga. */
-export const LIMITE_LAYOUT_BYTES = 60 * 1024;
+/** O servidor recusa layouts acima de 64 KB; paramos antes, com folga (o servidor mede o JSON compacto, como aqui). */
+export const LIMITE_LAYOUT_BYTES = 56 * 1024;
 export const COR_PADRAO = "#d6ad5c";
 export const MAX_TEXTO = 200;
 
 /** Tamanho (bytes UTF-8) do layout serializado, como o servidor o mede. */
 export function tamanhoLayout(layout: unknown): number {
   return new TextEncoder().encode(JSON.stringify(layout)).length;
+}
+
+/**
+ * Uma mudança de layout estoura o limite? Só conta se passa do limite E cresce em relação ao layout atual:
+ * encolher ou manter sempre vale, para um item grande nunca travar o resto (tempo, favoritos, indicadores).
+ */
+export function excedeLimite(atual: unknown, novo: unknown): boolean {
+  const n = tamanhoLayout(novo);
+  return n > LIMITE_LAYOUT_BYTES && n > tamanhoLayout(atual);
 }
 
 /** Preço com as casas do ativo (evita 17 dígitos vindos de `coordinateToPrice`/arraste). */
@@ -160,8 +169,13 @@ export function criarDesenho(ferramenta: FerramentaDesenho, id: string, pontos: 
     case "long":
     case "short": {
       const lado = ferramenta === "posicao" ? (b!.preco >= a.preco ? "long" : "short") : ferramenta;
-      // Stop do outro lado do alvo, à metade da distância (relação 1:2).
-      return { id, tipo: "posicao", lado, a, b: b!, stop: a.preco - (b!.preco - a.preco) / 2 };
+      const dist = Math.abs(b!.preco - a.preco);
+      const alvo = lado === "long" ? a.preco + dist : a.preco - dist;
+      const contra = lado === "long" ? b!.preco < a.preco : b!.preco > a.preco;
+      // Segundo clique do lado errado: vira o stop e o alvo é espelhado (os rótulos nunca ficam invertidos).
+      // Do lado certo: o stop fica do outro lado, à metade da distância (relação 1:2).
+      const stop = contra ? b!.preco : lado === "long" ? a.preco - dist / 2 : a.preco + dist / 2;
+      return { id, tipo: "posicao", lado, a, b: { t: b!.t, preco: contra ? alvo : b!.preco }, stop };
     }
   }
 }

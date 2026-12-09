@@ -43,9 +43,16 @@ Origem: feedback do cliente ("testando as linhas de tendência, está bem ruim; 
 - Zonas que se sobrepõem ou ficam a até 0,25×ATR viram uma (máximo de toques, maior força). Mais antigas e mais fracas ficam mais transparentes; zona fechada além do lado oposto (com folga de 0,25×ATR) deixa de ser desenhada.
 - API reservada para a "faixa de consolidação": `CamadasAnalise.consolidacoes` (`topo`, `base`, `t_inicio`, `status`) e `VisibilidadeCamadas.consolidacao`. Os interruptores existentes foram mantidos.
 
+## Limite de tamanho do layout e cancelamento (revisão do PR)
+
+- O servidor mede o layout em JSON compacto (`separators=(",", ":")`, `contas/servico.py`), com teste; o cliente usa a mesma medida e guarda margem de 56 KB contra o limite de 64 KB.
+- Cada mutação (texto, estilo, ocultar/bloquear todos, instâncias de indicador, novo desenho) confere o tamanho antes: se estourar, só aquela mudança é recusada com "limite de desenhos atingido" e nada vira passo de desfazer. Um desenho grande nunca impede salvar tempo gráfico, favoritos ou indicadores. O 201º desenho também é recusado.
+- `periodo()` é cancelável (token de geração): novo período, troca de tempo gráfico ou de ativo e desmontagem interrompem a execução anterior, sem `fitContent`, aviso ou paginação do ativo errado.
+- Rótulos Long/Short nunca ficam invertidos (o lado é derivado de alvo e stop).
+
 ## Limitações conhecidas
 
-- Ichimoku: Senkou A/B e Chikou são deslocadas dentro das barras existentes (sem projeção à direita da última barra) e a nuvem não é preenchida.
+- Ichimoku: Senkou A/B são projetadas `deslocamento` barras à frente da última (pontos futuros na série); Chikou é deslocada para trás. A nuvem não é preenchida: o lightweight-charts 5.3 não tem preenchimento entre duas séries e uma primitiva própria ficou fora do escopo.
 - Maximizar/minimizar painel usa alturas fixas; não é persistido.
 - O menu de botão direito só abre sobre um desenho; fora dele vale o menu do navegador.
 

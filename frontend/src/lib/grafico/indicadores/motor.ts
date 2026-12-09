@@ -50,6 +50,11 @@ export class MotorIndicador {
     return { indice: i, nova, desde: i };
   }
 
+  /** Pontos das barras futuras (vazio na maioria dos indicadores). */
+  projecao(): Saidas {
+    return this.calc.projecao?.() ?? {};
+  }
+
   /** Valor de cada saída na barra `i` (null quando ainda não existe). */
   ponto(i: number): Record<string, number | null> {
     const r: Record<string, number | null> = {};

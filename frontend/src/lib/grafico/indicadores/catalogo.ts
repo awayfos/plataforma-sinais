@@ -40,10 +40,14 @@ export interface DefSaida {
   tipo: "linha" | "histograma";
   /** Série deslocada para trás (ex.: Chikou): reescrita inteira quando chega barra nova. */
   deslocada?: boolean;
+  /** Tem pontos nas barras futuras (Senkou): reescrita inteira a cada atualização. */
+  projetada?: boolean;
   estilo?: "solida" | "tracejada" | "pontilhada";
 }
 export interface Calculador {
   passo(k: CandleNumerico[], i: number, out: Saidas): void;
+  /** Valores para as barras futuras (índices n, n+1, …): Senkou A/B do Ichimoku. */
+  projecao?(): Saidas;
 }
 export interface DefIndicador {
   tipo: TipoIndicador;
@@ -448,8 +452,8 @@ export const CATALOGO: DefIndicador[] = [
     saidas: [
       { chave: "tenkan", rotulo: "Tenkan", cor: COR.azul, tipo: "linha" },
       { chave: "kijun", rotulo: "Kijun", cor: COR.vermelho, tipo: "linha" },
-      { chave: "senkouA", rotulo: "Senkou A", cor: COR.verde, tipo: "linha" },
-      { chave: "senkouB", rotulo: "Senkou B", cor: COR.laranja, tipo: "linha" },
+      { chave: "senkouA", rotulo: "Senkou A", cor: COR.verde, tipo: "linha", projetada: true },
+      { chave: "senkouB", rotulo: "Senkou B", cor: COR.laranja, tipo: "linha", projetada: true },
       { chave: "chikou", rotulo: "Chikou", cor: COR.roxo, tipo: "linha", deslocada: true },
     ],
     criar: (e) => {
@@ -465,6 +469,11 @@ export const CATALOGO: DefIndicador[] = [
       const a: Serie = [];
       const b: Serie = [];
       return {
+        projecao: () => {
+          const n = a.length;
+          const fut = (src: Serie): Serie => Array.from({ length: d }, (_, j) => (n - d + j >= 0 ? (src[n - d + j] ?? null) : null));
+          return { senkouA: fut(a), senkouB: fut(b) };
+        },
         passo: (k, i, out) => {
           const t = meio(k, i, pt);
           const kj = meio(k, i, pk);

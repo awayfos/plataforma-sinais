@@ -5,7 +5,7 @@ import { api } from "@/lib/api/endpoints";
 import type { Analise, Candle, Desenho, IndicadoresGrafico, Sinal, TempoGrafico } from "@/lib/api/tipos";
 import { CacheLRU, useDadosEmCache } from "@/lib/grafico/cacheSeries";
 import { normalizarConfig } from "@/lib/grafico/configIndicadores";
-import { HistoricoDesenhos, LIMITE_LAYOUT_BYTES, arredondarDesenho, tamanhoLayout, validarDesenhos, type Ferramenta } from "@/lib/grafico/desenhos";
+import { HistoricoDesenhos, MAX_DESENHOS_POR_ATIVO, arredondarDesenho, excedeLimite, validarDesenhos, type Ferramenta } from "@/lib/grafico/desenhos";
 import { casasDoTick } from "@/lib/grafico/formatoPreco";
 import { useDados } from "@/lib/useDados";
 import { useCanal, useReconexoes, useStatusTempoReal } from "@/lib/ws/ProvedorTempoReal";
@@ -41,7 +41,7 @@ import { TEMPOS_DIARIOS } from "@/lib/candles";
 import { PainelObjetos } from "./desenho/PainelObjetos";
 import { DialogoIndicadores } from "./indicadores/DialogoIndicadores";
 import type { TipoIndicador } from "@/lib/grafico/indicadores/catalogo";
-import { MAX_INSTANCIAS, novaInstancia, validarInstancias } from "@/lib/grafico/indicadores/instancias";
+import { MAX_INSTANCIAS, novaInstancia, validarInstancias, type InstanciaIndicador } from "@/lib/grafico/indicadores/instancias";
 import { BarraSuperior } from "@/components/hud/BarraSuperior";
 import { BuscaAtivo } from "@/components/hud/BuscaAtivo";
 import { CartaoAtivo } from "@/components/hud/CartaoAtivo";
@@ -103,7 +103,7 @@ export function Terminal() {
   const [ferramenta, setFerramenta] = useState<Ferramenta>("cursor");
   const [som, setSom] = useState(false);
   const [erroSalvar, setErroSalvar] = useState(false);
-  const [avisoDesenhos, setAvisoDesenhos] = useState(false);
+  const [avisoLimite, setAvisoLimite] = useState<string | null>(null);
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const [objetosAberto, setObjetosAberto] = useState(false);
   const [indicadoresAberto, setIndicadoresAberto] = useState(false);
@@ -246,17 +246,36 @@ export function Terminal() {
     salvar({ desenhos: { ...layout.desenhos, [simbolo]: lista } });
     setVersaoDesenhos((v) => v + 1);
   }
+  /** Salva só se couber no limite do layout; senão recusa esta mudança, avisa e deixa o resto salvável. */
+  function salvarSeCouber(parcial: Parameters<typeof salvarLayout>[0], mensagem: string): boolean {
+    if (excedeLimite(layout, { ...layout, ...parcial })) {
+      setAvisoLimite(mensagem);
+      return false;
+    }
+    setAvisoLimite(null);
+    salvar(parcial);
+    return true;
+  }
+  const MSG_DESENHOS = "Limite de desenhos atingido — apague alguns.";
+  const MSG_INDICADORES = "Limite do layout atingido — remova alguns indicadores ou desenhos.";
   function mudarDesenhos(lista: Desenho[]) {
     if (!simbolo) return;
     const arredondada = lista.map((d) => arredondarDesenho(d, casasAtivo));
-    // O servidor recusa layouts acima de 64 KB: crescer além da folga é recusado; apagar/mover sempre vale.
-    const cresceu = arredondada.length > desenhos.length;
-    if (cresceu && tamanhoLayout({ ...layout, desenhos: { ...layout.desenhos, [simbolo]: arredondada } }) > LIMITE_LAYOUT_BYTES) {
-      setAvisoDesenhos(true);
+    // Máximo por ativo: o 201º é recusado (nada de passo de desfazer vazio nem corte silencioso).
+    if (arredondada.length > MAX_DESENHOS_POR_ATIVO) {
+      setAvisoLimite(MSG_DESENHOS);
       return;
     }
-    setAvisoDesenhos(false);
+    // Qualquer mudança (criar, texto, estilo, ocultar/bloquear todos) passa pela mesma checagem de tamanho.
+    if (excedeLimite(layout, { ...layout, desenhos: { ...layout.desenhos, [simbolo]: arredondada } })) {
+      setAvisoLimite(MSG_DESENHOS);
+      return;
+    }
+    setAvisoLimite(null);
     gravarDesenhos(historicoDe(simbolo).aplicar(arredondada));
+  }
+  function mudarInstancias(lista: InstanciaIndicador[]) {
+    salvarSeCouber({ instanciasIndicadores: lista }, MSG_INDICADORES);
   }
   function adicionarDesenho(d: Desenho) {
     mudarDesenhos([...desenhos, d]);
@@ -391,8 +410,8 @@ export function Terminal() {
     }
     setAvisoPeriodo(null);
     // Espera a série do tempo certo, pagina o histórico e enquadra; histórico curto mostra tudo com aviso.
-    void acoesGrafico.current?.periodo(p, alvo).then(({ curto }) => {
-      if (curto) setAvisoPeriodo(`O histórico disponível é menor que ${p}: mostrando tudo.`);
+    void acoesGrafico.current?.periodo(p, alvo).then(({ curto, cancelado }) => {
+      if (!cancelado && curto) setAvisoPeriodo(`O histórico disponível é menor que ${p}: mostrando tudo.`);
     });
   }
 
@@ -468,9 +487,9 @@ export function Terminal() {
 
   const aviso = (
     <>
-      {avisoDesenhos && (
+      {avisoLimite && (
         <p role="alert" className="bg-alerta/10 px-4 py-1 text-[11px] text-alerta">
-          Limite de desenhos atingido — apague alguns.
+          {avisoLimite}
         </p>
       )}
       {erroSalvar && (
@@ -540,7 +559,7 @@ export function Terminal() {
         <DialogoIndicadores
           contagem={contagemInstancias}
           diario={TEMPOS_DIARIOS.includes(tempoGrafico)}
-          aoAdicionar={(t) => salvar({ instanciasIndicadores: [...instancias, novaInstancia(t, `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`)].slice(0, MAX_INSTANCIAS) })}
+          aoAdicionar={(t) => mudarInstancias([...instancias, novaInstancia(t, `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`)].slice(0, MAX_INSTANCIAS))}
           aoFechar={() => setIndicadoresAberto(false)}
         />
       )}
@@ -577,7 +596,7 @@ export function Terminal() {
         aoMudarDesenhos={mudarDesenhos}
         aoTerminarDesenho={() => setFerramenta("cursor")}
         instancias={instancias}
-        aoMudarInstancias={(l) => salvar({ instanciasIndicadores: l })}
+        aoMudarInstancias={mudarInstancias}
         selecionado={selecionado}
         aoSelecionar={setSelecionado}
         buscarHistorico={buscarHistorico}

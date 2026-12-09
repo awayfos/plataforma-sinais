@@ -70,7 +70,7 @@ describe("valores de referência", () => {
   });
 
   it("Ichimoku com períodos pequenos", () => {
-    const c = [k(10, 12, 8), k(11, 13, 9), k(12, 14, 10), k(13, 15, 11), k(14, 16, 12), k(15, 17, 13)];
+    const c = [10, 11, 12, 13, 14, 15].map((x, i) => k(x, x + 2, x - 2, 10, i + 1));
     const o = calcular("ichimoku", { tenkan: 2, kijun: 3, senkouB: 4, deslocamento: 2 }, c);
     // tenkan(i=2) = (max h[1..2] + min l[1..2]) / 2 = (14 + 9) / 2
     expect(o.tenkan![2]).toBe(11.5);
@@ -82,6 +82,27 @@ describe("valores de referência", () => {
     // chikou: o fechamento do índice 5 aparece em 3
     expect(o.chikou![3]).toBe(15);
     expect(o.chikou![5]).toBeNull();
+  });
+
+  it("Ichimoku projeta Senkou A/B `deslocamento` barras à frente", () => {
+    const c = [10, 11, 12, 13, 14, 15].map((x, i) => k(x, x + 2, x - 2, 10, i + 1));
+    const e = { tenkan: 2, kijun: 3, senkouB: 4, deslocamento: 2 };
+    const m = new MotorIndicador("ichimoku", e);
+    m.carregar(c);
+    const proj = m.projecao();
+    // Barra futura n+j recebe o valor calculado em n+j−d: j=0 → índice 4, j=1 → índice 5.
+    const o = calcular("ichimoku", e, c);
+    const tk = o.tenkan!;
+    const kj = o.kijun!;
+    expect(proj.senkouA).toHaveLength(2);
+    expect(proj.senkouA![0]).toBe((tk[4]! + kj[4]!) / 2);
+    expect(proj.senkouA![1]).toBe((tk[5]! + kj[5]!) / 2);
+    expect(proj.senkouB).toHaveLength(2);
+    expect(proj.senkouB![1]).not.toBeNull();
+    // Indicadores sem deslocamento não projetam nada.
+    const r = new MotorIndicador("rsi", { periodo: 14, fonte: "close" });
+    r.carregar(c);
+    expect(r.projecao()).toEqual({});
   });
 
   it("SuperTrend: acompanha a alta por baixo e vira na queda por cima", () => {
