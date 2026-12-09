@@ -72,12 +72,22 @@ class ClienteRestFuturos(ClienteRestBinance):
         return de_oi_instantaneo(dados)
 
     async def metricas(
-        self, simbolo: str, observado_em: InstanteMs, limite: int = 12
+        self,
+        simbolo: str,
+        observado_em: InstanteMs,
+        limite: int = 12,
+        inicio: InstanteMs | None = None,
+        fim: InstanteMs | None = None,
     ) -> list[Metrica]:
-        """Últimas ``limite`` janelas de 5 min das quatro séries, juntadas pelo carimbo."""
+        """Janelas de 5 min das quatro séries, juntadas pelo carimbo: as últimas ``limite`` ou as de
+        ``[inicio, fim]`` (a API guarda só os últimos 30 dias e devolve até 500 por chamada)."""
         series: list[list[Any]] = []
         for caminho in HISTORICOS:
             params = {"symbol": simbolo, "period": "5m", "limit": str(limite)}
+            if inicio is not None:
+                params["startTime"] = str(inicio)
+            if fim is not None:
+                params["endTime"] = str(fim)
             series.append(_lista(await self._get(caminho, params), caminho))
         oi, top, cont, taker = series
         return juntar_metricas(simbolo, oi, top, cont, taker, observado_em=observado_em)

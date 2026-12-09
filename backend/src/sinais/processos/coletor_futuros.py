@@ -22,6 +22,8 @@ from sinais.core.tempo import InstanteMs, Relogio
 from sinais.dados.futuros import (
     ErroFuturos,
     Funding,
+    Liquidacao,
+    MarkPrice,
     Metrica,
     OiInstantaneo,
     VelaFuturos,
@@ -39,6 +41,11 @@ CINCO_MIN = 5 * M
 DIA_MS = 86_400_000
 HISTORICO_VELAS_MS = 3 * DIA_MS  # cobre a janela de 1440 min + folga do fs-3
 HISTORICO_FUNDING_MS = 3 * DIA_MS
+HISTORICO_METRICAS_MS = 3 * DIA_MS
+RETENCAO_METRICAS_MS = 29 * DIA_MS  # a API de futures/data guarda só os últimos 30 dias
+PAGINA_METRICAS = 500  # teto de linhas por chamada (≈ 41,6 h de janelas de 5 min)
+MAX_MARKS = 20_000  # buffer se o banco cair (≈ 2,8 h de 2 ativos a 1 s); o mais antigo sai
+MAX_LIQUIDACOES = 5_000
 ATRASO_CICLO_MS = 3_000  # espera depois da virada do minuto: a Binance fecha a vela
 LOTE_MARK = 2.0  # s entre gravações do mark price em lote
 type Dormir = Callable[[float], Awaitable[None]]
@@ -54,7 +61,12 @@ class FonteFuturos(Protocol):
     async def funding(self, simbolo: str, inicio: InstanteMs) -> list[Funding]: ...
     async def oi_instantaneo(self, simbolo: str) -> OiInstantaneo: ...
     async def metricas(
-        self, simbolo: str, observado_em: InstanteMs, limite: int = 12
+        self,
+        simbolo: str,
+        observado_em: InstanteMs,
+        limite: int = 12,
+        inicio: InstanteMs | None = None,
+        fim: InstanteMs | None = None,
     ) -> list[Metrica]: ...
 
 
@@ -74,17 +86,22 @@ class ColetorFuturos:
         self._fonte = fonte
         self._repo = repo
         self._relogio = relogio
-        self._marks: list = []  # type: ignore[type-arg]
+        self._marks: list[MarkPrice] = []
+        self._liquidacoes: list[Liquidacao] = []
         self._ultimo_lote_ms = 0
         self.descartadas = 0
 
     # --- WebSocket -------------------------------------------------------------------------
     async def ao_mensagem(self, texto: str) -> None:
+        """Nunca levanta por falha de banco: o WebSocket continua e o que não gravou fica no
+        buffer para a próxima tentativa (com teto; o mais antigo sai)."""
         try:
             if '"forceOrder"' in texto:
                 liq = de_force_order_ws(texto)
                 if liq is not None and liq.simbolo in self._simbolos:
-                    await self._repo.inserir("liquidacoes", [liq])
+                    self._liquidacoes.append(liq)
+                    del self._liquidacoes[:-MAX_LIQUIDACOES]
+                    await self._gravar_liquidacoes()
                 return
             mark = de_mark_price_ws(texto)
         except ErroFuturos as erro:
@@ -94,26 +111,57 @@ class ColetorFuturos:
         if mark is None or mark.simbolo not in self._simbolos:
             return
         self._marks.append(mark)
-        agora = self._relogio.agora_ms()
-        if agora - self._ultimo_lote_ms >= LOTE_MARK * 1000:
+        del self._marks[:-MAX_MARKS]
+        if self._relogio.agora_ms() - self._ultimo_lote_ms >= LOTE_MARK * 1000:
             await self.gravar_marks()
 
+    async def _gravar_liquidacoes(self) -> None:
+        lote, self._liquidacoes = self._liquidacoes, []
+        try:
+            await self._repo.inserir("liquidacoes", lote)
+        except asyncio.CancelledError:
+            raise
+        except Exception as erro:
+            self._liquidacoes = lote + self._liquidacoes
+            _log.error(
+                "futuros.gravacao_falhou",
+                extra={
+                    "campos": {"tipo": "liquidacoes", "erro": repr(erro), "pendentes": len(lote)}
+                },
+            )
+
     async def gravar_marks(self) -> None:
+        """Grava o lote de mark price; em falha registra e mantém o lote (nunca levanta)."""
         lote, self._marks = self._marks, []
         self._ultimo_lote_ms = self._relogio.agora_ms()
         if not lote:
             return
         try:
             await self._repo.inserir("mark", lote)
-        except Exception:
-            self._marks = lote + self._marks  # tenta de novo no próximo lote
+        except asyncio.CancelledError:
             raise
+        except Exception as erro:
+            self._marks = (lote + self._marks)[-MAX_MARKS:]
+            _log.error(
+                "futuros.gravacao_falhou",
+                extra={"campos": {"tipo": "mark", "erro": repr(erro), "pendentes": len(lote)}},
+            )
+        if self._liquidacoes:
+            await self._gravar_liquidacoes()
 
     async def ao_reconectar(self) -> None:
-        """Preenche pelo REST o que fechou enquanto não havia conexão (mark e liquidações não)."""
-        await self.sincronizar_velas()
-        await self.sincronizar_funding()
-        await self.sincronizar_metricas()
+        """Preenche pelo REST o que fechou enquanto não havia conexão (mark e liquidações não).
+        Falha do REST (451, 429, rede) é registrada e NÃO impede o stream; o ciclo refaz."""
+        for passo in (self.sincronizar_velas, self.sincronizar_funding, self.sincronizar_metricas):
+            try:
+                await passo()
+            except asyncio.CancelledError:
+                raise
+            except Exception as erro:
+                _log.error(
+                    "futuros.ressincronizacao_falhou",
+                    extra={"campos": {"passo": passo.__name__, "erro": repr(erro)}},
+                )
 
     # --- REST ------------------------------------------------------------------------------
     async def _preencher_velas(self, tipo: str, simbolo: str) -> int:
@@ -151,15 +199,22 @@ class ColetorFuturos:
                 await self._repo.inserir("funding", liquidados)
 
     async def sincronizar_metricas(self) -> None:
+        """Do último carimbo gravado até agora, em páginas de ``PAGINA_METRICAS`` janelas, sem
+        passar do que a API ainda guarda (29 dias). Primeira vez: os últimos 3 dias."""
         for simbolo in self._simbolos:
             agora = self._relogio.agora_ms()
             ultimo = await self._repo.ultimo_instante("metricas", simbolo)
-            # primeira vez: ~1 dia de janelas de 5 min (o teto do REST é 500)
-            limite = 288 if ultimo is None else 12
-            linhas = await self._fonte.metricas(simbolo, agora, limite)
-            novas = [m for m in linhas if ultimo is None or m.carimbo > ultimo]
-            if novas:
-                await self._repo.inserir("metricas", novas)
+            base = ultimo + CINCO_MIN if ultimo is not None else agora - HISTORICO_METRICAS_MS
+            inicio = max(base, agora - RETENCAO_METRICAS_MS)
+            while inicio < agora:
+                fim = min(
+                    inicio + (PAGINA_METRICAS - 1) * CINCO_MIN, agora
+                )  # extremos inclusos: ≤ 500
+                linhas = await self._fonte.metricas(simbolo, agora, PAGINA_METRICAS, inicio, fim)
+                novas = [m for m in linhas if inicio <= m.carimbo <= fim]
+                if novas:
+                    await self._repo.inserir("metricas", novas)
+                inicio = fim + 1  # avança pelo tempo, não pelos dados (pode haver buracos)
 
     async def coletar_oi(self) -> None:
         for simbolo in self._simbolos:

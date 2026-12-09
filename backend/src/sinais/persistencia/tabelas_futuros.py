@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import BigInteger, Column, DateTime, Double, Integer, String, Table
+from sqlalchemy import BigInteger, Column, DateTime, Double, Identity, Integer, String, Table
 
 from sinais.persistencia.tabelas import metadados
 
@@ -44,7 +44,10 @@ futuros_mark = _t(
 futuros_liquidacoes = _t(
     "futuros_liquidacoes",
     "t",
-    Column("lado", String(4), primary_key=True),
-    Column("preco", Double, primary_key=True),
-    Column("qtd", Double, primary_key=True),
+    # O evento não traz id próprio: ``id`` (identidade) evita fundir duas liquidações iguais
+    # no mesmo milissegundo.
+    Column("id", BigInteger, Identity(), primary_key=True),
+    Column("lado", String(4), nullable=False),
+    Column("preco", Double, nullable=False),
+    Column("qtd", Double, nullable=False),
 )

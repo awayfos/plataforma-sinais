@@ -173,12 +173,16 @@ def test_rest_futuros_caminhos_e_juncao_de_metricas() -> None:
         assert (await c.oi_instantaneo("ETHUSDT")).oi == 10.0
         m = await c.metricas("ETHUSDT", observado_em=T0 + 9 * M)
         assert [(x.carimbo, x.oi, x.taker_ls) for x in m] == [(T0, 5.0, 1.1)]
+        await c.metricas("ETHUSDT", T0, 500, inicio=T0, fim=T0 + 99)
 
     asyncio.run(roda())
     paths = [p for p, _ in chamadas]
     assert paths[0] == "/fapi/v1/klines" and paths[1] == "/fapi/v1/premiumIndexKlines"
     assert chamadas[0][1]["endTime"] == str(T0 + 2 * M - 1)
-    assert sum(p.startswith("/futures/data/") for p in paths) == 4
+    ultimas = [q for p, q in chamadas if p.startswith("/futures/data/")][-4:]
+    assert all(q["startTime"] == str(T0) and q["endTime"] == str(T0 + 99) for q in ultimas)
+    assert all(q["limit"] == "500" for q in ultimas)
+    assert sum(p.startswith("/futures/data/") for p in paths) == 8  # duas chamadas de métricas
 
     async def lixo() -> None:
         http2 = httpx.AsyncClient(

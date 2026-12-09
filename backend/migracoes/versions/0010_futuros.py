@@ -76,11 +76,12 @@ def upgrade() -> None:
     _tabela(
         "futuros_liquidacoes",
         "t",
+        sa.Column("id", sa.BigInteger, sa.Identity(), nullable=False),
         sa.Column("lado", sa.String(4), nullable=False),
         sa.Column("preco", D, nullable=False),
         sa.Column("qtd", D, nullable=False),
         retencao="365 days",
-        chave_extra=("lado", "preco", "qtd"),
+        chave_extra=("id",),
     )
     op.execute(
         "SELECT add_retention_policy('candles_1s', INTERVAL '30 days', if_not_exists => TRUE)"

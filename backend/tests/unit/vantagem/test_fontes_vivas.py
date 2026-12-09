@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from sinais.analise.quadro import para_quadro
 from sinais.core.dominio import Expiracao
 from sinais.core.tempo import RelogioFixo
 from sinais.corretoras.regras import EXNOVA
@@ -27,10 +28,11 @@ from sinais.vantagem.vivo import vetor_vivo
 
 from ..features.sinteticos_1s import passeio_1s
 from .sinteticos import T0, M, fontes, spot_1m
-from .test_vivo import _velas, _vetor_pesquisa
+from .test_vivo import _vetor_pesquisa
 
 REGRA = EXNOVA.regras[Expiracao.M15]
-N = 2600
+N = 19_000  # > JANELA_AO_VIVO_1M (18 000): o aquecimento do fs-1 faz diferença
+MIN_1S = 200  # só os últimos 200 min têm 1 s (a microestrutura usa 120)
 
 
 def _r(x) -> str:
@@ -84,8 +86,22 @@ def _gravar_como_rest(fon: FontesDerivativos) -> RepositorioFuturosMemoria:
     return repo
 
 
-def _candles_1s(s1: pd.DataFrame) -> RepositorioCandlesMemoria:
+def _velas_1m(spot: pd.DataFrame) -> list[Candle]:
+    return [
+        Candle(S, M, int(t), *(Decimal(_r(x)) for x in (r.o, r.h, r.l, r.c, r.v, r.v)),
+               1, Decimal(_r(r.vb)), "teste")
+        for t, r in spot.iterrows()
+    ]  # fmt: skip
+
+
+def _velas_motor(spot: pd.DataFrame, pos: int) -> list[Candle]:
+    """O que o motor de sinais passa: só as últimas 1440 velas (JANELA_MIN)."""
+    return _velas_1m(spot.iloc[max(0, pos - 1439) : pos + 1])
+
+
+def _candles_1s(s1: pd.DataFrame, spot: pd.DataFrame) -> RepositorioCandlesMemoria:
     repo = RepositorioCandlesMemoria()
+    asyncio.run(repo.inserir(_velas_1m(spot)))
     velas = [
         Candle(S, 1000, int(t), *(Decimal(_r(x)) for x in (r.o, r.h, r.l, r.c, r.v, r.v)),
                int(r.n), Decimal(_r(r.vb)), "teste")
@@ -98,14 +114,24 @@ def _candles_1s(s1: pd.DataFrame) -> RepositorioCandlesMemoria:
 @pytest.fixture(scope="module")
 def cenario():
     spot = spot_1m(N)
-    s1 = passeio_1s(N, t0=T0)
+    s1 = passeio_1s(MIN_1S, t0=T0 + (N - MIN_1S) * M)
     fon = fontes(spot)
     fon = FontesDerivativos(fon.futuros, fon.premio, fon.funding, fon.metrics, None)
     decisoes = spot.index.to_numpy("int64") + MINUTO_MS
     validas = linhas_janela(decisoes, REGRA)["pos"].to_numpy()
-    pos = int(validas[validas > 2200][3])
+    pos = int(validas[validas > N - 150][3])
     esperado, nomes2, nomes3 = _vetor_pesquisa(spot, s1, fon, pos)
-    return spot, s1, fon, pos, esperado, nomes2, nomes3, _candles_1s(s1), _gravar_como_rest(fon)
+    return (
+        spot,
+        s1,
+        fon,
+        pos,
+        esperado,
+        nomes2,
+        nomes3,
+        _candles_1s(s1, spot),
+        _gravar_como_rest(fon),
+    )
 
 
 def _provedor(c, repo_fut=None, rel_ms=None, espera=20.0, dormir=None):
@@ -116,16 +142,71 @@ def _provedor(c, repo_fut=None, rel_ms=None, espera=20.0, dormir=None):
     )
 
 
-def test_vetor_lido_do_banco_igual_ao_da_pesquisa(cenario) -> None:
+def test_vetor_com_a_janela_do_motor_igual_ao_da_pesquisa(cenario) -> None:
+    """O motor só passa 1440 velas; o provedor completa o aquecimento de 18 000 min do fs-1 e o
+    vetor ao vivo fica IGUAL ao da pesquisa (``montar_snapshot_em_blocos`` na série inteira)."""
     spot, s1, fon, pos, esperado, nomes2, nomes3, *_ = cenario
-    velas = _velas(spot, pos)
+    velas = _velas_motor(spot, pos)
+    assert len(velas) == 1440
     prov = _provedor(cenario)
     asyncio.run(prov.preparar(S, velas))
     dados = prov.obter(S, velas)
-    assert dados is not None
-    vivo = vetor_vivo(spot.iloc[: pos + 1], dados[0], dados[1], REGRA, nomes2, nomes3)
+    assert dados is not None and len(dados[2]) == 18_000
+    vivo = vetor_vivo(dados[2], dados[0], dados[1], REGRA, nomes2, nomes3)
     assert vivo is not None
     np.testing.assert_allclose(vivo, esperado, rtol=1e-5, atol=1e-6, equal_nan=True)
+    # prova de sensibilidade: com só as 1440 velas (o skew que existia) o vetor DIFERE
+    curto = vetor_vivo(para_quadro(velas), dados[0], dados[1], REGRA, nomes2, nomes3)
+    assert curto is None or not np.allclose(curto, esperado, rtol=1e-5, atol=1e-6, equal_nan=True)
+
+
+def test_estrategia_inteira_usa_o_vetor_da_pesquisa(cenario) -> None:
+    from sinais.vantagem.vivo import ConfigT, EstrategiaVantagem
+
+    spot, s1, fon, pos, esperado, nomes2, nomes3, *_ = cenario
+    visto = []
+
+    class Modelo:
+        def predict_proba(self, x):
+            visto.append(x[0].copy())
+            return np.array([[0.8, 0.2]])
+
+    class Reg:
+        def carregar(self, ativo, exp, versao):
+            return {"modelo": Modelo(), "nomes_fs2": nomes2, "nomes_fs3": nomes3,
+                    "limiares": {"5%": 0.1}, "meta": {}}  # fmt: skip
+
+    velas = _velas_motor(spot, pos)
+    prov = _provedor(cenario)
+    asyncio.run(prov.preparar(S, velas))
+    est = EstrategiaVantagem(Reg(), prov, [ConfigT("T1", Expiracao.M15, "5%")])
+    assert len(est.avaliar(S, velas)) == 1
+    np.testing.assert_allclose(visto[0], esperado, rtol=1e-5, atol=1e-6, equal_nan=True)
+
+
+def test_janela_de_1m_incompleta_nao_emite(cenario) -> None:
+    spot, s1, fon, pos, *_, cand, fut = cenario
+    decisao = int(spot.index[pos]) + M
+    curta = RepositorioCandlesMemoria()
+    asyncio.run(curta.inserir(asyncio.run(cand.listar(S, IntervaloColeta.S1, 0, decisao))))
+    asyncio.run(curta.inserir(_velas_1m(spot.iloc[pos - 1439 : pos + 1])))  # só 1440 min no banco
+    prov = ProvedorFontesBanco(curta, fut, RelogioFixo(decisao), 0.0, lambda s: asyncio.sleep(0))
+    asyncio.run(prov.preparar(S, _velas_motor(spot, pos)))
+    assert prov.obter(S, _velas_motor(spot, pos)) is None
+
+
+def test_ultimo_1s_tem_de_ser_o_segundo_final_do_minuto(cenario) -> None:
+    spot, s1, fon, pos, *_, cand, fut = cenario
+    decisao = int(spot.index[pos]) + M
+    sem_final = RepositorioCandlesMemoria()
+    asyncio.run(sem_final.inserir(_velas_1m(spot)))
+    seg = asyncio.run(cand.listar(S, IntervaloColeta.S1, 0, decisao - 1000))  # falta o :59
+    asyncio.run(sem_final.inserir(seg))
+    prov = ProvedorFontesBanco(
+        sem_final, fut, RelogioFixo(decisao), 0.0, lambda s: asyncio.sleep(0)
+    )
+    asyncio.run(prov.preparar(S, _velas_motor(spot, pos)))
+    assert prov.obter(S, _velas_motor(spot, pos)) is None
 
 
 def test_nada_depois_da_decisao_entra(cenario) -> None:
@@ -133,9 +214,9 @@ def test_nada_depois_da_decisao_entra(cenario) -> None:
     spot, s1, fon, pos, esperado, nomes2, nomes3, cand, fut = cenario
     decisao = int(spot.index[pos]) + M
     prov = _provedor(cenario)
-    velas = _velas(spot, pos)
+    velas = _velas_motor(spot, pos)
     asyncio.run(prov.preparar(S, velas))
-    df_1s, f = prov.obter(S, velas)
+    df_1s, f, _ = prov.obter(S, velas)
     assert df_1s.index.max() < decisao
     for q in (f.futuros, f.premio):
         assert q.index.max() == decisao - M
@@ -152,7 +233,7 @@ def test_espera_a_vela_de_futuros_do_minuto_e_desiste_sem_ela(cenario) -> None:
         itens = asyncio.run(fut.listar(tipo, S, 0, 10**15))
         corte = ultima if tipo in ("klines", "premio") else 10**15  # sem a vela do minuto
         asyncio.run(parcial.inserir(tipo, [i for i in itens if getattr(i, _campo(tipo)) < corte]))
-    velas = _velas(spot, pos)
+    velas = _velas_motor(spot, pos)
 
     prov = _provedor(cenario, parcial, espera=3.0)
     asyncio.run(prov.preparar(S, velas))
@@ -180,8 +261,8 @@ def _campo(tipo: str) -> str:
 def test_decisao_diferente_ou_sem_1s_recente_ou_sem_velas(cenario) -> None:
     spot, s1, fon, pos, *_, cand, fut = cenario
     prov = _provedor(cenario)
-    asyncio.run(prov.preparar(S, _velas(spot, pos)))
-    assert prov.obter(S, _velas(spot, pos - 1)) is None  # preparado para outra decisão
+    asyncio.run(prov.preparar(S, _velas_motor(spot, pos)))
+    assert prov.obter(S, _velas_motor(spot, pos - 1)) is None  # preparado para outra decisão
     assert prov.obter(S, []) is None
     asyncio.run(prov.preparar(S, []))  # não faz nada
     # 1 s parado: o banco só tem segundos até 10 min antes da decisão
@@ -189,10 +270,10 @@ def test_decisao_diferente_ou_sem_1s_recente_ou_sem_velas(cenario) -> None:
     decisao = int(spot.index[pos]) + M
     asyncio.run(velho.inserir(asyncio.run(cand.listar(S, IntervaloColeta.S1, 0, decisao - 10 * M))))
     prov = ProvedorFontesBanco(velho, fut, RelogioFixo(decisao), 0.0, lambda s: asyncio.sleep(0))
-    asyncio.run(prov.preparar(S, _velas(spot, pos)))
-    assert prov.obter(S, _velas(spot, pos)) is None
+    asyncio.run(prov.preparar(S, _velas_motor(spot, pos)))
+    assert prov.obter(S, _velas_motor(spot, pos)) is None
     vazio = ProvedorFontesBanco(
         RepositorioCandlesMemoria(), fut, RelogioFixo(decisao), 0.0, lambda s: asyncio.sleep(0)
     )
-    asyncio.run(vazio.preparar(S, _velas(spot, pos)))
-    assert vazio.obter(S, _velas(spot, pos)) is None
+    asyncio.run(vazio.preparar(S, _velas_motor(spot, pos)))
+    assert vazio.obter(S, _velas_motor(spot, pos)) is None

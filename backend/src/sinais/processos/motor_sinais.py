@@ -53,9 +53,10 @@ class ConsumidorSinais:
         motor: MotorSinais,
         relogio: Relogio,
         janela_min: int = JANELA_MIN,
-        preparar: Callable[[str, Sequence[Candle]], Awaitable[None]] | None = None,
+        sombra: Callable[[str, Sequence[Candle]], Awaitable[object]] | None = None,
     ) -> None:
-        self._preparar = preparar
+        self._sombra = sombra
+        self._sombras: set[asyncio.Task[None]] = set()
         self._candles = candles
         self._motor = motor
         self._relogio = relogio
@@ -72,6 +73,36 @@ class ConsumidorSinais:
                     simbolo, IntervaloColeta.M1, fim - self._janela_min * _M, fim
                 )
             )
+
+    def _lancar_sombra(self, simbolo: str, velas: Sequence[Candle]) -> None:
+        """Estratégias só de sombra (T1–T3) esperam fontes ao vivo: rodam numa tarefa à parte,
+        depois do sinal público, para que uma fonte lenta ou fora do ar nunca atrase o campeão."""
+        sombra = self._sombra
+        if sombra is None:
+            return
+
+        async def rodar(copia: list[Candle]) -> None:
+            try:
+                await sombra(simbolo, copia)
+            except asyncio.CancelledError:
+                raise
+            except Exception as erro:
+                _log.error(
+                    "motor_sinais.sombra_falhou",
+                    extra={"campos": {"simbolo": simbolo, "erro": repr(erro)}},
+                )
+
+        tarefa = asyncio.create_task(rodar(list(velas)))
+        self._sombras.add(tarefa)
+        tarefa.add_done_callback(self._sombras.discard)
+
+    async def aguardar_sombras(self) -> None:
+        if self._sombras:
+            await asyncio.gather(*self._sombras, return_exceptions=True)
+
+    def cancelar_sombras(self) -> None:
+        for t in list(self._sombras):
+            t.cancel()
 
     async def processar(self, eventos: Sequence[Mapping[str, str]]) -> list[SinalRegistrado]:
         alvo: dict[str, int] = {}
@@ -96,23 +127,12 @@ class ConsumidorSinais:
                 and velas[-1].abertura == abertura
                 and (self._relogio.agora_ms() - (abertura + _M) <= ATRASO_MAXIMO_MS)
             ):
-                if self._preparar is not None:
-                    try:
-                        await self._preparar(simbolo, velas)  # fontes ao vivo (T1–T3)
-                    except Exception as erro:
-                        _log.error(
-                            "motor_sinais.preparar_falhou",
-                            extra={"campos": {"simbolo": simbolo, "erro": repr(erro)}},
-                        )
                 gravados.extend(await self._motor.processar(simbolo, velas))
+                self._lancar_sombra(simbolo, velas)  # DEPOIS do público, sem esperá-lo
             # Só depois do processamento: uma falha deixa a janela como estava e a nova
             # tentativa do mesmo evento recalcula o minuto.
             janela.extend(novos)
         return gravados
-
-
-async def _nada() -> None:
-    return None
 
 
 async def principal() -> None:  # pragma: no cover - ligação de I/O
@@ -159,17 +179,22 @@ async def principal() -> None:  # pragma: no cover - ligação de I/O
     vantagem = EstrategiaVantagem(
         Registro(os.environ.get("SINAIS_REGISTRO_MODELOS", "/app/registro")), fontes
     )
-    motor = MotorSinais(
-        estrategias_padrao(campeao, extras=[vantagem]),
-        RepositorioSinaisPg(engine),
-        aprovada_pelo_registro(campeao),
-    )
+    repo_sinais = RepositorioSinaisPg(engine)
+    motor = MotorSinais(estrategias_padrao(campeao), repo_sinais, aprovada_pelo_registro(campeao))
+    motor_sombra = MotorSinais([vantagem], repo_sinais, aprovada_pelo_registro(campeao))
+
+    async def sombra(simbolo: str, velas: Sequence[Candle]) -> None:
+        if simbolo != ATIVO_VANTAGEM:
+            return
+        await fontes.preparar(simbolo, velas)
+        await motor_sombra.processar(simbolo, velas)
+
     consumidor = ConsumidorSinais(
         [a.simbolo for a in ATIVOS_V1],
         repo_candles,
         motor,
         relogio,
-        preparar=lambda s, v: fontes.preparar(s, v) if s == ATIVO_VANTAGEM else _nada(),
+        sombra=sombra,
     )
     await consumidor.carregar()
     nome = nome_consumidor(os.environ)
@@ -193,6 +218,7 @@ async def principal() -> None:  # pragma: no cover - ligação de I/O
             reler_pendentes = True
             _log.error("motor_sinais.laco_falhou", extra={"campos": {"erro": repr(erro)}})
             await asyncio.sleep(1)
+    consumidor.cancelar_sombras()
     await redis.aclose()
     await engine.dispose()
 

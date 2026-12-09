@@ -2,7 +2,8 @@
 (data.binance.vision) do mesmo dia: prova de que o que o coletor ao vivo lê é o que a pesquisa leu.
 
 Uso (job ``fontes-vivas``): ``python -m sinais.vantagem.gravar_janela SAIDA.json [AAAA-MM-DD]``.
-Dia padrão: ontem (UTC), cujo arquivo diário já existe. Falha (código 1) se as velas de
+Dia padrão: ontem (UTC), cujo arquivo diário já existe. Código 3: a Binance respondeu 451 (região
+bloqueada; nada foi verificado). Código 1: as velas de
 futuros ou do prêmio diferirem do arquivo ou se o carimbo das métricas estiver deslocado em
 relação a ``DESLOCAMENTO_CARIMBO_MS``. Saída: o JSON com as respostas brutas do REST
 (``tests/unit/vantagem/test_janela_gravada.py`` o lê quando existir) e o relatório.
@@ -114,6 +115,16 @@ async def gravar(saida: Path, dia: str) -> int:
     return 1 if ruim else 0
 
 
+CODIGO_BLOQUEADO = 3  # a Binance respondeu 451 (região bloqueada, ex.: runners dos EUA)
+
+
+def codigo_de_saida(erro: BaseException) -> int | None:
+    """3 se o erro é o bloqueio regional (HTTP 451); ``None`` para qualquer outro."""
+    if isinstance(erro, httpx.HTTPStatusError) and erro.response.status_code == 451:
+        return CODIGO_BLOQUEADO
+    return None
+
+
 def vars_(v: object) -> dict[str, Any]:
     return {k: getattr(v, k) for k in ("abertura", "o", "h", "l", "c", "v", "vb", "n")}
 
@@ -124,4 +135,15 @@ if __name__ == "__main__":  # pragma: no cover
         if len(sys.argv) > 2
         else (datetime.now(UTC) - timedelta(days=1)).strftime("%Y-%m-%d")
     )
-    sys.exit(asyncio.run(gravar(Path(sys.argv[1]), dia)))
+    try:
+        sys.exit(asyncio.run(gravar(Path(sys.argv[1]), dia)))
+    except httpx.HTTPStatusError as erro:
+        if codigo_de_saida(erro) is None:
+            raise
+        print(
+            "BLOQUEADO (HTTP 451): a Binance recusa esta região (runners do GitHub ficam nos EUA). "
+            "Nada foi verificado; rode no servidor de produção (BR/UE): "
+            "infra/producao/verificar-fontes-vivas.sh",
+            file=sys.stderr,
+        )
+        sys.exit(CODIGO_BLOQUEADO)

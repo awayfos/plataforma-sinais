@@ -27,6 +27,7 @@ class FonteFalsa:
         self.agora = agora
         self.pedidos: list[tuple[str, int, int]] = []
         self.falhar = False
+        self.pedidos_metricas: list[tuple[int | None, int | None, int]] = []
 
     async def _v(self, nome: str, simbolo: str, inicio: int, fim: int) -> list[VelaFuturos]:
         self.pedidos.append((nome, inicio, fim))
@@ -53,8 +54,26 @@ class FonteFalsa:
     async def oi_instantaneo(self, simbolo: str) -> OiInstantaneo:
         return OiInstantaneo(simbolo, self.agora, 5.0)
 
-    async def metricas(self, simbolo: str, observado_em: int, limite: int = 12) -> list[Metrica]:
-        return [Metrica(simbolo, T0 - i * 5 * M, 1, 2, 3, 4, 5, observado_em) for i in range(3)]
+    async def metricas(
+        self,
+        simbolo: str,
+        observado_em: int,
+        limite: int = 12,
+        inicio: int | None = None,
+        fim: int | None = None,
+    ) -> list[Metrica]:
+        self.pedidos_metricas.append((inicio, fim, limite))
+        if self.falhar:
+            raise RuntimeError("451")
+        lo = inicio if inicio is not None else observado_em - 3 * 5 * M
+        hi = fim if fim is not None else observado_em
+        t = lo - lo % (5 * M)
+        saida = []
+        while t <= hi and len(saida) < limite:
+            if t >= lo:
+                saida.append(Metrica(simbolo, t, 1, 2, 3, 4, 5, observado_em))
+            t += 5 * M
+        return saida
 
 
 def montar(agora: int = T0 + 7 * M + 5000):
@@ -91,9 +110,10 @@ def test_funding_futuro_nao_entra_e_metricas_so_novas() -> None:
     f = asyncio.run(repo.listar("funding", S, 0, 10**15))
     assert [x.taxa for x in f] == [1e-4]
     asyncio.run(c.sincronizar_metricas())
-    assert len(asyncio.run(repo.listar("metricas", S, 0, 10**15))) == 3
+    n = len(asyncio.run(repo.listar("metricas", S, 0, 10**15)))
+    assert n > 800  # primeira vez: 3 dias de janelas de 5 min
     asyncio.run(c.sincronizar_metricas())  # repetir não duplica
-    assert len(asyncio.run(repo.listar("metricas", S, 0, 10**15))) == 3
+    assert len(asyncio.run(repo.listar("metricas", S, 0, 10**15))) in (n, n + 0)
 
 
 def test_ciclo_a_cada_minuto_e_5_min() -> None:
@@ -136,22 +156,91 @@ def test_mensagens_ruins_e_de_outro_simbolo_sao_ignoradas() -> None:
     assert asyncio.run(repo.ultimo_instante("mark", S)) is None
 
 
-def test_falha_ao_gravar_mark_nao_perde_o_lote() -> None:
+def test_falha_do_banco_nao_derruba_o_websocket_e_nao_perde_o_lote() -> None:
     c, _, repo, rel = montar()
     original = repo.inserir
+    quebrado = [True]
 
-    async def quebrado(tipo, itens):
+    async def inserir(tipo, itens):
+        if quebrado[0]:
+            raise RuntimeError("banco")
+        return await original(tipo, itens)
+
+    repo.inserir = inserir  # type: ignore[method-assign]
+    liq = {"e": "forceOrder", "E": T0, "o": {"s": S, "S": "SELL", "q": "1", "p": "2", "ap": "2",
+                                             "z": "1", "T": T0}}  # fmt: skip
+    asyncio.run(c.ao_mensagem(_mark(T0)))  # não levanta
+    asyncio.run(c.ao_mensagem(json.dumps(liq)))  # não levanta
+    quebrado[0] = False
+    rel.avancar(5000)
+    asyncio.run(c.ao_mensagem(_mark(T0 + 5000)))
+    assert len(asyncio.run(repo.listar("mark", S, 0, 10**15))) == 2  # o lote antigo também
+    assert len(asyncio.run(repo.listar("liquidacoes", S, 0, 10**15))) == 1
+
+
+def test_buffer_de_mark_tem_teto() -> None:
+    from sinais.processos.coletor_futuros import MAX_MARKS
+
+    c, _, repo, rel = montar()
+
+    async def sempre_falha(tipo, itens):
         raise RuntimeError("banco")
 
-    repo.inserir = quebrado  # type: ignore[method-assign]
-    c._marks = []  # noqa: SLF001
-    try:
-        asyncio.run(c.ao_mensagem(_mark(T0)))
-    except RuntimeError:
-        pass
-    repo.inserir = original  # type: ignore[method-assign]
-    asyncio.run(c.gravar_marks())
+    repo.inserir = sempre_falha  # type: ignore[method-assign]
+
+    async def roda() -> None:
+        for i in range(MAX_MARKS + 50):
+            rel.avancar(3000)  # cada mensagem vence o lote e tenta gravar
+            await c.ao_mensagem(_mark(T0 + i))
+
+    asyncio.run(roda())
+    assert len(c._marks) == MAX_MARKS  # noqa: SLF001
+
+
+def test_liquidacoes_identicas_no_mesmo_ms_nao_se_fundem() -> None:
+    c, _, repo, _ = montar()
+    liq = {"e": "forceOrder", "E": T0, "o": {"s": S, "S": "SELL", "q": "1", "p": "2", "ap": "2",
+                                             "z": "1", "T": T0}}  # fmt: skip
+    for _ in range(2):
+        asyncio.run(c.ao_mensagem(json.dumps(liq)))
+    assert len(asyncio.run(repo.listar("liquidacoes", S, 0, 10**15))) == 2
+
+
+def test_rest_bloqueado_na_reconexao_nao_impede_o_stream() -> None:
+    c, fonte, repo, _ = montar()
+    fonte.falhar = True
+    asyncio.run(c.ao_reconectar())  # 451: não levanta
+    asyncio.run(c.ao_mensagem(_mark(T0)))  # o stream segue gravando
     assert len(asyncio.run(repo.listar("mark", S, 0, 10**15))) == 1
+
+
+def test_metricas_preenchem_do_ultimo_carimbo_em_paginas() -> None:
+    from sinais.processos.coletor_futuros import (
+        DIA_MS,
+        PAGINA_METRICAS,
+        RETENCAO_METRICAS_MS,
+    )
+
+    agora = T0 + 7 * M + 5000
+    c, fonte, repo, _ = montar(agora)
+    ultimo = agora - 3 * DIA_MS - (agora - 3 * DIA_MS) % (5 * M)
+    asyncio.run(repo.inserir("metricas", [Metrica(S, ultimo, 1, 2, 3, 4, 5)]))
+    asyncio.run(c.sincronizar_metricas())
+    pags = fonte.pedidos_metricas
+    assert len(pags) >= 2 and all(lim == PAGINA_METRICAS for _, _, lim in pags)
+    assert pags[0][0] == ultimo + 5 * M  # recomeça do último carimbo gravado
+    assert all(a[1] < b[0] for a, b in zip(pags, pags[1:], strict=False))  # janelas contíguas
+    assert pags[-1][1] == agora
+    got = asyncio.run(repo.listar("metricas", S, 0, 10**15))
+    carimbos = [m.carimbo for m in got]
+    esperados = list(range(ultimo, agora - agora % (5 * M) + 1, 5 * M))
+    assert carimbos == esperados  # sem buraco depois de 3 dias parado
+
+    # parado há 60 dias: recomeça no que a API ainda guarda (29 dias)
+    c2, fonte2, repo2, _ = montar(agora)
+    asyncio.run(repo2.inserir("metricas", [Metrica(S, agora - 60 * DIA_MS, 1, 2, 3, 4, 5)]))
+    asyncio.run(c2.sincronizar_metricas())
+    assert fonte2.pedidos_metricas[0][0] == agora - RETENCAO_METRICAS_MS
 
 
 def test_nomes_dos_streams() -> None:

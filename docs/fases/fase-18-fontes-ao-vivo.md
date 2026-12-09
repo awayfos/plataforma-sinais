@@ -27,7 +27,7 @@ Limites: ~15 chamadas REST/min para 2 símbolos (pesos 1); bloqueio 418 espera o
 a `vetor_vivo`, que passa tudo por `fs3.disponibilidade`: os MESMOS lags da pesquisa (velas ≤ D−60 s,
 funding ≤ D, métricas ≤ D − 5 min − 1 s). Se faltar 1 s recente, a vela de futuros/prêmio do minuto,
 funding ou métricas, `obter` devolve `None` e **nada é emitido** (a vela de futuros chega ~3 s depois
-da do spot: o provedor espera até 20 s). Sem `bookDepth` ao vivo, as `d_livro_*` não existem: um
+da do spot: o provedor espera até 5 s). Sem `bookDepth` ao vivo, as `d_livro_*` não existem: um
 artefato que as exija não emite (limitação conhecida).
 
 **Carimbo das métricas**: o REST não diz se o carimbo é início ou fim da janela. O job `fontes-vivas`
@@ -68,3 +68,37 @@ Os URLs legados (`/ws`, `/stream`) de `fstream.binance.com` foram aposentados em
 `markPrice`, `forceOrder` e `kline`: o coletor usa `wss://fstream.binance.com/market` (combinado em
 `/market/stream?streams=...`). Descoberto na fumaça: a conexão no URL legado abre mas não entrega
 mark price.
+
+## Revisão do PR #34 (correções)
+- **Aquecimento do fs-1 (skew treino/ao vivo)**: o motor passa só 1440 velas (`JANELA_MIN`), mas as
+  features H1 pedem `JANELA_AO_VIVO_1M` = 18 000 min (a pesquisa usa `montar_snapshot_em_blocos`).
+  `ProvedorFontesBanco` mantém um cache rolante de 18 000 velas de 1m (lê do banco na 1ª vez e depois
+  só as novas) e entrega a janela completa a `vetor_vivo`; incompleta (< 18 000 ou sem a vela da
+  decisão) = não emite. Teste: `test_vetor_com_a_janela_do_motor_igual_ao_da_pesquisa` alimenta só
+  as 1440 velas do motor, em série de 19 000 min, e exige vetor igual ao da pesquisa (e mostra que
+  só com as 1440 o vetor diferia).
+- **Portão de completude**: por estratégia, toda feature de fonte ao vivo (todo o `fs-3`, `mic_*` e as
+  duas da janela) tem de ser finita e a linha exata de métricas (`gu`, `fs3.tem_linha_metrics`) tem de
+  existir; senão não emite e registra `vantagem.dados_incompletos` (motivo "dados incompletos"). As
+  do `fs-1` (só velas de 1m) podem ser NaN por definição (ex.: `pa_correcao`), como no treino.
+- **Público nunca espera**: o motor público roda sem T1–T3; a sombra roda numa tarefa à parte
+  (`ConsumidorSinais._lancar_sombra`) DEPOIS do público, com espera de fontes de poucos segundos.
+- **1 s**: o último 1 s lido tem de ser o do fim do minuto (abertura = D − 1 s); senão a fonte é
+  incompleta (as `*_ult10` seriam de outro trecho). Um segundo final sem negócios também faz pular.
+- **Métricas**: `sincronizar_metricas` recomeça do último carimbo gravado, em páginas de ≤ 500
+  janelas, limitado aos 29 dias que a API guarda (sem buraco depois de uma parada).
+- **Resiliência**: falha de banco em `ao_mensagem` é registrada e o lote fica em buffer com teto
+  (o stream não cai); falha do REST (ex.: 451) em `ao_reconectar` não impede o stream.
+- **Liquidações**: o evento não traz id; a tabela ganhou `id` (identidade) na chave, então duas
+  liquidações iguais no mesmo ms não se fundem.
+
+## Verificar o carimbo das métricas no servidor
+O workflow `fontes-vivas.yml` roda por `workflow_dispatch` (depois que estiver na `main`), semanal e em
+PRs que mexam nele; em runners dos EUA (HTTP 451) o passo é pulado com aviso e **nada** é verificado.
+A verificação que vale é no servidor de produção (BR ou UE), em um comando:
+
+    sudo infra/producao/verificar-fontes-vivas.sh [AAAA-MM-DD]
+
+Ele grava a janela de ontem, compara velas/prêmio com o arquivo e mede o deslocamento do carimbo das
+métricas. Se `metricas_deslocamento_ms` ≠ `DESLOCAMENTO_CARIMBO_MS`, corrija a constante em
+`dados/futuros.py`. Até passar, T1–T3 ficam `paridade-nao-verificada`.

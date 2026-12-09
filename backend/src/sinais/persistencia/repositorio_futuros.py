@@ -54,8 +54,8 @@ class RepositorioFuturosMemoria:
         tabela, novos = self._dados[tipo], 0
         for it in itens:
             chave = (it.simbolo, getattr(it, campo))
-            if tipo == "liquidacoes":
-                chave = (*chave, it.lado, it.preco, it.qtd)  # type: ignore[assignment]
+            if tipo == "liquidacoes":  # sem id próprio: cada evento é uma linha (como a identidade)
+                chave = (*chave, len(tabela))  # type: ignore[assignment]
             if chave not in tabela:
                 tabela[chave] = it
                 novos += 1

@@ -53,6 +53,18 @@ def disponibilidade(fontes: FontesDerivativos, decisao: int) -> FontesDerivativo
     )
 
 
+def tem_linha_metrics(fontes: FontesDerivativos, decisao: int) -> bool:
+    """Existe a linha de métricas exata (``gu``) que ``montar_fs3`` usará na decisão? A grade é a
+    mesma de ``_metrics``: carimbo arredondado a 5 min, usável a partir de ``carimbo + atraso``."""
+    m = fontes.metrics
+    if m is None or m.empty:
+        return False
+    alvo = decisao - ATRASO_METRICS_MS
+    gu = alvo - alvo % CINCO_MIN_MS
+    t = m.index.to_numpy(dtype="int64")
+    return bool(((t - t % CINCO_MIN_MS) == gu).any())
+
+
 def _soma(x: pd.Series, k: int) -> pd.Series:
     return x.rolling(k, min_periods=k).sum()
 
