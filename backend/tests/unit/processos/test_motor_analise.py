@@ -622,21 +622,20 @@ def test_agregados_com_lacuna_geram_aviso_e_flag_incompleto(
     assert any("lacuna" in r.getMessage() or "lacuna" in str(r.__dict__) for r in caplog.records)
 
 
-def test_estruturas_menores_fatiam_o_1m_antes_de_agregar() -> None:
+def test_estruturas_menores_fatiam_o_1m_antes_de_agregar(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sinais.features.snapshot import agregar_quadro as original
     from sinais.processos import motor_analise as ma
 
+    from ..analise.sinteticos import quadro
+
     chamadas: list[int] = []
-    original = ma.agregar_quadro
 
-    def espia(q, tg):  # type: ignore[no-untyped-def]
+    def espia(q: pd.DataFrame, tg: object) -> pd.DataFrame:
         chamadas.append(len(q))
-        return original(q, tg)
+        return original(q, tg)  # type: ignore[arg-type]
 
-    ma.agregar_quadro = espia  # type: ignore[assignment]
-    try:
-        from ..analise.sinteticos import quadro
-
-        ma.estruturas_menores(quadro((1000 + np.arange(18_000) * 0.01).tolist()), "neutro")
-    finally:
-        ma.agregar_quadro = original
+    monkeypatch.setattr(ma, "agregar_quadro", espia)
+    ma.estruturas_menores(quadro((1000 + np.arange(18_000) * 0.01).tolist()), "neutro")
     assert chamadas and max(chamadas) <= 4_600  # 15m: 300 candles; nunca as 18 mil linhas

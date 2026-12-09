@@ -5,7 +5,8 @@ módulo só reúne: (1) a geração **causal** de eventos de entrada, com os det
 (``analise.pullback``, ``analise.consolidacao``, ``analise.mtf``); (2) a simulação com a execução
 já usada nas fases 6c/6d (``situacoes.simulacao``: entrada em decisão + 2..10 s, vencimento da
 Exnova, preço de 1 s, empate devolve, uma operação por vencimento); (3) os critérios de decisão
-(n mínimo, Wilson inferior > ponto de equilíbrio, Benjamini-Hochberg sobre toda a família).
+(n e dias mínimos, IC inferior por bootstrap de dias > ponto de equilíbrio, Benjamini-Hochberg
+sobre toda a família).
 
 Honestidade: nada aqui escolhe parâmetro por resultado. ``HASH_PARAMETROS`` fixa os parâmetros; um
 teste exige que o documento do pré-registro traga o mesmo hash. A etapa confirmatória é recusada
@@ -438,8 +439,9 @@ def relatorio_md(avaliacao: pd.DataFrame, etapa: str, extra: list[str] | None = 
     linhas = [
         f"# Pullback / MTF / consolidação — etapa {etapa}",
         "",
-        f"**{LIVRO_AVISO}.** Payout {PAYOUT} (equilíbrio {_pct(P_EQ)}), n ≥ {N_MINIMO}, Wilson "
-        f"inferior > equilíbrio, BH q = {Q_BH} sobre {len(avaliacao)} testes. Hash dos parâmetros: "
+        f"**{LIVRO_AVISO}.** Payout {PAYOUT} (equilíbrio {_pct(P_EQ)}), n ≥ {N_MINIMO}, dias ≥ "
+        f"{DIAS_MINIMOS}, IC inferior (bootstrap por dia) > equilíbrio, BH q = {Q_BH} sobre "
+        f"{len(avaliacao)} testes. Hash dos parâmetros: "
         f"`{hash_atual()}`.",
         "",
     ]
