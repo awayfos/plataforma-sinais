@@ -11,9 +11,6 @@ describe("BarraFerramentas (HUD)", () => {
     aoMudarTempo: () => {},
     ferramenta: "cursor" as const,
     aoMudarFerramenta: () => {},
-    indicadores: { ema: true, bollinger: false, vwap: false, rsi: false, macd: false },
-    aoMudarIndicador: () => {},
-    avancado: false,
     desenhos: [],
     aoRemoverDesenho: () => {},
     aoLimparDesenhos: () => {},
@@ -21,7 +18,7 @@ describe("BarraFerramentas (HUD)", () => {
     aoMudarSom: () => {},
   };
 
-  it("liga e desliga cada camada da análise pelo menu de indicadores", () => {
+  it("liga e desliga cada camada da análise pelo menu de camadas", () => {
     const alternar = vi.fn();
     render(<BarraFerramentas {...base} semDesenho camadas={{ ...VISIBILIDADE_PADRAO, regimes: false }} aoAlternarCamada={alternar} />);
     expect(screen.getByRole("checkbox", { name: /Zonas de oferta e demanda/, hidden: true })).toBeChecked();

@@ -5,7 +5,7 @@
 import { act, render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Grafico } from "@/components/terminal/Grafico";
-import type { Candle, IndicadoresGrafico, TempoGrafico } from "@/lib/api/tipos";
+import type { Candle, TempoGrafico } from "@/lib/api/tipos";
 
 vi.mock("next/navigation", async () => {
   const { roteador } = await import("../apoio/navegacao");
@@ -86,7 +86,6 @@ vi.mock("lightweight-charts", () => {
   };
 });
 
-const INDICADORES: IndicadoresGrafico = { ema: false, bollinger: false, vwap: false, rsi: false, macd: false };
 const QUINZE = 15 * 60_000;
 const T0 = Date.parse("2026-11-23T00:00:00Z");
 
@@ -101,7 +100,6 @@ function grafico(candles: Candle[], tempo: TempoGrafico = "15m", buscarHistorico
       candles={candles}
       canal={`candles:BTCUSDT:${tempo}`}
       tempo={tempo}
-      indicadores={INDICADORES}
       paineis={false}
       desenhos={[]}
       ferramenta="cursor"

@@ -2,9 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api/endpoints";
-import type { Analise, Candle, Desenho, IndicadoresGrafico, Sinal, TempoGrafico } from "@/lib/api/tipos";
+import type { Analise, Candle, Desenho, Sinal, TempoGrafico } from "@/lib/api/tipos";
 import { CacheLRU, useDadosEmCache } from "@/lib/grafico/cacheSeries";
-import { normalizarConfig } from "@/lib/grafico/configIndicadores";
 import { HistoricoDesenhos, MAX_DESENHOS_POR_ATIVO, arredondarDesenho, excedeLimite, validarDesenhos, type Ferramenta } from "@/lib/grafico/desenhos";
 import { casasDoTick } from "@/lib/grafico/formatoPreco";
 import { useDados } from "@/lib/useDados";
@@ -21,7 +20,6 @@ import { useAgora } from "@/lib/useAgora";
 import { tocarAlerta } from "./alerta";
 import { BarraFerramentas } from "./BarraFerramentas";
 import { CartaoSinal } from "./CartaoSinal";
-import { ConfigIndicadoresDialogo } from "./ConfigIndicadores";
 import { CanalTicker, Estatisticas24h, Variacao24h } from "./Estatisticas24h";
 import { Grafico, type AcoesGrafico } from "./Grafico";
 import { PainelAlertas } from "./PainelAlertas";
@@ -41,7 +39,8 @@ import { TEMPOS_DIARIOS } from "@/lib/candles";
 import { PainelObjetos } from "./desenho/PainelObjetos";
 import { DialogoIndicadores } from "./indicadores/DialogoIndicadores";
 import type { TipoIndicador } from "@/lib/grafico/indicadores/catalogo";
-import { MAX_INSTANCIAS, novaInstancia, validarInstancias, type InstanciaIndicador } from "@/lib/grafico/indicadores/instancias";
+import { MAX_INSTANCIAS, novaInstancia, type InstanciaIndicador } from "@/lib/grafico/indicadores/instancias";
+import { perfilPadrao15m, resolverIndicadores } from "@/lib/grafico/indicadores/migracao";
 import { BarraSuperior } from "@/components/hud/BarraSuperior";
 import { BuscaAtivo } from "@/components/hud/BuscaAtivo";
 import { CartaoAtivo } from "@/components/hud/CartaoAtivo";
@@ -57,7 +56,6 @@ import { publicarTicker } from "@/lib/grafico/tickers";
 import { ABAS_DOCA } from "@/lib/hud/layout";
 import type { ReactNode } from "react";
 
-const INDICADORES_PADRAO: IndicadoresGrafico = { ema: true, bollinger: false, vwap: false, rsi: true, macd: false };
 const LIMITE_CANDLES = 500;
 /** Páginas do histórico infinito (o backend aceita até 1500). */
 const LIMITE_PAGINA = 1000;
@@ -121,18 +119,20 @@ export function Terminal() {
   const ativo = ativos.find((a) => a.simbolo === simbolo);
   const casasAtivo = ativo?.precisao_preco ?? casasDoTick(ativo?.tick) ?? 2;
   const aberto = ativo?.aberto ?? false;
-  const indicadores = useMemo(() => ({ ...INDICADORES_PADRAO, ...layout.indicadores }), [layout.indicadores]);
-  const instancias = useMemo(() => validarInstancias(layout.instanciasIndicadores), [layout.instanciasIndicadores]);
+  // Salvas (ou migradas do legado); sem nada salvo, o perfil padrão 15m. Só grava quando o usuário muda algo.
+  const { instanciasIndicadores, indicadores: legadoInd, configIndicadores: legadoCfg } = layout;
+  const instancias = useMemo(
+    () => resolverIndicadores({ instanciasIndicadores, indicadores: legadoInd, configIndicadores: legadoCfg }).instancias,
+    [instanciasIndicadores, legadoInd, legadoCfg],
+  );
   const contagemInstancias = useMemo(() => {
     const c: Partial<Record<TipoIndicador, number>> = {};
     for (const i of instancias) c[i.tipo] = (c[i.tipo] ?? 0) + 1;
     return c;
   }, [instancias]);
-  const config = useMemo(() => normalizarConfig(layout.configIndicadores), [layout.configIndicadores]);
   const desenhos = useMemo(() => (simbolo ? validarDesenhos(layout.desenhos?.[simbolo]) : []), [layout.desenhos, simbolo]);
   const favoritos = useMemo(() => layout.favoritos ?? [], [layout.favoritos]);
   const ima = layout.ima ?? true;
-  const [configAberta, setConfigAberta] = useState(false);
 
   function salvar(parcial: Parameters<typeof salvarLayout>[0]) {
     setErroSalvar(false);
@@ -277,7 +277,8 @@ export function Terminal() {
     gravarDesenhos(historicoDe(simbolo).aplicar(arredondada));
   }
   function mudarInstancias(lista: InstanciaIndicador[]) {
-    salvarSeCouber({ instanciasIndicadores: lista }, MSG_INDICADORES);
+    // Ao gravar as instâncias, o estado legado (interruptores e períodos) já foi absorvido: sai do layout.
+    salvarSeCouber({ instanciasIndicadores: lista, indicadores: undefined, configIndicadores: undefined }, MSG_INDICADORES);
   }
   function adicionarDesenho(d: Desenho) {
     mudarDesenhos([...desenhos, d]);
@@ -511,16 +512,11 @@ export function Terminal() {
       }}
       ferramenta={ferramenta}
       aoMudarFerramenta={setFerramenta}
-      indicadores={indicadores}
-      aoMudarIndicador={(k, v) => salvar({ indicadores: { ...indicadores, [k]: v } })}
-      avancado={avancado}
       desenhos={desenhos}
       aoRemoverDesenho={removerDesenho}
       aoLimparDesenhos={() => mudarDesenhos([])}
       som={som}
       aoMudarSom={setSom}
-      config={config}
-      aoConfigurarIndicadores={() => setConfigAberta(true)}
       aoAbrirIndicadores={() => setIndicadoresAberto(true)}
       ima={ima}
       aoMudarIma={(v) => salvar({ ima: v })}
@@ -561,6 +557,7 @@ export function Terminal() {
         <DialogoIndicadores
           contagem={contagemInstancias}
           diario={TEMPOS_DIARIOS.includes(tempoGrafico)}
+          aoRestaurarPadrao={() => mudarInstancias(perfilPadrao15m())}
           aoAdicionar={(t) => mudarInstancias([...instancias, novaInstancia(t, `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`)].slice(0, MAX_INSTANCIAS))}
           aoFechar={() => setIndicadoresAberto(false)}
         />
@@ -568,7 +565,6 @@ export function Terminal() {
       {objetosAberto && (
         <PainelObjetos desenhos={simboloExibido === simbolo ? desenhos : SEM_DESENHOS} selecionado={selecionado} aoSelecionar={setSelecionado} aoMudar={mudarDesenhos} aoFechar={() => setObjetosAberto(false)} />
       )}
-      {configAberta && <ConfigIndicadoresDialogo config={config} aoSalvar={(c) => salvar({ configIndicadores: c })} aoFechar={() => setConfigAberta(false)} />}
       {candlesQ.carregando && !candlesQ.dados && (
         <div className="absolute inset-0 z-20 flex flex-col gap-3 bg-painel/80 p-6" role="status">
           <span className="sr-only">Carregando candles…</span>
@@ -588,8 +584,6 @@ export function Terminal() {
         canal={canalGrafico}
         tempo={tempoGrafico}
         casas={casasAtivo}
-        indicadores={indicadores}
-        config={config}
         paineis={avancado}
         desenhos={simboloExibido === simbolo ? desenhos : SEM_DESENHOS}
         ferramenta={ferramenta}

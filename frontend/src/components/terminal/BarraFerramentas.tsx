@@ -1,11 +1,7 @@
 "use client";
 
-import { TEMPOS_DIARIOS } from "@/lib/candles";
-import { TEMPOS_GRAFICOS, type Desenho, type IndicadoresGrafico, type TempoGrafico } from "@/lib/api/tipos";
+import { TEMPOS_GRAFICOS, type Desenho, type TempoGrafico } from "@/lib/api/tipos";
 import { descreverDesenho } from "@/lib/grafico/desenhos";
-import type { TermoGlossario } from "@/lib/glossario";
-import { Dica } from "@/components/ui/Dica";
-import { CONFIG_PADRAO, type ConfigIndicadores } from "@/lib/grafico/configIndicadores";
 import { nomeFerramenta, type Ferramenta } from "@/lib/grafico/desenhos";
 import { ROTULOS_CAMADAS, type CamadaId, type VisibilidadeCamadas } from "@/lib/hud/camadas";
 import type { TipoGrafico } from "@/lib/hud/layout";
@@ -30,16 +26,6 @@ export const FERRAMENTAS: { valor: Ferramenta; icone: string; atalho?: string }[
   { valor: "short", icone: "S", atalho: "Alt+S" },
 ];
 
-function rotulosIndicadores(c: ConfigIndicadores): { chave: keyof IndicadoresGrafico; rotulo: string; termo: TermoGlossario; painel?: boolean }[] {
-  return [
-    { chave: "ema", rotulo: `EMA ${c.emaRapida} / ${c.emaLenta}`, termo: "ema" },
-    { chave: "bollinger", rotulo: `Bollinger (${c.bbPeriodo}, ${String(c.bbDesvios).replace(".", ",")})`, termo: "bollinger" },
-    { chave: "vwap", rotulo: "VWAP", termo: "vwap" },
-    { chave: "rsi", rotulo: `RSI (${c.rsiPeriodo})`, termo: "rsi", painel: true },
-    { chave: "macd", rotulo: `MACD (${c.macdRapida}, ${c.macdLenta}, ${c.macdSinal})`, termo: "macd", painel: true },
-  ];
-}
-
 const grupo = "flex items-center rounded-md border border-borda bg-fundo p-0.5";
 const item = (ativo: boolean) =>
   `rounded px-2 py-1 text-[12px] font-medium transition-colors ${ativo ? "bg-painel-2 text-texto" : "text-apagado hover:text-suave"}`;
@@ -49,16 +35,11 @@ export function BarraFerramentas({
   aoMudarTempo,
   ferramenta,
   aoMudarFerramenta,
-  indicadores,
-  aoMudarIndicador,
-  avancado,
   desenhos,
   aoRemoverDesenho,
   aoLimparDesenhos,
   som,
   aoMudarSom,
-  config = CONFIG_PADRAO,
-  aoConfigurarIndicadores,
   aoAbrirIndicadores,
   ima = false,
   aoMudarIma,
@@ -86,16 +67,11 @@ export function BarraFerramentas({
   aoMudarTempo: (t: TempoGrafico) => void;
   ferramenta: Ferramenta;
   aoMudarFerramenta: (f: Ferramenta) => void;
-  indicadores: IndicadoresGrafico;
-  aoMudarIndicador: (chave: keyof IndicadoresGrafico, valor: boolean) => void;
-  avancado: boolean;
   desenhos: Desenho[];
   aoRemoverDesenho: (id: string) => void;
   aoLimparDesenhos: () => void;
   som: boolean;
   aoMudarSom: (v: boolean) => void;
-  config?: ConfigIndicadores;
-  aoConfigurarIndicadores?: () => void;
   /** Abre a janela "Indicadores" (busca, categorias, várias instâncias). */
   aoAbrirIndicadores?: () => void;
   ima?: boolean;
@@ -187,30 +163,13 @@ export function BarraFerramentas({
           + Indicadores
         </button>
       )}
+      {camadas && aoAlternarCamada && (
       <details className="relative">
         <summary className={`${grupo} cursor-pointer list-none px-2.5 py-1 text-[12px] font-medium text-suave hover:text-texto`}>
-          Indicadores
+          Camadas
         </summary>
         <div className="absolute top-full left-0 z-40 mt-1 w-60 rounded-md border border-borda-forte bg-painel-2 p-2 shadow-2xl shadow-black/60">
-          {rotulosIndicadores(config).map((i) => {
-            // VWAP é ancorado em 00:00 UTC: em barras de 1 dia ou mais não tem significado.
-            const bloqueado = (i.painel && !avancado) || (i.chave === "vwap" && TEMPOS_DIARIOS.includes(tempo));
-            return (
-              <label key={i.chave} className={`flex items-center gap-2 rounded px-2 py-1.5 text-[12px] ${bloqueado ? "text-apagado" : "text-suave hover:bg-painel"}`}>
-                <input
-                  type="checkbox"
-                  checked={indicadores[i.chave] && !bloqueado}
-                  disabled={bloqueado}
-                  onChange={(e) => aoMudarIndicador(i.chave, e.target.checked)}
-                  className="accent-[var(--color-ouro)]"
-                />
-                <span className="flex-1">{i.rotulo}</span>
-                <Dica termo={i.termo} />
-              </label>
-            );
-          })}
-          {camadas && aoAlternarCamada && (
-            <fieldset className="mt-1 border-t border-borda pt-1">
+            <fieldset>
               <legend className="px-2 text-[10px] font-semibold text-apagado">Camadas da análise</legend>
               {(Object.keys(ROTULOS_CAMADAS) as CamadaId[]).map((id) => (
                 <label key={id} className="flex items-center gap-2 rounded px-2 py-1.5 text-[12px] text-suave hover:bg-painel">
@@ -220,16 +179,9 @@ export function BarraFerramentas({
               ))}
               {!temCamadas && <p className="px-2 pb-1 text-[11px] text-apagado">A análise atual ainda não trouxe as camadas.</p>}
             </fieldset>
-          )}
-          {!avancado && <p className="px-2 pt-1 text-[11px] text-apagado">RSI e MACD ficam disponíveis no modo avançado.</p>}
-          <p className="px-2 pt-1 text-[11px] text-apagado">VWAP diário, reiniciado às 00:00 UTC (21:00 em Brasília); só em tempos intradiários.</p>
-          {aoConfigurarIndicadores && (
-            <button type="button" onClick={aoConfigurarIndicadores} className="mt-1 w-full rounded px-2 py-1.5 text-left text-[12px] text-ouro hover:bg-painel">
-              Configurar períodos e cores…
-            </button>
-          )}
         </div>
       </details>
+      )}
 
       <details className="relative">
         <summary className={`${grupo} cursor-pointer list-none px-2.5 py-1 text-[12px] font-medium text-suave hover:text-texto`}>

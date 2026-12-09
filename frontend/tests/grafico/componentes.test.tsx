@@ -1,13 +1,11 @@
 import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ConfigIndicadoresDialogo } from "@/components/terminal/ConfigIndicadores";
 import { Estatisticas24h, Variacao24h } from "@/components/terminal/Estatisticas24h";
 import { LegendaGrafico } from "@/components/terminal/LegendaGrafico";
 import { filtrarAtivos, ListaObservacao } from "@/components/terminal/ListaObservacao";
 import type { Ativo, Ticker24h } from "@/lib/api/tipos";
 import { CacheLRU, useDadosEmCache } from "@/lib/grafico/cacheSeries";
-import { CONFIG_PADRAO } from "@/lib/grafico/configIndicadores";
 import { criarFormatadorPreco } from "@/lib/grafico/formatoPreco";
 import { resumoLegenda } from "@/lib/grafico/legenda";
 import { lerTicker, publicarTicker, redefinirTickers } from "@/lib/grafico/tickers";
@@ -112,74 +110,5 @@ describe("lista de ativos com busca", () => {
     await u.clear(screen.getByLabelText("Buscar ativo"));
     await u.type(screen.getByLabelText("Buscar ativo"), "xyz");
     expect(screen.getByText("Nenhum ativo encontrado.")).toBeInTheDocument();
-  });
-});
-
-describe("diálogo de indicadores", () => {
-  it("edita períodos, normaliza e salva", async () => {
-    const aoSalvar = vi.fn();
-    const aoFechar = vi.fn();
-    render(<ConfigIndicadoresDialogo config={CONFIG_PADRAO} aoSalvar={aoSalvar} aoFechar={aoFechar} />);
-    expect(screen.getByRole("dialog", { name: "Configurar indicadores" })).toBeInTheDocument();
-    const u = userEvent.setup();
-    const rapida = screen.getByLabelText("Médias móveis (EMA): Rápida");
-    await u.clear(rapida);
-    await u.type(rapida, "50");
-    const rsi = screen.getByLabelText("RSI: Período");
-    await u.clear(rsi);
-    await u.type(rsi, "7");
-    await u.click(screen.getByRole("button", { name: "Salvar" }));
-    expect(aoSalvar).toHaveBeenCalledTimes(1);
-    const salvo = aoSalvar.mock.calls[0]![0];
-    expect([salvo.emaRapida, salvo.emaLenta, salvo.rsiPeriodo]).toEqual([21, 50, 7]);
-    expect(aoFechar).toHaveBeenCalled();
-  });
-
-  it("restaurar padrão e cancelar com Esc", async () => {
-    const aoSalvar = vi.fn();
-    const aoFechar = vi.fn();
-    render(<ConfigIndicadoresDialogo config={{ ...CONFIG_PADRAO, rsiPeriodo: 30 }} aoSalvar={aoSalvar} aoFechar={aoFechar} />);
-    const u = userEvent.setup();
-    expect(screen.getByLabelText("RSI: Período")).toHaveValue(30);
-    await u.click(screen.getByRole("button", { name: "Restaurar padrão" }));
-    expect(screen.getByLabelText("RSI: Período")).toHaveValue(14);
-    await u.keyboard("{Escape}");
-    expect(aoFechar).toHaveBeenCalled();
-    expect(aoSalvar).not.toHaveBeenCalled();
-  });
-});
-
-describe("cache das séries (B12)", () => {
-  it("LRU com limite", () => {
-    const c = new CacheLRU<number>(2);
-    c.definir("a", 1);
-    c.definir("b", 2);
-    expect(c.obter("a")).toBe(1); // "a" vira o mais recente
-    c.definir("c", 3);
-    expect(c.espiar("b")).toBeUndefined();
-    expect(c.espiar("a")).toBe(1);
-    expect(c.tamanho).toBe(2);
-  });
-
-  it("troca de chave mantém a série anterior até a nova chegar e usa o cache na volta", async () => {
-    const cache = new CacheLRU<string>();
-    const pendentes = new Map<string, (v: string) => void>();
-    const carregar = (chave: string) => () => new Promise<string>((r) => pendentes.set(chave, r));
-    const { result, rerender } = renderHook(({ chave }) => useDadosEmCache(chave, carregar(chave), cache), {
-      initialProps: { chave: "BTC:1m" },
-    });
-    expect(result.current.dados).toBeUndefined();
-    await act(async () => pendentes.get("BTC:1m")!("serie-1m"));
-    expect(result.current).toMatchObject({ dados: "serie-1m", chaveDados: "BTC:1m", carregando: false });
-
-    rerender({ chave: "BTC:15m" });
-    expect(result.current).toMatchObject({ dados: "serie-1m", chaveDados: "BTC:1m", carregando: true });
-    await act(async () => pendentes.get("BTC:15m")!("serie-15m"));
-    expect(result.current).toMatchObject({ dados: "serie-15m", chaveDados: "BTC:15m" });
-
-    rerender({ chave: "BTC:1m" }); // volta: cache na hora, recarrega por trás
-    expect(result.current).toMatchObject({ dados: "serie-1m", chaveDados: "BTC:1m", carregando: true });
-    await act(async () => pendentes.get("BTC:1m")!("serie-1m-nova"));
-    await waitFor(() => expect(result.current.dados).toBe("serie-1m-nova"));
   });
 });

@@ -8,12 +8,15 @@ export function DialogoIndicadores({
   contagem,
   diario,
   aoAdicionar,
+  aoRestaurarPadrao,
   aoFechar,
 }: {
   /** Quantas instâncias de cada tipo já estão no gráfico. */
   contagem: Partial<Record<TipoIndicador, number>>;
   diario: boolean;
   aoAdicionar: (tipo: TipoIndicador) => void;
+  /** Troca os indicadores pelo perfil padrão 15m (EMA 9/21, VWAP, RSI 14 e Bollinger oculto). */
+  aoRestaurarPadrao?: () => void;
   aoFechar: () => void;
 }) {
   const [busca, setBusca] = useState("");
@@ -31,9 +34,25 @@ export function DialogoIndicadores({
           <h2 id="t-indicadores" className="text-sm font-semibold">
             Indicadores
           </h2>
+          <div className="flex items-center gap-2">
+            {aoRestaurarPadrao && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm("Substituir os indicadores atuais pelo padrão 15m? Os indicadores que você configurou serão removidos do gráfico.")) {
+                    aoRestaurarPadrao();
+                    aoFechar();
+                  }
+                }}
+                className="rounded border border-borda px-2 py-1 text-[12px] text-suave hover:text-texto"
+              >
+                Restaurar padrão 15m
+              </button>
+            )}
           <button type="button" onClick={aoFechar} aria-label="Fechar" className="rounded px-2 text-apagado hover:text-texto">
             ×
           </button>
+          </div>
         </header>
         <div className="flex flex-col gap-2 border-b border-borda p-3">
           <input
