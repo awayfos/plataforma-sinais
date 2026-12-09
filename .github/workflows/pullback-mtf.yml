@@ -3,22 +3,15 @@ name: Pullback MTF
 # Pesquisa pré-registrada (docs/pesquisa/preregistro-pullback-mtf.md): H1 pullback, H2 alinhamento
 # 4h/1D, H3 rompimento de consolidação. Disparo manual. A etapa confirmatória é recusada pelo
 # código antes de 2028-01-15. Um job por ativo grava as operações; o job final avalia a família.
-# (A 1ª rodada exploratória saiu com n = 0 por um erro de rótulo da expiração, corrigido antes de
-# qualquer taxa ser vista; o relatório agora chama uma rodada vazia de inválida.)
 on:
   workflow_dispatch:
     inputs:
       etapa:
         description: "exploratoria, validacao ou confirmatoria"
         default: "exploratoria"
-  # TEMPORÁRIO: dispara a etapa exploratória a partir do branch do PR (o workflow ainda não está na
-  # main, então o disparo manual não existe). Remover antes do merge.
-  push:
-    branches: [leitura-mtf-pullback]
-    paths: [".github/workflows/pullback-mtf.yml"]
 
 env:
-  ETAPA: ${{ inputs.etapa || 'exploratoria' }}
+  ETAPA: ${{ inputs.etapa }}
 
 jobs:
   ativo:
