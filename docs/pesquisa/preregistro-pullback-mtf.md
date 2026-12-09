@@ -12,10 +12,10 @@
 - **Hash dos parâmetros (vigente, após a Emenda 1):**
   `64c438d645f2edec095f1544fc8f338d7f9de8ad120c88c2e2fcf3ad6dc3cbc3`. A versão original (v1) era
   `6ed01bf6c831a9b3d8c0a658652e2d7b1350c6da1854a1a6b3e86249d66a3bbc`.
-- **Fontes fixadas (vigente):** SHA256_FONTES: `86468c479f5fa919b64a10689bca45dec17b24a0461d4ec9cf11823709fae727`
+- **Fontes fixadas (vigente):** SHA256_FONTES: `6ca6be726c1fcf42facc3531f787c6d8851f42d50ee52befc2861e3478857a28`
   (SHA-256 de `analise/pullback.py`, `analise/consolidacao.py`, `analise/mtf.py`,
   `vantagem/pullback_mtf.py` e `vantagem/pullback_exec.py`, com fim de linha LF).
-  COMMIT_CODIGO: `dffda6fa5431f8514488e4b32e977cc9ebfd4b38`. Um teste falha, e a etapa
+  COMMIT_CODIGO: `29c3a9fb8e489a22b6f3d3c2110fac958d860a7a`. Um teste falha, e a etapa
   confirmatória é recusada pelo código (`verificar_codigo_congelado`), se as fontes mudarem sem
   uma nova emenda datada que atualize estas duas linhas.
 - **Cronologia honesta:** o pré-registro original foi commitado em 2026-12-08 22:22 (-03), cerca de

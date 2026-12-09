@@ -9,7 +9,7 @@ on:
       etapa:
         description: "exploratoria, validacao ou confirmatoria"
         default: "exploratoria"
-  # TEMPORÁRIO (reexecução da exploratória após a Emenda 1); remover antes do merge.
+  # TEMPORÁRIO (reexecução 2 da exploratória, fontes fixadas); remover antes do merge.
   push:
     branches: [leitura-mtf-pullback]
     paths: [".github/workflows/pullback-mtf.yml"]
