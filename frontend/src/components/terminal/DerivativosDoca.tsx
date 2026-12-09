@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { ErroApi } from "@/lib/api/cliente";
 import { api } from "@/lib/api/endpoints";
 import type { DerivativosFuturos } from "@/lib/api/tipos";
 import {
@@ -38,16 +39,23 @@ function useDerivativos(simbolo: string, ativa: boolean) {
     document.addEventListener("visibilitychange", aoMudar);
     return () => document.removeEventListener("visibilitychange", aoMudar);
   }, []);
+  // 403 (plano sem acesso) é permanente para este usuário: depois dele não há mais consulta.
+  const [semAcesso, setSemAcesso] = useState(false);
   const q = useDados<Resposta>(
     `derivativos:${simbolo}`,
     async (sinal) => {
-      const d = await api.derivativos(simbolo, sinal);
-      return { d, recebidoEm: Date.now() };
+      try {
+        const d = await api.derivativos(simbolo, sinal);
+        return { d, recebidoEm: Date.now() };
+      } catch (e) {
+        if (e instanceof ErroApi && e.status === 403) setSemAcesso(true);
+        throw e;
+      }
     },
     rodada,
   );
   // Sem consulta (nem relógio) com a aba do navegador escondida, o dock recolhido ou o plano sem acesso (403).
-  const rodando = ativa && visivel && q.erro?.status !== 403;
+  const rodando = ativa && visivel && !semAcesso;
   useEffect(() => {
     if (!rodando) return;
     // Ao voltar (aba visível ou dock aberto), busca logo em vez de esperar o próximo ciclo.
