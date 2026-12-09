@@ -9,7 +9,19 @@
   dos parâmetros; um teste falha se o código mudar sem este documento mudar junto. **Mudar qualquer
   parâmetro depois de olhar um resultado invalida a etapa seguinte e exige um novo pré-registro
   (versão 2) escrito antes de rodá-la.**
-- **Hash dos parâmetros:** `6ed01bf6c831a9b3d8c0a658652e2d7b1350c6da1854a1a6b3e86249d66a3bbc`
+- **Hash dos parâmetros (vigente, após a Emenda 1):**
+  `64c438d645f2edec095f1544fc8f338d7f9de8ad120c88c2e2fcf3ad6dc3cbc3`. A versão original (v1) era
+  `6ed01bf6c831a9b3d8c0a658652e2d7b1350c6da1854a1a6b3e86249d66a3bbc`.
+- **Fontes fixadas (vigente):** SHA256_FONTES: `86468c479f5fa919b64a10689bca45dec17b24a0461d4ec9cf11823709fae727`
+  (SHA-256 de `analise/pullback.py`, `analise/consolidacao.py`, `analise/mtf.py`,
+  `vantagem/pullback_mtf.py` e `vantagem/pullback_exec.py`, com fim de linha LF).
+  COMMIT_CODIGO: `dffda6fa5431f8514488e4b32e977cc9ebfd4b38`. Um teste falha, e a etapa
+  confirmatória é recusada pelo código (`verificar_codigo_congelado`), se as fontes mudarem sem
+  uma nova emenda datada que atualize estas duas linhas.
+- **Cronologia honesta:** o pré-registro original foi commitado em 2026-12-08 22:22 (-03), cerca de
+  **um minuto antes** da primeira rodada exploratória (run 48204417196, 22:23 -03, que saiu vazia por
+  erro de rótulo) e antes de qualquer resultado válido. Ele **não** fixava o hash das fontes, só dos
+  parâmetros; por isso a Emenda 1 abaixo fixa as fontes.
 - **Escopo:** pesquisa. Nada aqui liga sinal, probabilidade ou texto de produto. A Leitura que mostra
   o alinhamento com o 4h/1D e o pullback é **descritiva** (`docs/api/contrato-v1.md`); só uma
   aprovação na etapa confirmatória, em decisão separada do cliente, poderia mudar isso.
@@ -18,6 +30,28 @@
   resultado nem corrigem a S4. A Fase 6d tem a própria família (q = 0,025, ETH 15m/30m, 2026-12 a
   2027-11); **esta é uma família à parte** (q = 0,05, abaixo), e uma aprovação numa não aprova a
   outra.
+
+## Emenda 1 — 2026-12-08 (antes da etapa confirmatória; o resultado exploratório já era conhecido)
+
+Feita depois da revisão do PR #37, **depois de a etapa exploratória v1 já ter sido vista** (nenhuma
+das 32 hipóteses passou; ver `resultado-exploratoria-pullback-mtf.md`). Por isso a exploratória
+v1 não serve de confirmação de nada, e a emenda só pode ser julgada por meses que ainda não
+existem (2027).
+
+1. **Inferência por cluster (dia UTC), em todos os testes.** Eventos do mesmo dia compartilham o
+   regime e não são amostras independentes (em H2, há um evento a cada candle de 15m com a mesma
+   estrutura). O Wilson ingênuo supõe independência e **deixa de decidir** (continua no relatório,
+   só como descrição). Passam a valer: IC percentil 95% e p-valor unilateral de **bootstrap que
+   reamostra dias** (10.000 repetições, semente fixa 20261208 + índice do teste); `H2|dif`
+   reamostra os **mesmos dias** nos dois lados.
+2. **Critério de nível (substitui "Wilson inferior > equilíbrio"):** n ≥ 300, **dias com operação
+   ≥ 30**, limite inferior do IC por dia > 53,76% e BH (q = 0,05) sobre os 32 testes. `H2|dif`: n ≥
+   300 em cada lado, dias ≥ 30, diferença positiva e BH.
+3. **Fontes fixadas** (acima). Não há outra mudança de regra: eventos, parâmetros dos detectores,
+   execução, família de 32 testes e etapas são os da v1.
+4. **Leitura:** a redução da pontuação "contra o 4h/1D" foi **removida** do produto (era um peso
+   não validado; a exploratória não achou diferença entre a favor e contra). `alinhamento` e
+   `contra_tendencia_maior` seguem como marcas descritivas.
 
 ## 1. O que é medido, sem espaço para interpretação
 
@@ -100,10 +134,10 @@ por mês; `H2|neutro`. Aparecem no relatório como descrição.
   - H2: `H2|a_favor`, `H2|dif`;
   - H3: `H3|5m|comprimida`, `H3|5m|nao_comprimida`, `H3|15m|comprimida`, `H3|15m|nao_comprimida`.
   O tamanho é fixo: teste sem operações conta com p = 1 (sem "sumir" da correção).
-- **Um teste de nível é aprovado** se: n (WIN + LOSS) **≥ 300**; **limite inferior do Wilson 95% >
-  53,76%**; e sobrevive ao **Benjamini-Hochberg (q = 0,05) sobre os 32 testes** (p-valor binomial
-  exato unilateral contra 53,76%). `H2|dif` é aprovado se os dois lados têm n ≥ 300, a diferença é
-  positiva e sobrevive ao BH.
+- **Um teste de nível é aprovado** se: n (WIN + LOSS) **≥ 300**; **dias ≥ 30**; **limite inferior
+  do IC 95% por dia (bootstrap de dias) > 53,76%**; e sobrevive ao **Benjamini-Hochberg (q = 0,05)
+  sobre os 32 testes** (v1 usava Wilson e binomial exato; ver Emenda 1). `H2|dif` é aprovado se os
+  dois lados têm n ≥ 300, dias ≥ 30, a diferença é positiva e sobrevive ao BH.
 - **Descritivo, sem poder de decisão:** fração de meses acima do equilíbrio, valor esperado por
   operação, faixa incerta de preço.
 - **Potência, dita antes:** a regra exige Wilson inferior acima do equilíbrio, então uma vantagem real

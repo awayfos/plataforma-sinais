@@ -9,9 +9,13 @@ on:
       etapa:
         description: "exploratoria, validacao ou confirmatoria"
         default: "exploratoria"
+  # TEMPORÁRIO (reexecução da exploratória após a Emenda 1); remover antes do merge.
+  push:
+    branches: [leitura-mtf-pullback]
+    paths: [".github/workflows/pullback-mtf.yml"]
 
 env:
-  ETAPA: ${{ inputs.etapa }}
+  ETAPA: ${{ inputs.etapa || 'exploratoria' }}
 
 jobs:
   ativo:

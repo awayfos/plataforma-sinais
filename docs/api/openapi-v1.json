@@ -1118,6 +1118,11 @@
               }
             ]
           },
+          "incompleto": {
+            "default": false,
+            "title": "Incompleto",
+            "type": "boolean"
+          },
           "pontuacao": {
             "title": "Pontuacao",
             "type": "number"
