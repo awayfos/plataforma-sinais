@@ -49,6 +49,20 @@ class _Fechar(Exception):
         self.codigo = codigo
 
 
+async def _encerrar(tarefas: list[asyncio.Task[None]]) -> None:
+    """Cancela as tarefas da conexão e espera todas terminarem.
+
+    Espera com ``asyncio.wait``, não com ``gather``: se a própria conexão for cancelada durante
+    a espera (ex.: o ``CancelScope`` do TestClient ou o desligamento do servidor), o ``gather``
+    reempacota o cancelamento numa ``CancelledError`` sem a marca do anyio, que o escopo não
+    reconhece como sua e deixa vazar. O ``wait`` repassa a original. Os resultados das tarefas
+    canceladas não são lidos aqui, então nada é re-lançado."""
+    for t in tarefas:
+        t.cancel()
+    if tarefas:
+        await asyncio.wait(tarefas)
+
+
 class ConexaoWs:
     def __init__(self, websocket: WebSocket, s: Servicos) -> None:
         self._ws = websocket
@@ -203,11 +217,11 @@ class ConexaoWs:
                 asyncio.create_task(self._enviar()),
                 asyncio.create_task(self._verificar()),
             ]
-            feitas, pendentes = await asyncio.wait(tarefas, return_when=asyncio.FIRST_COMPLETED)
-            for t in pendentes:
-                t.cancel()
-            await asyncio.gather(*pendentes, return_exceptions=True)
+            feitas, _ = await asyncio.wait(tarefas, return_when=asyncio.FIRST_COMPLETED)
+            await _encerrar(tarefas)
             for t in feitas:
+                if t.cancelled():
+                    continue
                 erro = t.exception()
                 if isinstance(erro, _Fechar):
                     codigo = erro.codigo
@@ -221,8 +235,7 @@ class ConexaoWs:
         finally:
             # Também no cancelamento da própria conexão: nenhuma tarefa fica órfã.
             for t in tarefas:
-                if not t.done():
-                    t.cancel()
+                t.cancel()
             self._s.distribuidor.remover(self._assinante)
         if codigo is not None:
             with suppress(Exception):

@@ -7,7 +7,7 @@ from collections.abc import Callable, Coroutine, Sequence
 from typing import Any
 
 from sinais.api.livro_ws import INTERVALO_ENVIO_MS, EstadoLivro
-from sinais.api.servicos import FonteEventos, Servicos
+from sinais.api.servicos import Servicos
 from sinais.api.sinais_ao_vivo import BuscaCampeao
 from sinais.api.velas import GestorVelas
 from sinais.api.ws_canais import Distribuidor, traduzir_evento
@@ -43,19 +43,46 @@ def distribuir_resposta(
     return entregues
 
 
-def fonte_redis(redis: Any, bloqueio_ms: int = 5000) -> FonteEventos:  # pragma: no cover - CI
-    async def ler(s: Servicos) -> None:
-        ultimos: dict[str, str] = {STREAM_CANDLE_FECHADO: "$", STREAM_ANALISE_ATUALIZADA: "$"}
+async def _ultimo_id(redis: Any, stream: str) -> str:
+    """ID da última entrada do stream (``0-0`` se vazio): ponto fixo a partir do qual ler."""
+    entradas = await redis.xrevrange(stream, count=1)
+    return str(entradas[0][0]) if entradas else "0-0"
+
+
+class FonteRedis:
+    """XREAD contínuo dos streams do fan-out.
+
+    O ponto de leitura é um ID concreto, resolvido uma única vez e guardado entre reinícios da
+    supervisão. Com ``$`` a cada chamada, tudo o que entrasse no stream entre uma resposta
+    (inclusive a que estoura o ``block``) e o próximo XREAD era perdido. ``pronta`` é sinalizada
+    quando o ponto de leitura está fixado: a partir daí nenhum evento publicado se perde."""
+
+    def __init__(self, redis: Any, bloqueio_ms: int = 5000) -> None:
+        self._redis = redis
+        self._bloqueio_ms = bloqueio_ms
+        self._ultimos: dict[str, str] = {}
+        self.pronta = asyncio.Event()
+
+    async def _fixar_ponto_de_leitura(self) -> None:
+        for stream in (STREAM_CANDLE_FECHADO, STREAM_ANALISE_ATUALIZADA):
+            if stream not in self._ultimos:
+                self._ultimos[stream] = await _ultimo_id(self._redis, stream)
+        self.pronta.set()
+
+    async def __call__(self, s: Servicos) -> None:  # pragma: no cover - CI
         while True:
             try:
-                resposta = await redis.xread(ultimos, count=500, block=bloqueio_ms)
+                await self._fixar_ponto_de_leitura()
+                resposta = await self._redis.xread(
+                    self._ultimos, count=500, block=self._bloqueio_ms
+                )
             except asyncio.CancelledError:
                 raise
             except Exception as erro:
                 _log.error("api.eventos_falhou", extra={"campos": {"erro": repr(erro)}})
                 await asyncio.sleep(1)
                 continue
-            distribuir_resposta(resposta, ultimos, s.distribuidor, s.campeao)
+            distribuir_resposta(resposta, self._ultimos, s.distribuidor, s.campeao)
             if s.velas is not None:
                 for stream, entradas in resposta or []:
                     if stream != STREAM_CANDLE_FECHADO:
@@ -69,7 +96,9 @@ def fonte_redis(redis: Any, bloqueio_ms: int = 5000) -> FonteEventos:  # pragma:
                                 extra={"campos": {"erro": type(erro).__name__}},
                             )
 
-    return ler
+
+def fonte_redis(redis: Any, bloqueio_ms: int = 5000) -> FonteRedis:
+    return FonteRedis(redis, bloqueio_ms)
 
 
 async def reproduzir_recentes(
@@ -99,23 +128,29 @@ async def reproduzir_recentes(
     return lidos
 
 
-def fonte_ticks(
-    redis: Any, velas: GestorVelas, livro: EstadoLivro | None = None
-) -> Callable[[], Coroutine[Any, Any, None]]:
+class FonteTicks:
     """Assina ``ticks:*`` no Pub/Sub e entrega cada negócio à vela em formação.
 
     A cada confirmação de assinatura (subida da API, reconexão do Pub/Sub ou reinício pela
     supervisão) relê os negócios recentes guardados pelo processo de ticks antes de seguir ao
-    vivo: o que foi publicado enquanto ninguém ouvia não se perde."""
+    vivo: o que foi publicado enquanto ninguém ouvia não se perde. ``pronta`` é sinalizada na
+    primeira confirmação do servidor: o que for publicado depois dela chega."""
 
-    async def ouvir() -> None:
-        pubsub = redis.pubsub()
+    def __init__(self, redis: Any, velas: GestorVelas, livro: EstadoLivro | None = None) -> None:
+        self._redis = redis
+        self._velas = velas
+        self._livro = livro
+        self.pronta = asyncio.Event()
+
+    async def __call__(self) -> None:
+        pubsub = self._redis.pubsub()
         await pubsub.psubscribe("ticks:*")
         try:
             async for msg in pubsub.listen():
                 tipo = msg.get("type")
                 if tipo == "psubscribe":
-                    lidos = await reproduzir_recentes(redis, velas, livro)
+                    self.pronta.set()
+                    lidos = await reproduzir_recentes(self._redis, self._velas, self._livro)
                     _log.info("api.ticks_ressincronizados", extra={"campos": {"n": lidos}})
                     continue
                 if tipo != "pmessage":
@@ -125,13 +160,15 @@ def fonte_ticks(
                 except ErroNegocio as erro:
                     _log.error("api.tick_invalido", extra={"campos": {"erro": str(erro)}})
                     continue
-                velas.ao_negocio(simbolo, n)
-                if livro is not None:
-                    livro.adicionar_negocio(simbolo, n)
+                self._velas.ao_negocio(simbolo, n)
+                if self._livro is not None:
+                    self._livro.adicionar_negocio(simbolo, n)
         finally:
             await pubsub.aclose()
 
-    return ouvir
+
+def fonte_ticks(redis: Any, velas: GestorVelas, livro: EstadoLivro | None = None) -> FonteTicks:
+    return FonteTicks(redis, velas, livro)
 
 
 def fonte_livro(
