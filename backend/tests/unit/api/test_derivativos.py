@@ -25,6 +25,8 @@ AGORA = 1_795_575_600_000
 
 def leitor_completo(agora: int = AGORA, simbolo: str = "BTCUSDT") -> LeitorDerivativosMemoria:
     lei = LeitorDerivativosMemoria()
+    # Coleta viva há mais de 24 h (cobertura completa das duas janelas).
+    lei.marks.append(MarkPrice(simbolo, agora - 25 * H, 59_000.0, 59_000.0, 0.0001, agora))
     lei.marks.append(MarkPrice(simbolo, agora - 2 * S, 60_000.0, 60_010.0, 0.0001, agora + 3 * H))
     lei.ois += [
         OiInstantaneo(simbolo, agora - 24 * H - M, 80_000.0),
@@ -218,3 +220,54 @@ def test_dado_antigo_na_rota_vira_nulo() -> None:
     assert [corpo[k] for k in ("funding", "liquidacoes", "open_interest", "long_short")] == [
         None
     ] * 4
+
+
+def test_totais_completos_trazem_a_cobertura_total() -> None:
+    r = asyncio.run(montar_derivativos(leitor_completo(), "BTCUSDT", AGORA))
+    assert r.liquidacoes is not None
+    assert (r.liquidacoes.h1.janela_s, r.liquidacoes.h1.cobertura_s) == (3600, 3600)
+    assert (r.liquidacoes.h24.janela_s, r.liquidacoes.h24.cobertura_s) == (86400, 86400)
+
+
+def test_coleta_recente_deixa_os_totais_parciais() -> None:
+    lei = leitor_completo()
+    lei.marks = [m for m in lei.marks if m.t > AGORA - H]  # coleta começou há 30 min
+    lei.marks.append(MarkPrice("BTCUSDT", AGORA - 30 * M, 1.0, 1.0, 0.0001, AGORA))
+    r = asyncio.run(montar_derivativos(lei, "BTCUSDT", AGORA))
+    assert r.liquidacoes is not None
+    assert r.liquidacoes.h1.cobertura_s == 30 * 60 < r.liquidacoes.h1.janela_s
+    assert r.liquidacoes.h24.cobertura_s == 30 * 60
+
+
+def test_cache_por_ativo_compartilhado_entre_usuarios_e_expira() -> None:
+    app = preparar(recursos=TODOS)
+    chamadas: list[str] = []
+    lei = leitor_completo(_agora(app))
+    original = lei.mark
+
+    async def contada(simbolo: str):  # type: ignore[no-untyped-def]
+        chamadas.append(simbolo)
+        return await original(simbolo)
+
+    lei.mark = contada  # type: ignore[method-assign]
+    app.servicos.derivativos = lei
+    c1, c2 = app.cliente(), app.cliente()
+    entrar(c1, "ana@exemplo.com", SENHA)
+    entrar_admin(app, c2)
+    assert c1.get("/api/derivativos?simbolo=BTCUSDT").status_code == 200
+    assert c2.get("/api/derivativos?simbolo=BTCUSDT").status_code == 200
+    assert chamadas == ["BTCUSDT"]  # um cálculo para dois usuários
+    c1.get("/api/derivativos?simbolo=ETHUSDT")
+    assert chamadas == ["BTCUSDT", "ETHUSDT"]  # ativo diferente, outra chave
+    app.amb.relogio.avancar(3000)
+    c1.get("/api/derivativos?simbolo=BTCUSDT")
+    assert chamadas.count("BTCUSDT") == 2
+
+
+def test_limite_de_pedidos_por_usuario() -> None:
+    app = preparar(recursos=TODOS)
+    c = app.cliente()
+    entrar(c, "ana@exemplo.com", SENHA)
+    codigos = [c.get("/api/derivativos?simbolo=BTCUSDT").status_code for _ in range(62)]
+    assert codigos[:60] == [200] * 60
+    assert codigos[60:] == [429, 429]

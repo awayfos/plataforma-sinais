@@ -77,6 +77,13 @@ class LeitorDerivativosPg:
             n_short=int(n_short),
         )
 
+    async def inicio_coleta(self, simbolo: str, desde: InstanteMs) -> InstanteMs | None:
+        stmt = select(func.min(mark.c.t)).where(
+            mark.c.simbolo == simbolo, mark.c.t >= para_datetime(desde)
+        )
+        primeiro = (await self._linhas(stmt))[0][0]
+        return de_datetime(primeiro) if primeiro is not None else None
+
     async def oi_ate(self, simbolo: str, ate: InstanteMs) -> OiInstantaneo | None:
         stmt = (
             select(oi)

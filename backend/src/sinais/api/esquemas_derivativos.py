@@ -39,6 +39,10 @@ class TotalLiquidacoes(_Saida):
     short_usd: float
     n_long: int
     n_short: int
+    #: Janela pedida (3600 ou 86400) e quanto dela o coletor cobre de fato (≤ janela_s). Com
+    #: ``cobertura_s < janela_s`` o total é parcial: o coletor começou (ou voltou) depois do início.
+    janela_s: int = 0
+    cobertura_s: int = 0
 
 
 class LiquidacoesFuturos(_Saida):

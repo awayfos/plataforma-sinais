@@ -22,6 +22,8 @@ DIA_MS = 24 * HORA_MS
 LIMITE_MARK_MS = 60_000
 LIMITE_OI_MS = 3 * 60_000
 LIMITE_METRICAS_MS = 15 * 60_000
+#: Folga ao comparar o início da coleta com o início da janela (mark price a cada ~1-2 s).
+FOLGA_COBERTURA_MS = 60_000
 LIMITE_CARIMBO_MS = 30 * 60_000
 #: Distância máxima entre o instante pedido (agora − 1 h / 24 h) e a amostra de OI usada.
 TOLERANCIA_OI_1H_MS = 10 * 60_000
@@ -42,6 +44,10 @@ class LeitorDerivativos(Protocol):
         self, simbolo: str, desde: InstanteMs, ate: InstanteMs
     ) -> d.TotalLiquidacoes:
         """Soma (preço × quantidade) por posição liquidada com ``desde <= t <= ate``."""
+        ...
+
+    async def inicio_coleta(self, simbolo: str, desde: InstanteMs) -> InstanteMs | None:
+        """O primeiro instante com mark price gravado em ``t >= desde`` (a coleta estava viva)."""
         ...
 
     async def oi_ate(self, simbolo: str, ate: InstanteMs) -> OiInstantaneo | None:
@@ -86,6 +92,9 @@ class LeitorDerivativosMemoria:
             long_usd=soma["long"], short_usd=soma["short"], n_long=n["long"], n_short=n["short"]
         )
 
+    async def inicio_coleta(self, simbolo: str, desde: InstanteMs) -> InstanteMs | None:
+        return min((m.t for m in self.marks if m.simbolo == simbolo and m.t >= desde), default=None)
+
     async def oi_ate(self, simbolo: str, ate: InstanteMs) -> OiInstantaneo | None:
         return max(
             (o for o in self.ois if o.simbolo == simbolo and o.t <= ate),
@@ -111,6 +120,24 @@ def _variacao(
     if base is None or base.oi <= 0 or alvo - base.t > tolerancia:
         return None
     return (atual / base.oi - 1.0) * 100.0
+
+
+async def _totais(
+    leitor: LeitorDerivativos, simbolo: str, agora: InstanteMs, janela_ms: int
+) -> d.TotalLiquidacoes:
+    """Totais da janela com a cobertura: completo só se a coleta já estava viva no início."""
+    desde = agora - janela_ms
+    total = await leitor.totais_liquidacoes(simbolo, desde, agora)
+    inicio = await leitor.inicio_coleta(simbolo, desde)
+    if inicio is None:
+        cobertura_ms = 0
+    elif inicio - desde <= FOLGA_COBERTURA_MS:
+        cobertura_ms = janela_ms
+    else:
+        cobertura_ms = max(0, agora - inicio)
+    return total.model_copy(
+        update={"janela_s": janela_ms // 1000, "cobertura_s": cobertura_ms // 1000}
+    )
 
 
 async def montar_derivativos(
@@ -145,8 +172,8 @@ async def montar_derivativos(
                 )
                 for x in itens
             ],
-            h1=await leitor.totais_liquidacoes(simbolo, agora - HORA_MS, agora),
-            h24=await leitor.totais_liquidacoes(simbolo, agora - DIA_MS, agora),
+            h1=await _totais(leitor, simbolo, agora, HORA_MS),
+            h24=await _totais(leitor, simbolo, agora, DIA_MS),
             atualizado_ms=mark.t,
             atualizado_ha_s=_ha_s(agora, mark.t),
         )

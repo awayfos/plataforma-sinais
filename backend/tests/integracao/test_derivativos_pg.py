@@ -66,6 +66,8 @@ def test_leitor_pg_monta_o_mesmo_resultado_do_dubles() -> None:
         assert [x.lado for x in r.liquidacoes.itens] == ["long", "long", "short"]
         assert r.liquidacoes.h1.long_usd == pytest.approx(240_000.0)
         assert r.liquidacoes.h1.n_long == 2 and r.liquidacoes.h1.n_short == 0
+        # A coleta só tem 1 s de mark price: os totais são parciais.
+        assert r.liquidacoes.h1.cobertura_s == 1 and r.liquidacoes.h24.cobertura_s == 1
         assert r.liquidacoes.h24.short_usd == pytest.approx(61_000.0)
         assert r.open_interest is not None
         assert r.open_interest.variacao_1h_pct == pytest.approx((99_000 / 90_000 - 1) * 100)
