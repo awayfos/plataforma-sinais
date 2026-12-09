@@ -13,4 +13,4 @@ set -euo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/comum.sh"
 exigir_env
 dia=${1:-}
-"${COMPOSE[@]}" exec -T coletor_futuros python -m sinais.vantagem.gravar_janela /tmp/janela.json $dia
+"${COMPOSE[@]}" exec -T coletor_futuros python -m sinais.vantagem.gravar_janela /tmp/janela.json ${dia:+"$dia"}
