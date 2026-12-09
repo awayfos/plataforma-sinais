@@ -63,6 +63,7 @@ Documento central para retomar o desenvolvimento sem perder decisões. Atualizad
 - Educação (Fase 12): `docs/superpowers/plans/2026-12-01-educacao.md`, `docs/fases/fase-12-educacao.md`
 - Plataforma: `docs/fases/fase-07-08-10-backend.md` (backend), `docs/fases/fase-09-frontend.md` (frontend), contrato `docs/api/contrato-v1.md`
 - Como rodar localmente: `docs/COMO-RODAR-LOCAL.md`
+- Telegram (Fase 19): guia do cliente `docs/TELEGRAM.md`, registro `docs/fases/fase-19-telegram.md`
 - Modo sombra, diário e risco: plano `docs/superpowers/plans/2026-11-29-sombra-diario-risco.md`, registro `docs/fases/fase-11-sombra-diario.md`
 
 ## Pendências
