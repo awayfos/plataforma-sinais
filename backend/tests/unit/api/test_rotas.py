@@ -448,7 +448,7 @@ def test_camadas_por_tempo_grafico_contrato_e_erros() -> None:
     for tg in ("1m", "1h", "1d"):
         r = c.get(f"/api/camadas?simbolo=BTCUSDT&tg={tg}")
         assert r.status_code == 200, (tg, r.text)
-        assert set(r.json()) == {"pivos", "eventos", "zonas", "regimes"}
+        assert set(r.json()) == {"consolidacoes", "pivos", "eventos", "zonas", "regimes"}
     assert c.get("/api/camadas?simbolo=BTCUSDT&tg=2m").status_code == 422
     assert erro_de(c.get("/api/camadas?simbolo=XRPUSDT&tg=1h"))["codigo"] == "ativo_desconhecido"
     assert erro_de(c.get("/api/camadas?simbolo=ETHUSDT&tg=1h"))["codigo"] == "ativo_nao_incluido"
