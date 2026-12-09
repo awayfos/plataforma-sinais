@@ -56,6 +56,7 @@ def montar_servicos() -> Any:  # pragma: no cover - ligação de I/O
     from sinais.api.velas import GestorVelas
     from sinais.api.ws_canais import Distribuidor
     from sinais.aprender.progresso import ServicoAprender
+    from sinais.persistencia.leitor_derivativos_pg import LeitorDerivativosPg
     from sinais.persistencia.repositorio_educacao_pg import (
         LimitesHistoricoPg,
         RepositorioProgressoPg,
@@ -104,6 +105,7 @@ def montar_servicos() -> Any:  # pragma: no cover - ligação de I/O
         distribuidor=distribuidor,
         velas=velas,
         livro=livro,
+        derivativos=LeitorDerivativosPg(engine),
         tarefas=[
             ("velas", velas.executar),
             ("ticks", fonte_ticks(redis, velas, livro)),
