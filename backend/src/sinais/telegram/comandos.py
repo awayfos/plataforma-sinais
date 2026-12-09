@@ -160,10 +160,19 @@ class Bot:
         else:
             await self._dizer(v.chat_id, t.RETOMADO)
 
+    async def _ativo(self, v: Vinculo) -> bool:
+        """Conta com assinatura ativa (ou admin); senão responde \"assinatura inativa\"."""
+        a = await acesso_de(self._d.contas, v.usuario_id, self._d.agora_ms())
+        if a is None or not a.ativo:
+            await self._dizer(v.chat_id, t.ASSINATURA_INATIVA)
+            return False
+        return True
+
     async def _status(self, v: Vinculo) -> None:
+        if not await self._ativo(v):
+            return
         a = await acesso_de(self._d.contas, v.usuario_id, self._d.agora_ms())
         if a is None:
-            await self._dizer(v.chat_id, t.NAO_CONECTADO)
             return
         ativos = sum(1 for x in await self._d.alertas.listar(v.usuario_id) if x.ativo)
         fim = a.assinatura.fim if a.assinatura else None
@@ -184,6 +193,8 @@ class Bot:
         ] + f" {a.simbolo}"
 
     async def _alertas(self, v: Vinculo, editar_de: None = None) -> None:
+        if not await self._ativo(v):
+            return
         lista = await self._d.alertas.listar(v.usuario_id)
         if not lista:
             await self._dizer(v.chat_id, "Você não tem alertas. Crie no terminal da RAVORA.")
@@ -220,7 +231,7 @@ class Bot:
         agora = self._d.agora_ms()
         a = await acesso_de(self._d.contas, v.usuario_id, agora)
         if a is None or not a.ativo:
-            await self._dizer(v.chat_id, t.SEM_ASSINATURA)
+            await self._dizer(v.chat_id, t.ASSINATURA_INATIVA)
             return
         exp = a.expiracoes(tuple(EXPIRACOES))
         linhas = ["<b>Sinais agora</b> (só estratégias públicas aprovadas)"]
@@ -243,6 +254,8 @@ class Bot:
         await self._dizer(v.chat_id, "\n".join(linhas))
 
     async def _relatorio(self, v: Vinculo) -> None:
+        if not await self._ativo(v):
+            return
         await self._dizer(v.chat_id, await texto_relatorio(self._d.relatorio, v.usuario_id))
 
     async def _prefs(self, v: Vinculo) -> None:

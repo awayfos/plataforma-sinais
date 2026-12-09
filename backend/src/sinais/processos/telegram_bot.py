@@ -69,7 +69,8 @@ async def principal() -> None:  # pragma: no cover - ligação de I/O
     from sinais.telegram.config import carregar_configuracao_telegram
     from sinais.telegram.fila import FilaRedis, Remetente
     from sinais.telegram.ligacao import ServicoLigacao
-    from sinais.telegram.notificacoes import Mercado, Notificador
+    from sinais.telegram.notificacoes import ConferenciaEnvio, Mercado, Notificador
+    from sinais.telegram.partida import identificar
 
     cfg = carregar_configuracao()
     configurar_logs(cfg.nivel_log)
@@ -123,8 +124,19 @@ async def principal() -> None:  # pragma: no cover - ligação de I/O
 
     async with httpx.AsyncClient() as http:
         cli = ClienteTelegram(tg.token, http, tg.api_url)
-        eu = await cli.get_me()
-        usuario_bot = str(eu.get("username", ""))
+
+        async def esperar(segundos: float) -> bool:
+            try:
+                await asyncio.wait_for(parar.wait(), segundos)
+            except TimeoutError:
+                return False
+            return True
+
+        usuario_bot = await identificar(cli, publicar_status, esperar)
+        if usuario_bot is None:  # token inválido (ocioso até parar) ou encerrando
+            await engine.dispose()
+            await redis.aclose()
+            return
         try:
             await cli.definir_comandos(COMANDOS)
             if tg.webhook_url and tg.webhook_segredo:
@@ -146,7 +158,9 @@ async def principal() -> None:  # pragma: no cover - ligação de I/O
             repo, contas, alertas, sinais, fila, mercado, relatorio, simbolos,
             RepositorioNegocioPg(engine),
         )  # fmt: skip
-        remetente = Remetente(fila, cli, notificador.desvincular_chat)
+        remetente = Remetente(
+            fila, cli, notificador.desvincular_chat, ConferenciaEnvio(repo, contas)
+        )
         canal = (
             Canal(repo, fila, tg.canal_id, sinais, mercado, simbolos, cfg_url())
             if tg.canal_id

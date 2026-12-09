@@ -81,7 +81,7 @@ DESVINCULADO = "Conta desconectada. Você não receberá mais mensagens. Para vo
 PAUSADO = "Notificações pausadas. Toque em Retomar quando quiser."
 RETOMADO = "Notificações retomadas."
 LIMITE_COMANDOS = "Muitos comandos em pouco tempo. Aguarde um minuto."
-SEM_ASSINATURA = "Sua assinatura não está ativa. Renove na RAVORA para receber avisos."
+ASSINATURA_INATIVA = "Assinatura inativa. Renove na RAVORA para usar este comando e receber avisos."
 
 
 def status(

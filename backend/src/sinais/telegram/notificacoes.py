@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from sinais.alertas.repositorio import DISPARO_UNICO, Alerta, RepositorioAlertas
+from sinais.contas.modelos import StatusUsuario
 from sinais.contas.repositorio import RepositorioContas
 from sinais.core.dominio import ROTULOS_EXPIRACAO, Direcao
 from sinais.operacoes.liquidacao import ResultadoOperacao
@@ -123,6 +124,25 @@ def avaliar_alerta(a: Alerta, m: Mercado, anterior: float | None) -> list[tuple[
     return saida[:1]
 
 
+class ConferenciaEnvio:
+    """Reconfere, na hora de enviar, o que valia ao enfileirar: vínculo (mesmo chat), conta ativa
+    (não apagada nem anonimizada) e preferência. Itens sem dono (admin, canal, respostas) passam."""
+
+    def __init__(self, repo: RepositorioTelegram, contas: RepositorioContas) -> None:
+        self._repo, self._contas = repo, contas
+
+    async def __call__(self, item: Item) -> bool:
+        if item.usuario_id is None:
+            return True
+        v = await self._repo.vinculo_por_usuario(item.usuario_id)
+        if v is None or v.chat_id != item.chat_id:
+            return False
+        if item.tipo is not None and not v.quer(item.tipo):
+            return False
+        u = await self._contas.usuario_por_id(item.usuario_id)
+        return u is not None and u.status is StatusUsuario.ATIVO
+
+
 class Notificador:
     def __init__(
         self,
@@ -155,7 +175,9 @@ class Notificador:
             quando = fim
         if chave is not None and not await self._repo.registrar_envio(chave, agora):
             return False
-        await self._fila.empurrar(Item(v.chat_id, texto), quando)
+        await self._fila.empurrar(
+            Item(v.chat_id, texto, usuario_id=v.usuario_id, tipo=tipo), quando
+        )
         return True
 
     async def _vinculados(self, agora: int) -> list[tuple[Vinculo, Acesso]]:

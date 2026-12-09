@@ -72,3 +72,24 @@ def test_valores_nao_finitos_geram_json_estrito(saida: io.StringIO) -> None:
     assert obj["rsi"] is None
     assert obj["x"] is None
     assert obj["y"] == [None]
+
+
+def test_token_do_telegram_e_redigido_em_mensagem_campos_e_excecao(saida: io.StringIO) -> None:
+    url = "https://api.telegram.org/bot123456789:AAH-segredo_XYZ/sendMessage"
+    log = obter_logger("httpx")
+    log.warning("HTTP Request: POST %s", url)
+    obter_logger("teste").info("x", extra={"campos": {"url": url}})
+    try:
+        raise RuntimeError(f"falhou {url}")
+    except RuntimeError:
+        obter_logger("teste").exception("erro")
+    texto = saida.getvalue()
+    assert "AAH-segredo_XYZ" not in texto and "123456789:" not in texto
+    assert texto.count("bot***") >= 4
+
+
+def test_httpx_e_httpcore_ficam_em_warning(saida: io.StringIO) -> None:
+    for nome in ("httpx", "httpcore"):
+        assert logging.getLogger(nome).level == logging.WARNING
+    logging.getLogger("httpx").info("HTTP Request: POST https://api.telegram.org/bot1:AA/x")
+    assert "bot1" not in saida.getvalue()

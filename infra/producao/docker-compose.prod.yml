@@ -48,10 +48,6 @@ x-backend: &backend
     SINAIS_SMTP_SEGURANCA: ${SINAIS_SMTP_SEGURANCA:-starttls}
     SINAIS_MP_ACCESS_TOKEN: ${SINAIS_MP_ACCESS_TOKEN:-}
     SINAIS_MP_WEBHOOK_SEGREDO: ${SINAIS_MP_WEBHOOK_SEGREDO:-}
-    SINAIS_TELEGRAM_TOKEN: ${SINAIS_TELEGRAM_TOKEN:-}
-    SINAIS_TELEGRAM_CANAL_ID: ${SINAIS_TELEGRAM_CANAL_ID:-}
-    SINAIS_TELEGRAM_ADMIN_CHAT_ID: ${SINAIS_TELEGRAM_ADMIN_CHAT_ID:-}
-    SINAIS_TELEGRAM_WEBHOOK_URL: ${SINAIS_TELEGRAM_WEBHOOK_URL:-}
     SINAIS_TELEGRAM_WEBHOOK_SEGREDO: ${SINAIS_TELEGRAM_WEBHOOK_SEGREDO:-}
     SINAIS_BACKUP_STATUS: /backups/ultimo.json
     SINAIS_VERSAO: ${SINAIS_VERSAO:-desconhecida}
@@ -178,6 +174,13 @@ services:
   # Bot do Telegram (Fase 19): desligado (só publica "inativo") sem SINAIS_TELEGRAM_TOKEN.
   telegram_bot:
     <<: *backend
+    environment:
+      <<: *ambiente_backend
+      # O token e os ids ficam só neste serviço; a API só recebe o segredo do webhook.
+      SINAIS_TELEGRAM_TOKEN: ${SINAIS_TELEGRAM_TOKEN:-}
+      SINAIS_TELEGRAM_CANAL_ID: ${SINAIS_TELEGRAM_CANAL_ID:-}
+      SINAIS_TELEGRAM_ADMIN_CHAT_ID: ${SINAIS_TELEGRAM_ADMIN_CHAT_ID:-}
+      SINAIS_TELEGRAM_WEBHOOK_URL: ${SINAIS_TELEGRAM_WEBHOOK_URL:-}
     depends_on:
       migracoes:
         condition: service_completed_successfully

@@ -28,6 +28,10 @@ AVISO_DESLIGADO = (
     "SINAIS_TELEGRAM_CANAL_ID) no .env e reinicie o serviço telegram_bot. "
     "Veja docs/TELEGRAM.md."
 )
+AVISO_BOT_RECUSADO = (
+    "O token do Telegram é inválido (SINAIS_TELEGRAM_TOKEN). Gere outro no @BotFather "
+    "(/revoke), atualize o .env e reinicie o serviço telegram_bot."
+)
 AVISO_PARADO = "O serviço telegram_bot não respondeu: está parado ou fora do ar."
 MAX_LIGACOES_POR_HORA = 5
 _TELEFONE = re.compile(r"\D")
@@ -73,7 +77,8 @@ class ServicoTelegramApi:
             return {"ativo": False, "aviso": AVISO_PARADO, "modo": None, "bot": self._usuario_bot,
                     "canal_configurado": False, "admin_configurado": False}  # fmt: skip
         if not s.get("ativo"):
-            return {"ativo": False, "aviso": AVISO_DESLIGADO, "modo": None, "bot": None,
+            aviso = AVISO_BOT_RECUSADO if s.get("erro") == "token_invalido" else AVISO_DESLIGADO
+            return {"ativo": False, "aviso": aviso, "modo": None, "bot": None,
                     "canal_configurado": False, "admin_configurado": False}  # fmt: skip
         return {"ativo": True, "aviso": None, "modo": s.get("modo"), "bot": s.get("bot") or self._usuario_bot,
                 "canal_configurado": bool(s.get("canal")), "admin_configurado": bool(s.get("admin"))}  # fmt: skip

@@ -18,6 +18,7 @@ from sinais.telegram.cliente import ClienteTelegram, ErroRede, ErroTelegram
 _log = obter_logger(__name__)
 LIMITE_GLOBAL_POR_S = 25  # margem sobre os ~30/s do Telegram
 MAX_TENTATIVAS = 6
+MAX_429 = 20  # mesma mensagem barrada pelo limite do Telegram: desiste depois disso
 CHAVE_FILA = "telegram:fila"
 CHAVE_MORTAS = "telegram:mortas"
 CHAVE_PAUSA = "telegram:pausa"
@@ -31,6 +32,10 @@ class Item:
     texto: str
     teclado: Teclado | None = None
     tentativas: int = 0
+    # Mensagens de usuário levam dono e tipo: o envio reconfere vínculo, conta e preferência.
+    usuario_id: int | None = None
+    tipo: str | None = None
+    limitacoes: int = 0
     id: str = field(default_factory=lambda: secrets.token_hex(6))
 
     def serializar(self) -> str:
@@ -158,13 +163,18 @@ def backoff_ms(tentativas: int) -> int:
 
 
 type AoBloquear = Callable[[int], Awaitable[None]]
+type Conferencia = Callable[[Item], Awaitable[bool]]
 
 
 class Remetente:
     def __init__(
-        self, fila: Fila, cliente: ClienteTelegram, ao_bloquear: AoBloquear | None = None
+        self,
+        fila: Fila,
+        cliente: ClienteTelegram,
+        ao_bloquear: AoBloquear | None = None,
+        conferir: Conferencia | None = None,
     ) -> None:
-        self._fila, self._cli, self._bloq = fila, cliente, ao_bloquear
+        self._fila, self._cli, self._bloq, self._conferir = fila, cliente, ao_bloquear, conferir
 
     async def rodada(self, agora_ms: int) -> int:
         """Envia o que está devido respeitando os limites; devolve quantas mensagens saíram."""
@@ -179,6 +189,9 @@ class Remetente:
                 break
             if not await self._fila.reservar_chat(item.chat_id, agora_ms):
                 await self._fila.empurrar(item, agora_ms + 1000)
+                continue
+            if self._conferir is not None and not await self._conferir(item):
+                await self._fila.morta(item, "descartada: vínculo, conta ou preferência mudou")
                 continue
             if await self._enviar(item, agora_ms):
                 enviados += 1
@@ -196,7 +209,12 @@ class Remetente:
             if e.codigo == 429:
                 espera = (e.retry_apos or 1) * 1000
                 await self._fila.pausar(agora_ms + espera)
-                await self._fila.empurrar(item, agora_ms + espera)
+                item.limitacoes += 1
+                if item.limitacoes >= MAX_429:
+                    _log.error("telegram.429_desistiu", extra={"campos": {"item": item.id}})
+                    await self._fila.morta(item, "desistiu: 429 repetido")
+                else:
+                    await self._fila.empurrar(item, agora_ms + espera)
             elif e.codigo in (400, 403, 404):
                 _log.warning("telegram.envio_recusado", extra={"campos": {"codigo": e.codigo}})
                 await self._fila.morta(item, f"{e.codigo} {e.descricao}")
