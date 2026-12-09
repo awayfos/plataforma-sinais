@@ -74,8 +74,10 @@ class _Prep:
 
 
 def _caixa_ate(a: _Prep, j: int) -> tuple[int, float, float] | None:
-    """(início, topo, base) da maior caixa terminada em ``j`` que cumpre altura e toques. A altura só
-    cresce ao recuar o início (busca binária); depois avança o início até haver os toques."""
+    """(início, topo, base) da maior caixa terminada em ``j`` com altura e toques exigidos.
+
+    A altura só cresce ao recuar o início (busca binária); depois avança o início até haver os
+    toques."""
     p = a.p
     ref = a.atr[j]
     if j < 0 or not np.isfinite(ref) or ref <= 0:
