@@ -137,4 +137,44 @@ describe("PainelAnalise", () => {
     expect(screen.getByTestId("leitura-contra")).toHaveTextContent("CHoCH de alta");
     expect(screen.queryByText(/COMPRA|VENDA/)).toBeNull();
   });
+
+  it("mostra o alinhamento com o 4h/1D e a marca de contra a tendência maior", () => {
+    const leitura = {
+      vies: "comprador" as const,
+      forca: "fraco" as const,
+      contexto: "tendencia" as const,
+      pontuacao: 0.2,
+      pontos_a_favor: [],
+      pontos_contra: ["Leitura contra a tendência maior (4h/1D em baixa)"],
+      o_que_esperar: "Viés comprador em tendência",
+      nivel_de_confianca_da_leitura: "baixa" as const,
+      sinais_concordantes: 2,
+      sinais_considerados: 3,
+      aviso: "Leitura descritiva — não é sinal",
+      alinhamento: "contra" as const,
+      contra_tendencia_maior: true,
+    };
+    render(<PainelAnalise analise={{ ...analiseTeste, leitura }} modo="essencial" aberto />);
+    expect(screen.getByTestId("leitura-alinhamento")).toHaveTextContent("Tendência maior (4h/1D): contra");
+    expect(screen.getByTestId("leitura-alinhamento")).toHaveTextContent("leitura contra a tendência maior");
+  });
+
+  it("sem alinhamento (servidor antigo ou sem 4h/1D) não mostra a linha", () => {
+    const leitura = {
+      vies: "neutro" as const,
+      forca: "fraco" as const,
+      contexto: "lateral" as const,
+      pontuacao: 0,
+      pontos_a_favor: [],
+      pontos_contra: [],
+      o_que_esperar: "Sinais em conflito",
+      nivel_de_confianca_da_leitura: "baixa" as const,
+      sinais_concordantes: 0,
+      sinais_considerados: 0,
+      aviso: "Leitura descritiva — não é sinal",
+      alinhamento: null,
+    };
+    render(<PainelAnalise analise={{ ...analiseTeste, leitura }} modo="essencial" aberto />);
+    expect(screen.queryByTestId("leitura-alinhamento")).toBeNull();
+  });
 });

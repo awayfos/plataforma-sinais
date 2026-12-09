@@ -46,6 +46,8 @@ export interface ConsolidacaoAnalise {
   base: number;
   t_inicio: number;
   status: "ativa" | "rompida";
+  /** Instante do rompimento: a caixa rompida é desenhada só até aqui. */
+  t_rompimento?: number | null;
 }
 export interface CamadasAnalise {
   consolidacoes?: ConsolidacaoAnalise[];
@@ -245,7 +247,7 @@ export function elementosCamadas(c: CamadasAnalise | null | undefined, v: Visibi
       const ya = conv.y(k.topo);
       const yb = conv.y(k.base);
       if (ya === null || yb === null) continue;
-      saida.push({ tipo: "caixa", camada: "consolidacao", x0: Math.max(0, conv.x(k.t_inicio) ?? 0), x1: conv.largura, y0: Math.min(ya, yb), y1: Math.max(ya, yb), status: k.status });
+      saida.push({ tipo: "caixa", camada: "consolidacao", x0: Math.max(0, conv.x(k.t_inicio) ?? 0), x1: k.status === "rompida" && k.t_rompimento != null ? (conv.x(k.t_rompimento) ?? conv.largura) : conv.largura, y0: Math.min(ya, yb), y1: Math.max(ya, yb), status: k.status });
     }
   }
   return [...saida, ...evitarColisoes(tags)];

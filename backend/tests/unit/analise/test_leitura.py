@@ -220,3 +220,68 @@ def test_nenhum_numero_inventado(a: e.Analise) -> None:
     for t in textos:
         for n in _numeros(t):
             assert round(n, 2) in permitidos, f"{n} em {t!r} não vem da entrada"
+
+
+# ------------------------------------------------- hierarquia top-down (4h/1D → 1h/15m → 5m/1m)
+def _alta_forte(**sobre: Any) -> e.Analise:
+    return _analise(
+        tendencia={"1m": 1, "5m": 1, "15m": 1, "1h": 1},
+        forca_tendencia=30.0,
+        volume=e.VolumeAnalise(relativo=1.2, pressao_compradora=0.4),
+        **sobre,
+    )
+
+
+def _ctx(vies: str, pont: float) -> e.ContextoMaior:
+    return e.ContextoMaior(vies=vies, pontuacao=pont)  # type: ignore[arg-type]
+
+
+def test_sem_contexto_maior_a_leitura_nao_muda_e_alinhamento_e_nulo() -> None:
+    r = ler(_alta_forte())
+    assert r.alinhamento is None and r.contra_tendencia_maior is False
+    assert r.vies == "comprador"
+
+
+def test_a_favor_do_4h_1d_nao_infla_a_pontuacao() -> None:
+    sem = ler(_alta_forte())
+    com = ler(_alta_forte(contexto_maior=_ctx("alta", 1.0)))
+    assert com.alinhamento == "a_favor" and not com.contra_tendencia_maior
+    assert com.pontuacao == sem.pontuacao
+    assert any("4h/1D" in p for p in com.pontos_a_favor)
+
+
+def test_contra_o_4h_1d_so_sinaliza_e_nao_altera_a_pontuacao() -> None:
+    sem = ler(_alta_forte())
+    for vies, pont in (("baixa", -1.0), ("alta", 1.0), ("neutro", 0.0), ("sem_dados", 0.0)):
+        com = ler(_alta_forte(contexto_maior=_ctx(vies, pont)))
+        assert com.pontuacao == sem.pontuacao
+        assert com.vies == sem.vies and com.forca == sem.forca
+        assert com.nivel_de_confianca_da_leitura == sem.nivel_de_confianca_da_leitura
+    contra = ler(_alta_forte(contexto_maior=_ctx("baixa", -1.0)))
+    assert contra.alinhamento == "contra" and contra.contra_tendencia_maior
+    assert any("contra a tendência maior" in p for p in contra.pontos_contra)
+    assert not any("peso" in p for p in contra.pontos_contra)
+
+
+def test_4h_1d_neutro_ou_sem_dados() -> None:
+    neutro = ler(_alta_forte(contexto_maior=_ctx("neutro", 0.0)))
+    assert neutro.alinhamento == "neutro" and not neutro.contra_tendencia_maior
+    sem_dados = ler(_alta_forte(contexto_maior=_ctx("sem_dados", 0.0)))
+    assert sem_dados.alinhamento is None
+
+
+def test_leitura_neutra_tem_alinhamento_neutro() -> None:
+    r = ler(_analise(contexto_maior=_ctx("alta", 1.0)))
+    assert r.vies == "neutro" and r.alinhamento == "neutro"
+
+
+def test_pullback_aparece_como_ponto_descritivo_sem_probabilidade() -> None:
+    pb = e.PullbackAnalise(
+        tempo="15m", direcao="alta", t_inicio=1, t_fim=2, preco_inicio=1.0, preco_fim=2.0,
+        tamanho_atr=4.0, retracao=0.38, retracao_max=0.4, fib_proxima=0.382, fib_distancia=0.0,
+        estado="em_pullback", rotulo="pullback 38% de alta", alinhamento="a_favor",
+    )  # fmt: skip
+    r = ler(_alta_forte(contexto_maior=_ctx("alta", 1.0), pullbacks=[pb]))
+    textos = " ".join(r.pontos_a_favor + r.pontos_contra)
+    assert "pullback 38% de alta" in textos.lower() and "15m" in textos
+    assert "%" not in textos.replace("38%", "").replace("38,2%", "")

@@ -403,7 +403,7 @@ def test_falha_no_calculo_depois_de_ler_o_banco_nao_pula_a_nova_tentativa() -> N
                 raise RuntimeError("falha passageira")
             return original(simbolo, velas_)
 
-        motor.calcular = calcular_instavel  # type: ignore[method-assign]
+        motor.calcular = calcular_instavel  # type: ignore[method-assign,assignment]
         ev = evento_candle_fechado(velas[400])
         r = await motor.processar_entradas([("1-0", ev)])
         assert (r.publicadas, r.falhas) == (0, ["1-0"])
@@ -516,3 +516,126 @@ def test_falha_do_detector_nao_derruba_a_analise() -> None:
         assert "situacoes" not in pub.publicados[0][1]
 
     asyncio.run(caso())
+
+
+# ------------------------------------------- contexto 4h/1D, pullbacks e consolidação no motor
+def _velas_tendencia(n: int) -> list[Candle]:
+    """Alta contínua com ondas (n minutos terminando num múltiplo de 4 h, para fechar blocos)."""
+    from ..analise.sinteticos import quadro
+
+    t0 = (T0 // (240 * M)) * 240 * M
+    c = 1000 + 0.02 * np.arange(n) + 3 * np.sin(np.arange(n) / 40)
+    df = quadro(c.tolist(), amplitude=0.6, t0=t0)
+    return [vela(i, df) for i in range(n)]
+
+
+def test_calcular_traz_contexto_maior_pullbacks_e_consolidacoes() -> None:
+    velas = _velas_tendencia(18_000)
+    motor = MotorAnalise(["BTCUSDT"], RepositorioCandlesMemoria(), ArmazemAnalisesMemoria(),
+                         PublicadorMemoria())  # fmt: skip
+    a = motor.calcular("BTCUSDT", velas)
+    assert a is not None and a.contexto_maior is not None
+    assert a.contexto_maior.h4 is not None and a.contexto_maior.h4.candles >= 60
+    assert a.contexto_maior.vies in ("alta", "baixa", "neutro", "sem_dados")
+    assert a.leitura is not None and a.leitura.alinhamento in (None, "a_favor", "contra", "neutro")
+    assert a.camadas is not None
+    assert all(c.tipo == "consolidacao" for c in a.camadas.consolidacoes)
+    assert all(p.tempo in ("1m", "5m", "15m") for p in a.pullbacks)
+    json.loads(a.model_dump_json())  # serializa
+
+
+def test_calcular_usa_agregados_do_timescaledb_quando_fornecidos() -> None:
+    from ..analise.test_mtf import serie_4h
+
+    velas = _velas_tendencia(600)
+    motor = MotorAnalise(["BTCUSDT"], RepositorioCandlesMemoria(), ArmazemAnalisesMemoria(),
+                         PublicadorMemoria())  # fmt: skip
+    longo = serie_4h(+3.0, n=200)
+    longo.index = pd.Index(longo.index.to_numpy() - 200 * 240 * M, name="abertura")  # passado
+    a = motor.calcular("BTCUSDT", velas, {"4h": longo, "1d": longo.iloc[::6]})
+    assert a is not None and a.contexto_maior is not None
+    assert a.contexto_maior.h4 is not None and a.contexto_maior.h4.candles == len(longo)
+    # só 600 minutos de 1m: sem os agregados não haveria 4h suficiente
+    sem = motor.calcular("BTCUSDT", velas)
+    assert sem is not None and sem.contexto_maior is not None
+    assert sem.contexto_maior.vies == "sem_dados"
+
+
+def test_motor_busca_agregados_pelo_provedor_antes_de_calcular() -> None:
+    from ..analise.test_mtf import serie_4h
+
+    async def caso() -> None:
+        repo, velas, _ = await preparar()
+        chamadas: list[tuple[str, int]] = []
+
+        async def maiores(simbolo: str, agora: int) -> dict[str, pd.DataFrame]:
+            chamadas.append((simbolo, agora))
+            return {"4h": serie_4h(+3.0, n=100)}  # no futuro: fica de fora (só fechados)
+
+        motor = MotorAnalise(["BTCUSDT"], repo, ArmazemAnalisesMemoria(), PublicadorMemoria(),
+                             janela_min=300, maiores=maiores)  # fmt: skip
+        await motor.carregar(velas[399].fechamento_ms)
+        await repo.inserir([velas[400]])
+        assert await motor.processar_lote([evento_candle_fechado(velas[400])]) == 1
+        assert chamadas == [("BTCUSDT", velas[400].fechamento_ms)]
+
+    asyncio.run(caso())
+
+
+def test_provedor_de_agregados_usa_so_blocos_completos_de_4h_e_1d() -> None:
+    from sinais.persistencia.consultas_mercado import ConsultasMercadoMemoria
+    from sinais.processos.motor_analise import provedor_agregados
+
+    async def caso() -> None:
+        n = 3 * 1440 + 100  # 3 dias e um pouco, alinhados ao início de um dia
+        t0 = (T0 // (1440 * M)) * 1440 * M
+        from ..analise.sinteticos import quadro
+
+        df = quadro((1000 + 0.01 * np.arange(n)).tolist(), amplitude=0.5, t0=t0)
+        repo = RepositorioCandlesMemoria()
+        await repo.inserir([vela(i, df) for i in range(n)])
+        agora = t0 + n * M
+        quadros = await provedor_agregados(ConsultasMercadoMemoria(repo))("BTCUSDT", agora)
+        assert len(quadros["1d"]) == 3  # o dia em formação fica de fora
+        assert len(quadros["4h"]) == n // 240  # 18 blocos completos de 4 h (o 19º está pela metade)
+        assert int(quadros["4h"].index[-1]) + 240 * M <= agora
+
+    asyncio.run(caso())
+
+
+def test_agregados_com_lacuna_geram_aviso_e_flag_incompleto(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    import logging
+
+    from ..analise.test_mtf import serie_4h
+
+    velas = _velas_tendencia(600)
+    motor = MotorAnalise(["BTCUSDT"], RepositorioCandlesMemoria(), ArmazemAnalisesMemoria(),
+                         PublicadorMemoria())  # fmt: skip
+    longo = serie_4h(+3.0, n=200)
+    longo.index = pd.Index(longo.index.to_numpy() - 200 * 240 * M, name="abertura")
+    furado = longo.drop(longo.index[100])
+    with caplog.at_level(logging.WARNING):
+        a = motor.calcular("BTCUSDT", velas, {"4h": furado})
+    assert a is not None and a.contexto_maior is not None and a.contexto_maior.incompleto
+    assert any("lacuna" in r.getMessage() or "lacuna" in str(r.__dict__) for r in caplog.records)
+
+
+def test_estruturas_menores_fatiam_o_1m_antes_de_agregar(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sinais.features.snapshot import agregar_quadro as original
+    from sinais.processos import motor_analise as ma
+
+    from ..analise.sinteticos import quadro
+
+    chamadas: list[int] = []
+
+    def espia(q: pd.DataFrame, tg: object) -> pd.DataFrame:
+        chamadas.append(len(q))
+        return original(q, tg)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(ma, "agregar_quadro", espia)
+    ma.estruturas_menores(quadro((1000 + np.arange(18_000) * 0.01).tolist()), "neutro")
+    assert chamadas and max(chamadas) <= 4_600  # 15m: 300 candles; nunca as 18 mil linhas

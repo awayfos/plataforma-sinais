@@ -210,6 +210,16 @@
               }
             ]
           },
+          "contexto_maior": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContextoMaior"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "estrutura": {
             "$ref": "#/components/schemas/Estrutura"
           },
@@ -247,6 +257,13 @@
           },
           "price_action": {
             "$ref": "#/components/schemas/PriceAction"
+          },
+          "pullbacks": {
+            "items": {
+              "$ref": "#/components/schemas/PullbackAnalise"
+            },
+            "title": "Pullbacks",
+            "type": "array"
           },
           "regioes": {
             "$ref": "#/components/schemas/Regioes"
@@ -702,6 +719,13 @@
       "Camadas": {
         "description": "Dados para as camadas do gráfico (HUD); listas curtas, ordenadas no tempo.",
         "properties": {
+          "consolidacoes": {
+            "items": {
+              "$ref": "#/components/schemas/ConsolidacaoCamada"
+            },
+            "title": "Consolidacoes",
+            "type": "array"
+          },
           "eventos": {
             "items": {
               "$ref": "#/components/schemas/EventoCamada"
@@ -862,6 +886,117 @@
         "title": "ConfigPublica",
         "type": "object"
       },
+      "ConsolidacaoCamada": {
+        "description": "Caixa de consolidação (``analise.consolidacao``). Os cinco primeiros campos são o formato\nque o frontend do gráfico já espera (``ConsolidacaoAnalise``); o resto é descritivo.",
+        "properties": {
+          "base": {
+            "title": "Base",
+            "type": "number"
+          },
+          "comprimida": {
+            "title": "Comprimida",
+            "type": "boolean"
+          },
+          "contracao_atr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contracao Atr"
+          },
+          "duracao_candles": {
+            "title": "Duracao Candles",
+            "type": "integer"
+          },
+          "largura_atr": {
+            "title": "Largura Atr",
+            "type": "number"
+          },
+          "rompimento": {
+            "anyOf": [
+              {
+                "enum": [
+                  "alta",
+                  "baixa"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rompimento"
+          },
+          "status": {
+            "enum": [
+              "ativa",
+              "rompida"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "t_inicio": {
+            "title": "T Inicio",
+            "type": "integer"
+          },
+          "t_rompimento": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T Rompimento"
+          },
+          "tempo": {
+            "enum": [
+              "5m",
+              "15m"
+            ],
+            "title": "Tempo",
+            "type": "string"
+          },
+          "tipo": {
+            "const": "consolidacao",
+            "default": "consolidacao",
+            "title": "Tipo",
+            "type": "string"
+          },
+          "topo": {
+            "title": "Topo",
+            "type": "number"
+          },
+          "toques_base": {
+            "title": "Toques Base",
+            "type": "integer"
+          },
+          "toques_topo": {
+            "title": "Toques Topo",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "topo",
+          "base",
+          "t_inicio",
+          "status",
+          "tempo",
+          "duracao_candles",
+          "toques_topo",
+          "toques_base",
+          "largura_atr",
+          "contracao_atr",
+          "comprimida"
+        ],
+        "title": "ConsolidacaoCamada",
+        "type": "object"
+      },
       "ContagemStatus": {
         "properties": {
           "n": {
@@ -953,6 +1088,61 @@
           "revogado_em"
         ],
         "title": "ContatoMensagensSaida",
+        "type": "object"
+      },
+      "ContextoMaior": {
+        "description": "Viés descritivo do 4h/1D (``analise.mtf``). Não é probabilidade nem sinal.",
+        "properties": {
+          "aviso": {
+            "default": "Contexto descritivo (4h/1D) — não é sinal",
+            "title": "Aviso",
+            "type": "string"
+          },
+          "d1": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ViesMaiorTempo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "h4": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ViesMaiorTempo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "incompleto": {
+            "default": false,
+            "title": "Incompleto",
+            "type": "boolean"
+          },
+          "pontuacao": {
+            "title": "Pontuacao",
+            "type": "number"
+          },
+          "vies": {
+            "enum": [
+              "alta",
+              "baixa",
+              "neutro",
+              "sem_dados"
+            ],
+            "title": "Vies",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vies",
+          "pontuacao"
+        ],
+        "title": "ContextoMaior",
         "type": "object"
       },
       "CorpoErro": {
@@ -2091,6 +2281,22 @@
       "Leitura": {
         "description": "Síntese descritiva da ``Analise`` (``sinais.analise.leitura``). Não é sinal nem\nprobabilidade: o nível de confiança mede só a concordância dos sinais da própria leitura.",
         "properties": {
+          "alinhamento": {
+            "anyOf": [
+              {
+                "enum": [
+                  "a_favor",
+                  "contra",
+                  "neutro"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alinhamento"
+          },
           "aviso": {
             "title": "Aviso",
             "type": "string"
@@ -2104,6 +2310,11 @@
             ],
             "title": "Contexto",
             "type": "string"
+          },
+          "contra_tendencia_maior": {
+            "default": false,
+            "title": "Contra Tendencia Maior",
+            "type": "boolean"
           },
           "forca": {
             "enum": [
@@ -4442,6 +4653,122 @@
         "title": "ProgressoAula",
         "type": "object"
       },
+      "PullbackAnalise": {
+        "description": "Recuo dentro de uma perna de impulso (``analise.pullback``). Descritivo, não é sinal.",
+        "properties": {
+          "alinhamento": {
+            "anyOf": [
+              {
+                "enum": [
+                  "a_favor",
+                  "contra",
+                  "neutro"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alinhamento"
+          },
+          "direcao": {
+            "enum": [
+              "alta",
+              "baixa"
+            ],
+            "title": "Direcao",
+            "type": "string"
+          },
+          "estado": {
+            "enum": [
+              "impulso",
+              "em_pullback",
+              "gatilho",
+              "retomou"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "fib_distancia": {
+            "title": "Fib Distancia",
+            "type": "number"
+          },
+          "fib_proxima": {
+            "title": "Fib Proxima",
+            "type": "number"
+          },
+          "preco_fim": {
+            "title": "Preco Fim",
+            "type": "number"
+          },
+          "preco_inicio": {
+            "title": "Preco Inicio",
+            "type": "number"
+          },
+          "retracao": {
+            "title": "Retracao",
+            "type": "number"
+          },
+          "retracao_max": {
+            "title": "Retracao Max",
+            "type": "number"
+          },
+          "rotulo": {
+            "title": "Rotulo",
+            "type": "string"
+          },
+          "t_fim": {
+            "title": "T Fim",
+            "type": "integer"
+          },
+          "t_gatilho": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T Gatilho"
+          },
+          "t_inicio": {
+            "title": "T Inicio",
+            "type": "integer"
+          },
+          "tamanho_atr": {
+            "title": "Tamanho Atr",
+            "type": "number"
+          },
+          "tempo": {
+            "enum": [
+              "1m",
+              "5m",
+              "15m"
+            ],
+            "title": "Tempo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tempo",
+          "direcao",
+          "t_inicio",
+          "t_fim",
+          "preco_inicio",
+          "preco_fim",
+          "tamanho_atr",
+          "retracao",
+          "retracao_max",
+          "fib_proxima",
+          "fib_distancia",
+          "estado",
+          "rotulo"
+        ],
+        "title": "PullbackAnalise",
+        "type": "object"
+      },
       "RazaoIA": {
         "properties": {
           "contribuicao": {
@@ -6168,6 +6495,70 @@
           "criado_em"
         ],
         "title": "UsuarioAdmin",
+        "type": "object"
+      },
+      "ViesMaiorTempo": {
+        "properties": {
+          "candles": {
+            "title": "Candles",
+            "type": "integer"
+          },
+          "estrutura": {
+            "enum": [
+              -1,
+              0,
+              1
+            ],
+            "title": "Estrutura",
+            "type": "integer"
+          },
+          "inclinacao_atr": {
+            "title": "Inclinacao Atr",
+            "type": "number"
+          },
+          "medias": {
+            "enum": [
+              -1,
+              0,
+              1
+            ],
+            "title": "Medias",
+            "type": "integer"
+          },
+          "tempo": {
+            "enum": [
+              "4h",
+              "1d"
+            ],
+            "title": "Tempo",
+            "type": "string"
+          },
+          "vies": {
+            "anyOf": [
+              {
+                "enum": [
+                  "alta",
+                  "baixa",
+                  "neutro"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vies"
+          }
+        },
+        "required": [
+          "tempo",
+          "vies",
+          "estrutura",
+          "medias",
+          "inclinacao_atr",
+          "candles"
+        ],
+        "title": "ViesMaiorTempo",
         "type": "object"
       },
       "VolumeAnalise": {

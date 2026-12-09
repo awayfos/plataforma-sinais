@@ -99,6 +99,12 @@ const ROTULO_CONFIANCA: Record<Leitura["nivel_de_confianca_da_leitura"], string>
   alta: "alta",
 };
 
+const ROTULO_ALINHAMENTO: Record<NonNullable<Leitura["alinhamento"]>, string> = {
+  a_favor: "a favor",
+  contra: "contra",
+  neutro: "neutro",
+};
+
 /** Leitura da IA: síntese descritiva no topo do painel. Nunca é sinal: sem COMPRA/VENDA nem probabilidade. */
 export function LeituraIA({ leitura }: { leitura: Leitura }) {
   return (
@@ -118,6 +124,12 @@ export function LeituraIA({ leitura }: { leitura: Leitura }) {
           {ROTULO_CONTEXTO[leitura.contexto]}
         </span>
       </p>
+      {leitura.alinhamento && (
+        <p className="mt-1 text-[11px] text-apagado" data-testid="leitura-alinhamento">
+          Tendência maior (4h/1D): {ROTULO_ALINHAMENTO[leitura.alinhamento]}
+          {leitura.contra_tendencia_maior ? " — leitura contra a tendência maior" : ""}
+        </p>
+      )}
       <p className="mt-1 text-[11px] text-apagado" data-testid="leitura-confianca">
         Concordância dos sinais: {ROTULO_CONFIANCA[leitura.nivel_de_confianca_da_leitura]} ({leitura.sinais_concordantes} de{" "}
         {leitura.sinais_considerados}). Não é probabilidade de acerto.

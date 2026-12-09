@@ -26,21 +26,29 @@ from typing import Any
 import pandas as pd
 
 from sinais.analise.camadas import montar_camadas
+from sinais.analise.consolidacao import ConsolidacaoDet, detectar_consolidacao
 from sinais.analise.leitura import faixa_de, fase_price_action, ler
+from sinais.analise.mtf import ContextoMaiorDet, ViesTempo, alinhamento_de, contexto_maior
+from sinais.analise.pullback import PullbackDet, detectar_pullback
 from sinais.analise.quadro import para_quadro
 from sinais.api.esquemas import (
     Analise,
     Camadas,
+    ConsolidacaoCamada,
+    ContextoMaior,
     Estrutura,
     EventoEstrutura,
     Indicadores,
     PriceAction,
+    PullbackAnalise,
     Regiao,
     Regioes,
     TempoTendencia,
+    ViesMaiorTempo,
     VolumeAnalise,
     decimal_texto,
 )
+from sinais.core.dominio import TempoGrafico
 from sinais.dados.modelos import Candle, IntervaloColeta
 from sinais.eventos.contratos import (
     STREAM_ANALISE_ATUALIZADA,
@@ -48,7 +56,7 @@ from sinais.eventos.contratos import (
     Publicador,
     evento_analise_atualizada,
 )
-from sinais.features.snapshot import JANELA_AO_VIVO_1M, montar_snapshot
+from sinais.features.snapshot import JANELA_AO_VIVO_1M, agregar_quadro, montar_snapshot
 from sinais.logs import obter_logger
 from sinais.persistencia.analises import CHAVE_SITUACOES, ArmazemAnalises
 from sinais.persistencia.repositorio import RepositorioCandles
@@ -117,6 +125,8 @@ def montar_analise(
     preco: str,
     casas_preco: int = 2,
     camadas: Camadas | None = None,
+    contexto_maior: ContextoMaior | None = None,
+    pullbacks: Sequence[PullbackAnalise] = (),
 ) -> Analise:
     """``Analise`` do contrato a partir da última linha do snapshot fs-1.
 
@@ -192,6 +202,8 @@ def montar_analise(
         ),
         resumo=[],
         camadas=camadas,
+        contexto_maior=contexto_maior,
+        pullbacks=list(pullbacks),
     )
     analise = analise.model_copy(
         update={
@@ -203,6 +215,118 @@ def montar_analise(
     sem_dados = [rotulo for rotulo, col in _TENDENCIAS if not math.isfinite(campo(col))]
     resumida = analise.model_copy(update={"resumo": montar_resumo(analise, sem_dados)})
     return resumida.model_copy(update={"leitura": ler(resumida)})
+
+
+# --------------------------------------------- contexto maior, pullback e consolidação (API)
+_QUADROS_MENORES: tuple[tuple[str, TempoGrafico | None, int], ...] = (
+    ("1m", None, 600),
+    ("5m", TempoGrafico.M5, 400),
+    ("15m", TempoGrafico.M15, 300),
+)
+_NOME_VIES = {1: "alta", -1: "baixa", 0: "neutro"}
+
+
+def _vies_api(v: ViesTempo | None) -> ViesMaiorTempo | None:
+    if v is None:
+        return None
+    return ViesMaiorTempo(
+        tempo=v.tempo,  # type: ignore[arg-type]
+        vies=None if v.vies is None else _NOME_VIES[v.vies],  # type: ignore[arg-type]
+        estrutura=v.estrutura,  # type: ignore[arg-type]
+        medias=v.medias,  # type: ignore[arg-type]
+        inclinacao_atr=v.inclinacao_atr,
+        candles=v.candles,
+    )
+
+
+def contexto_api(c: ContextoMaiorDet) -> ContextoMaior:
+    return ContextoMaior(
+        vies=c.vies,
+        pontuacao=c.pontuacao,
+        h4=_vies_api(c.h4),
+        d1=_vies_api(c.d1),
+        incompleto=c.incompleto,
+    )
+
+
+def pullback_api(d: PullbackDet, vies_maior: str) -> PullbackAnalise:
+    return PullbackAnalise(
+        tempo=d.tempo,  # type: ignore[arg-type]
+        direcao="alta" if d.direcao > 0 else "baixa",
+        t_inicio=d.t_inicio,
+        t_fim=d.t_fim,
+        preco_inicio=d.preco_inicio,
+        preco_fim=d.preco_fim,
+        tamanho_atr=d.tamanho_atr,
+        retracao=d.retracao,
+        retracao_max=d.retracao_max,
+        fib_proxima=d.fib_proxima,
+        fib_distancia=d.fib_distancia,
+        estado=d.estado,
+        t_gatilho=d.t_gatilho,
+        rotulo=d.rotulo,
+        alinhamento=alinhamento_de(d.direcao, vies_maior),  # type: ignore[arg-type]
+    )
+
+
+def consolidacao_api(d: ConsolidacaoDet) -> ConsolidacaoCamada:
+    return ConsolidacaoCamada(
+        topo=d.topo,
+        base=d.base,
+        t_inicio=d.t_inicio,
+        status=d.status,
+        tempo=d.tempo,  # type: ignore[arg-type]
+        duracao_candles=d.duracao,
+        toques_topo=d.toques_topo,
+        toques_base=d.toques_base,
+        largura_atr=d.largura_atr,
+        contracao_atr=None if math.isnan(d.contracao_atr) else d.contracao_atr,
+        comprimida=d.comprimida,
+        rompimento=None if d.rompimento == 0 else ("alta" if d.rompimento > 0 else "baixa"),
+        t_rompimento=d.t_rompimento,
+    )
+
+
+def estruturas_menores(
+    quadro: pd.DataFrame, vies_maior: str
+) -> tuple[list[PullbackAnalise], list[ConsolidacaoCamada]]:
+    """Pullbacks (1m, 5m, 15m) e caixas de consolidação (5m, 15m) vigentes no último candle
+    fechado. Só candles fechados: os blocos de 5m/15m incompletos ficam de fora."""
+    pullbacks: list[PullbackAnalise] = []
+    caixas: list[ConsolidacaoCamada] = []
+    for nome, tg, cauda in _QUADROS_MENORES:
+        if tg is None:
+            df = quadro.iloc[-cauda:]
+        else:  # fatia o 1m antes de agregar (+1 bloco: o primeiro pode vir incompleto)
+            minutos = tg.duracao_ms // _M
+            df = agregar_quadro(quadro.iloc[-(cauda + 1) * minutos :], tg).iloc[-cauda:]
+        pb = detectar_pullback(df, nome)
+        if pb is not None:
+            pullbacks.append(pullback_api(pb, vies_maior))
+        if tg is not None:
+            cx = detectar_consolidacao(df, nome)
+            if cx is not None:
+                caixas.append(consolidacao_api(cx))
+    return pullbacks, caixas
+
+
+def provedor_agregados(
+    consultas: Any,
+) -> Callable[[str, int], Awaitable[dict[str, pd.DataFrame]]]:
+    """Provedor de 4h/1D a partir das consultas de mercado (agregados contínuos do TimescaleDB
+    ``candles_4h``/``candles_1d``). Só blocos completos (sem minutos faltando) e fechados."""
+    pedidos = (("4h", TempoGrafico.H4, 120), ("1d", TempoGrafico.D1, 90))
+
+    async def maiores(simbolo: str, agora: int) -> dict[str, pd.DataFrame]:
+        saida: dict[str, pd.DataFrame] = {}
+        for nome, tg, limite in pedidos:
+            velas = await consultas.candles(simbolo, tg, agora, limite, agora)
+            completas = [v.candle for v in velas if not v.parcial]
+            if completas:
+                saida[nome] = para_quadro(completas)
+        return saida
+
+    return maiores
 
 
 # ------------------------------------------------------------------ resumo
@@ -377,7 +501,9 @@ class MotorAnalise:
         janela_min: int = JANELA_AO_VIVO_1M,
         situacoes: ArmazemAnalises | None = None,
         detectar: Callable[[pd.DataFrame], pd.DataFrame] | None = None,
+        maiores: Callable[[str, int], Awaitable[Mapping[str, pd.DataFrame]]] | None = None,
     ) -> None:
+        self._maiores = maiores
         self._situacoes = situacoes
         self._detectar = detectar
         self._repo = repo
@@ -469,7 +595,19 @@ class MotorAnalise:
             return 0
         janela = self._janelas[simbolo]
         velas = [*janela, *novos][-self._janela_min :]
-        analise = await asyncio.to_thread(self.calcular, simbolo, velas)
+        if self._maiores is None:
+            analise = await asyncio.to_thread(self.calcular, simbolo, velas)
+        else:
+            agora = novos[-1].fechamento_ms
+            try:
+                agregados = await self._maiores(simbolo, agora)
+            except Exception as erro:  # sem os agregados contínuos o 4h/1D sai da janela de 1m
+                agregados = {}
+                _log.error(
+                    "motor_analise.agregados_falhou",
+                    extra={"campos": {"simbolo": simbolo, "erro": type(erro).__name__}},
+                )
+            analise = await asyncio.to_thread(self.calcular, simbolo, velas, agregados)
         if analise is not None:
             await self.publicar_analise(simbolo, analise, velas)
         janela.extend(novos)
@@ -515,18 +653,37 @@ class MotorAnalise:
             )
             return None
 
-    def calcular(self, simbolo: str, velas: Sequence[Candle] | None = None) -> Analise | None:
-        """Análise da janela de ``simbolo`` (ou de ``velas``, quando informadas)."""
+    def calcular(
+        self,
+        simbolo: str,
+        velas: Sequence[Candle] | None = None,
+        agregados: Mapping[str, pd.DataFrame] | None = None,
+    ) -> Analise | None:
+        """Análise da janela de ``simbolo`` (ou de ``velas``, quando informadas).
+
+        ``agregados``: quadros de 4h/1d dos agregados contínuos do TimescaleDB (histórico maior que
+        a janela de 1m); sem eles, 4h/1D saem dos 1m da janela e o 1D costuma ficar sem dados."""
         lista = list(velas) if velas is not None else self.janela(simbolo)
         if not lista:
             return None
         quadro = para_quadro(lista)
         snapshot = montar_snapshot(quadro)
+        agora = lista[-1].abertura + _M
+        ctx = contexto_maior(agregados or {}, df_1m=quadro, agora=agora)
+        if ctx.incompleto:
+            _log.warning(
+                "motor_analise.agregados_com_lacuna",
+                extra={"campos": {"simbolo": simbolo, "detalhe": "lacuna em 4h/1D"}},
+            )
+        pullbacks, caixas = estruturas_menores(quadro, ctx.vies)
+        camadas = montar_camadas(quadro).model_copy(update={"consolidacoes": caixas})
         return montar_analise(
             simbolo,
             snapshot,
             decimal_texto(lista[-1].fechamento),
-            camadas=montar_camadas(quadro),
+            camadas=camadas,
+            contexto_maior=contexto_api(ctx),
+            pullbacks=pullbacks,
         )
 
 
@@ -541,6 +698,7 @@ async def principal() -> None:  # pragma: no cover - ligação de I/O
     from sinais.eventos.redis_streams import PublicadorRedis
     from sinais.logs import configurar_logs
     from sinais.persistencia.analises import ArmazemAnalisesRedis
+    from sinais.persistencia.consultas_mercado import ConsultasMercadoPg
     from sinais.persistencia.repositorio_pg import RepositorioCandlesPg
     from sinais.persistencia.url import url_async
 
@@ -564,6 +722,7 @@ async def principal() -> None:  # pragma: no cover - ligação de I/O
         ArmazemAnalisesRedis(redis),
         PublicadorRedis(redis),
         situacoes=ArmazemAnalisesRedis(redis, CHAVE_SITUACOES),
+        maiores=provedor_agregados(ConsultasMercadoPg(engine)),
     )
     await motor.carregar(RelogioSistema().agora_ms())
     for simbolo in (a.simbolo for a in ATIVOS_V1):

@@ -121,4 +121,12 @@ describe("faixa de consolidação (API reservada)", () => {
     const els = elementosCamadas(dados, { ...todas, consolidacao: true }, conv);
     expect(els[0]).toMatchObject({ tipo: "caixa", x0: 10, x1: 500, y0: 100, y1: 200, status: "ativa" });
   });
+  it("caixa rompida termina no instante do rompimento, não na borda do painel", () => {
+    const rompida: CamadasAnalise = {
+      ...vazio,
+      consolidacoes: [{ tipo: "consolidacao", topo: 190, base: 180, t_inicio: T0 + 10 * M, status: "rompida", t_rompimento: T0 + 30 * M }],
+    };
+    const els = elementosCamadas(rompida, { ...todas, consolidacao: true }, conv);
+    expect(els[0]).toMatchObject({ tipo: "caixa", x0: 10, x1: 30, status: "rompida" });
+  });
 });
