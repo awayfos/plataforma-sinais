@@ -61,3 +61,12 @@ export function formatarContagem(s: number): string {
   if (m > 0) return `${m}min ${seg}s`;
   return `${s}s`;
 }
+
+/** null = cobertura completa; senão "parcial (últimos 30 min)" (ou "parcial (sem cobertura)"). */
+export function rotuloCobertura(janelaS: number, coberturaS: number): string | null {
+  if (janelaS <= 0 || coberturaS >= janelaS) return null;
+  const min = Math.floor(coberturaS / 60);
+  if (min < 1) return "parcial (menos de 1 min)";
+  if (min < 120) return `parcial (últimos ${min} min)`;
+  return `parcial (últimas ${Math.floor(min / 60)} h)`;
+}

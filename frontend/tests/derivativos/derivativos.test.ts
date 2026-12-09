@@ -9,6 +9,7 @@ import {
   rotuloIdade,
   segundosAteFunding,
   blocoValido,
+  rotuloCobertura,
 } from "@/lib/derivativos";
 
 describe("idade e frescor", () => {
@@ -55,5 +56,14 @@ describe("contagem até o próximo funding", () => {
   it("desconta o tempo local desde o recebimento e não fica negativa", () => {
     expect(segundosAteFunding(600, 1_000, 31_000)).toBe(570);
     expect(segundosAteFunding(10, 1_000, 91_000)).toBe(0);
+  });
+});
+
+describe("cobertura das janelas", () => {
+  it("completa não tem rótulo; parcial diz quanto cobre", () => {
+    expect(rotuloCobertura(3600, 3600)).toBeNull();
+    expect(rotuloCobertura(3600, 1800)).toBe("parcial (últimos 30 min)");
+    expect(rotuloCobertura(86400, 5 * 3600)).toBe("parcial (últimas 5 h)");
+    expect(rotuloCobertura(3600, 20)).toBe("parcial (menos de 1 min)");
   });
 });

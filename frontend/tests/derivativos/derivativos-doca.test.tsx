@@ -16,8 +16,8 @@ function resposta(sobre: Partial<DerivativosFuturos> = {}): DerivativosFuturos {
         { t: T - 60_000, lado: "long", preco: 60_000, qtd: 2, valor_usd: 120_000 },
         { t: T - 120_000, lado: "short", preco: 61_000, qtd: 0.5, valor_usd: 30_500 },
       ],
-      h1: { long_usd: 120_000, short_usd: 30_500, n_long: 1, n_short: 1 },
-      h24: { long_usd: 1_200_000, short_usd: 900_000, n_long: 8, n_short: 6 },
+      h1: { long_usd: 120_000, short_usd: 30_500, n_long: 1, n_short: 1, janela_s: 3600, cobertura_s: 3600 },
+      h24: { long_usd: 1_200_000, short_usd: 900_000, n_long: 8, n_short: 6, janela_s: 86400, cobertura_s: 86400 },
       atualizado_ms: T - 3000,
       atualizado_ha_s: 3,
     },
@@ -99,9 +99,26 @@ describe("Liquidações", () => {
     expect(lista.querySelector("tr[data-lado=long]")).not.toBeNull();
   });
 
+  it("cobertura completa: sem rótulo de parcial", async () => {
+    servir(resposta());
+    render(<LiquidacoesDoca simbolo="BTCUSDT" />);
+    await screen.findByRole("table", { name: "Totais de liquidações" });
+    expect(screen.queryByTestId("cobertura-parcial")).toBeNull();
+  });
+
+  it("coleta recente: o total vem marcado como parcial (últimos X min)", async () => {
+    const r = resposta();
+    servir({ ...r, liquidacoes: { ...r.liquidacoes!, h1: { ...r.liquidacoes!.h1, cobertura_s: 1800 }, h24: { ...r.liquidacoes!.h24, cobertura_s: 1800 } } });
+    render(<LiquidacoesDoca simbolo="BTCUSDT" />);
+    await screen.findByRole("table", { name: "Totais de liquidações" });
+    const marcas = screen.getAllByTestId("cobertura-parcial");
+    expect(marcas).toHaveLength(2);
+    expect(marcas[0]).toHaveTextContent("parcial (últimos 30 min)");
+  });
+
   it("sem liquidações no período: diz isso, sem inventar linhas", async () => {
     const r = resposta();
-    servir({ ...r, liquidacoes: { ...r.liquidacoes!, itens: [], h1: { long_usd: 0, short_usd: 0, n_long: 0, n_short: 0 } } });
+    servir({ ...r, liquidacoes: { ...r.liquidacoes!, itens: [], h1: { long_usd: 0, short_usd: 0, n_long: 0, n_short: 0, janela_s: 3600, cobertura_s: 3600 } } });
     render(<LiquidacoesDoca simbolo="BTCUSDT" />);
     expect(await screen.findByText("Nenhuma liquidação registrada nas últimas 24 h.")).toBeInTheDocument();
   });
@@ -146,5 +163,58 @@ describe("Long/Short", () => {
     render(<LongShortDoca simbolo="BTCUSDT" />);
     expect(await screen.findByText("Sem dados da Binance Futures no momento")).toBeInTheDocument();
     expect(screen.queryByTestId("ls-top")).toBeNull();
+  });
+});
+
+describe("Consulta periódica", () => {
+  const consultas = (cs: { url: string }[]) => cs.filter((c) => caminho(c.url) === "/api/derivativos").length;
+  function contar() {
+    const cs = simularFetch((c) => (caminho(c.url) === "/api/derivativos" ? { corpo: resposta() } : undefined));
+    return cs;
+  }
+  const esconder = (v: boolean) => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => v });
+    document.dispatchEvent(new Event("visibilitychange"));
+  };
+  afterEach(() => esconder(false));
+
+  it("para com a aba do navegador escondida e retoma ao ficar visível", async () => {
+    const cs = contar();
+    render(<FundingDoca simbolo="BTCUSDT" />);
+    await screen.findByTestId("funding-taxa");
+    act(() => esconder(true));
+    const antes = consultas(cs);
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(consultas(cs)).toBe(antes);
+    act(() => esconder(false));
+    await vi.waitFor(() => expect(consultas(cs)).toBeGreaterThan(antes));
+  });
+
+  it("não consulta com o dock recolhido e consulta ao expandir", async () => {
+    const cs = contar();
+    const { rerender } = render(<FundingDoca simbolo="BTCUSDT" ativa={false} />);
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(consultas(cs)).toBe(1); // só a carga inicial do hook de dados
+    rerender(<FundingDoca simbolo="BTCUSDT" ativa />);
+    await vi.waitFor(() => expect(consultas(cs)).toBeGreaterThan(1));
+  });
+
+  it("403 (plano sem acesso): mostra a mensagem do plano e não insiste", async () => {
+    const cs = simularFetch((c) =>
+      caminho(c.url) === "/api/derivativos"
+        ? { status: 403, corpo: { erro: { codigo: "recurso_nao_incluido", mensagem: "Os derivativos não estão incluídos no seu plano." } } }
+        : undefined,
+    );
+    render(<FundingDoca simbolo="BTCUSDT" />);
+    expect(await screen.findByText("Os derivativos não estão incluídos no seu plano.")).toBeInTheDocument();
+    const antes = consultas(cs);
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(consultas(cs)).toBe(antes);
   });
 });

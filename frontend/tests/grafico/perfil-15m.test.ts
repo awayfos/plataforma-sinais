@@ -28,11 +28,11 @@ describe("resolverIndicadores", () => {
   });
   it("nunca sobrescreve instâncias salvas, nem a lista vazia", () => {
     const salvo = [{ id: "a", tipo: "sma", entradas: { periodo: 50 } }];
-    const r = resolverIndicadores({ instanciasIndicadores: salvo });
+    const r = resolverIndicadores({ instanciasIndicadores: salvo, indicadoresMigrados: true });
     expect(r.instancias).toHaveLength(1);
     expect(r.instancias[0]!.tipo).toBe("sma");
     expect(r.origem).toBe("salvo");
-    expect(resolverIndicadores({ instanciasIndicadores: [] }).instancias).toEqual([]);
+    expect(resolverIndicadores({ instanciasIndicadores: [], indicadoresMigrados: true }).instancias).toEqual([]);
   });
   it("migra o estado legado salvo em instâncias, com períodos e cores", () => {
     const r = resolverIndicadores({
@@ -57,10 +57,35 @@ describe("resolverIndicadores", () => {
   it("legado parcial usa os padrões antigos (EMA e RSI ligados)", () => {
     expect(resolverIndicadores({ indicadores: { vwap: true } }).instancias.map((i) => i.tipo)).toEqual(["ema", "ema", "vwap", "rsi"]);
   });
+  it("instâncias salvas sem chave legada: os padrões antigos (EMA e RSI, com períodos customizados) são migrados", () => {
+    const salvo = [{ id: "x", tipo: "sma", entradas: { periodo: 50 } }];
+    const r = resolverIndicadores({ instanciasIndicadores: salvo, configIndicadores: { emaRapida: 12, emaLenta: 26, rsiPeriodo: 7 } });
+    expect(r.instancias.map((i) => [i.tipo, i.entradas.periodo])).toEqual([["sma", 50], ["ema", 12], ["ema", 26], ["rsi", 7]]);
+    const sem = resolverIndicadores({ instanciasIndicadores: salvo });
+    expect(sem.instancias.map((i) => i.tipo)).toEqual(["sma", "ema", "ema", "rsi"]);
+    expect(sem.origem).toBe("salvo+legado");
+  });
+  it("migrado: não reacrescenta o legado (o usuário pode ter removido)", () => {
+    const r = resolverIndicadores({ instanciasIndicadores: [], indicadoresMigrados: true });
+    expect(r.instancias).toEqual([]);
+    expect(r.pendentes).toBe(0);
+  });
+  it("dedupe contra instância equivalente já salva", () => {
+    const salvo = [{ id: "x", tipo: "ema", entradas: { periodo: 12 } }];
+    const r = resolverIndicadores({ instanciasIndicadores: salvo, configIndicadores: { emaRapida: 12, emaLenta: 26 } });
+    expect(r.instancias.map((i) => i.entradas.periodo)).toEqual([12, 26, 14]);
+  });
+  it("19 instâncias + EMA e RSI legados: nada se perde (cabe 1, o resto fica pendente)", () => {
+    const salvo = Array.from({ length: 19 }, (_, i) => ({ id: `s${i}`, tipo: "sma", entradas: { periodo: i + 2 } }));
+    const r = resolverIndicadores({ instanciasIndicadores: salvo });
+    expect(r.instancias).toHaveLength(20);
+    expect(r.pendentes).toBe(2);
+  });
   it("legado ligado junto de instâncias salvas é acrescentado sem duplicar", () => {
     const salvo = [{ id: "x", tipo: "rsi", entradas: { periodo: 14 } }];
     const r = resolverIndicadores({ instanciasIndicadores: salvo, indicadores: { ema: false, rsi: true, vwap: true, bollinger: false, macd: false } });
     expect(r.instancias.map((i) => i.tipo)).toEqual(["rsi", "vwap"]);
+    expect(r.pendentes).toBe(0);
     expect(r.origem).toBe("salvo+legado");
   });
   it("ids das instâncias migradas são estáveis", () => {

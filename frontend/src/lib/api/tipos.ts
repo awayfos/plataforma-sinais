@@ -82,6 +82,8 @@ export interface LayoutUsuario {
   configIndicadores?: unknown;
   /** Indicadores por instância (lib/grafico/indicadores/instancias.ts, validado ao ler). */
   instanciasIndicadores?: unknown;
+  /** true: os interruptores legados (`indicadores`/`configIndicadores`) já viraram instâncias. */
+  indicadoresMigrados?: boolean;
   /** Cursor com ímã (gruda no OHLC da barra). */
   ima?: boolean;
   /** Ativos favoritos na lista. */
@@ -283,6 +285,9 @@ export interface TotalLiquidacoes {
   short_usd: number;
   n_long: number;
   n_short: number;
+  /** Janela pedida e quanto dela a coleta cobre (cobertura < janela = total parcial). */
+  janela_s: number;
+  cobertura_s: number;
 }
 export interface LiquidacoesFuturos {
   itens: LiquidacaoFuturos[];

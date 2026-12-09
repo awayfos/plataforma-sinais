@@ -69,16 +69,28 @@ describe("Terminal: indicadores padrão 15m e migração", () => {
   });
 
   it("não sobrescreve o layout salvo do usuário", async () => {
-    montar({ instanciasIndicadores: [{ id: "a", tipo: "sma", entradas: { periodo: 50 } }] });
+    montar({ instanciasIndicadores: [{ id: "a", tipo: "sma", entradas: { periodo: 50 } }], indicadoresMigrados: true });
     await screen.findByText(analiseTeste.resumo[0]!);
     expect(tipos()).toEqual(["sma"]);
     expect(gravacoes()).toHaveLength(0);
   });
 
   it("lista vazia salva de propósito continua vazia", async () => {
-    montar({ instanciasIndicadores: [] });
+    montar({ instanciasIndicadores: [], indicadoresMigrados: true });
     await screen.findByText(analiseTeste.resumo[0]!);
     expect(tipos()).toEqual([]);
+  });
+
+  it("com 19 instâncias e EMA+RSI legados, nada é descartado: as chaves legadas ficam e o aviso aparece", async () => {
+    const salvo = Array.from({ length: 19 }, (_, i) => ({ id: `s${i}`, tipo: "sma", entradas: { periodo: i + 2 } }));
+    montar({ instanciasIndicadores: salvo });
+    expect(await screen.findByText(/não couberam no limite de 20/i)).toBeInTheDocument();
+    expect(tipos()).toHaveLength(20);
+    act(() => (propsGrafico.aoMudarInstancias as (l: unknown) => void)(propsGrafico.instancias));
+    await vi.waitFor(() => expect(gravacoes()).toHaveLength(1));
+    const l = (gravacoes()[0]!.corpo as { layout: LayoutUsuario }).layout;
+    expect(l.indicadoresMigrados).toBeUndefined();
+    expect(l.indicadores).toBeUndefined(); // padrão antigo não precisa de chave: segue implícito
   });
 
   it("interruptores legados salvos viram instâncias e, ao mudar, saem do layout", async () => {
@@ -92,5 +104,6 @@ describe("Terminal: indicadores padrão 15m e migração", () => {
     expect(salvo.instanciasIndicadores).toEqual([]);
     expect(salvo.indicadores).toBeUndefined();
     expect(salvo.configIndicadores).toBeUndefined();
+    expect(salvo.indicadoresMigrados).toBe(true);
   });
 });

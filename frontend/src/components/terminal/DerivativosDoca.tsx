@@ -14,6 +14,7 @@ import {
   formatarUsd,
   formatarVariacao,
   idadeSegundos,
+  rotuloCobertura,
   rotuloIdade,
   segundosAteFunding,
 } from "@/lib/derivativos";
@@ -28,16 +29,14 @@ interface Resposta {
   recebidoEm: number;
 }
 
-function useDerivativos(simbolo: string) {
+function useDerivativos(simbolo: string, ativa: boolean) {
   const [rodada, setRodada] = useState(0);
   const [agora, setAgora] = useState(() => Date.now());
+  const [visivel, setVisivel] = useState(() => typeof document === "undefined" || !document.hidden);
   useEffect(() => {
-    const busca = setInterval(() => setRodada((r) => r + 1), INTERVALO_BUSCA_MS);
-    const relogio = setInterval(() => setAgora(Date.now()), 1000);
-    return () => {
-      clearInterval(busca);
-      clearInterval(relogio);
-    };
+    const aoMudar = () => setVisivel(!document.hidden);
+    document.addEventListener("visibilitychange", aoMudar);
+    return () => document.removeEventListener("visibilitychange", aoMudar);
   }, []);
   const q = useDados<Resposta>(
     `derivativos:${simbolo}`,
@@ -47,6 +46,23 @@ function useDerivativos(simbolo: string) {
     },
     rodada,
   );
+  // Sem consulta (nem relógio) com a aba do navegador escondida, o dock recolhido ou o plano sem acesso (403).
+  const rodando = ativa && visivel && q.erro?.status !== 403;
+  useEffect(() => {
+    if (!rodando) return;
+    // Ao voltar (aba visível ou dock aberto), busca logo em vez de esperar o próximo ciclo.
+    const logo = setTimeout(() => {
+      setRodada((r) => r + 1);
+      setAgora(Date.now());
+    }, 0);
+    const busca = setInterval(() => setRodada((r) => r + 1), INTERVALO_BUSCA_MS);
+    const relogio = setInterval(() => setAgora(Date.now()), 1000);
+    return () => {
+      clearTimeout(logo);
+      clearInterval(busca);
+      clearInterval(relogio);
+    };
+  }, [rodando]);
   return { resposta: q.dados, erro: q.erro, carregando: q.carregando, agora };
 }
 
@@ -64,15 +80,17 @@ function Quadro<K extends "funding" | "liquidacoes" | "open_interest" | "long_sh
   bloco,
   limiteS,
   rotulo,
+  ativa,
   children,
 }: {
   simbolo: string;
+  ativa: boolean;
   bloco: K;
   limiteS: number;
   rotulo: string;
   children: (dados: NonNullable<DerivativosFuturos[K]>, ctx: { recebidoEm: number; agora: number }) => ReactNode;
 }) {
-  const { resposta, erro, carregando, agora } = useDerivativos(simbolo);
+  const { resposta, erro, carregando, agora } = useDerivativos(simbolo, ativa);
   if (!resposta) {
     if (erro) return <p className="text-apagado">{erro.status === 403 ? erro.message : MSG_SEM_DADOS}</p>;
     return <p className="text-apagado">{carregando ? "Carregando…" : MSG_SEM_DADOS}</p>;
@@ -97,9 +115,9 @@ const rotuloCampo = "text-[10px] text-apagado";
 const valor = "font-mono text-sm tabular-nums text-texto";
 
 /** Aba "Funding": taxa estimada atual e tempo até o próximo funding. */
-export function FundingDoca({ simbolo }: { simbolo: string }) {
+export function FundingDoca({ simbolo, ativa = true }: { simbolo: string; ativa?: boolean }) {
   return (
-    <Quadro simbolo={simbolo} bloco="funding" limiteS={LIMITE_RAPIDO_S} rotulo="Funding">
+    <Quadro simbolo={simbolo} ativa={ativa} bloco="funding" limiteS={LIMITE_RAPIDO_S} rotulo="Funding">
       {(f, { recebidoEm, agora }) => (
         <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
           <div>
@@ -127,18 +145,34 @@ function hora(t: number): string {
   return new Date(t).toISOString().slice(11, 19);
 }
 
+/** "parcial (últimos X min)" quando a coleta não cobre a janela inteira: o total não é apresentado como completo. */
+function Parcial({ t }: { t: { janela_s: number; cobertura_s: number } }) {
+  const r = rotuloCobertura(t.janela_s, t.cobertura_s);
+  return r ? (
+    <span className="block text-[9px] font-normal text-alerta" data-testid="cobertura-parcial">
+      {r}
+    </span>
+  ) : null;
+}
+
 /** Aba "Liquidações": totais long × short em 1 h e 24 h e a lista ao vivo (mais recentes primeiro). */
-export function LiquidacoesDoca({ simbolo }: { simbolo: string }) {
+export function LiquidacoesDoca({ simbolo, ativa = true }: { simbolo: string; ativa?: boolean }) {
   return (
-    <Quadro simbolo={simbolo} bloco="liquidacoes" limiteS={LIMITE_RAPIDO_S} rotulo="Liquidações">
+    <Quadro simbolo={simbolo} ativa={ativa} bloco="liquidacoes" limiteS={LIMITE_RAPIDO_S} rotulo="Liquidações">
       {(l) => (
         <div className="grid gap-4 md:grid-cols-[auto_1fr]">
           <table className="font-mono text-[11px] tabular-nums" aria-label="Totais de liquidações">
             <thead className="text-[10px] text-apagado">
               <tr>
                 <th className="pr-4 text-left font-normal">Posição liquidada</th>
-                <th className="pr-4 text-right font-normal">1 h</th>
-                <th className="text-right font-normal">24 h</th>
+                <th className="pr-4 text-right font-normal">
+                  1 h
+                  <Parcial t={l.h1} />
+                </th>
+                <th className="text-right font-normal">
+                  24 h
+                  <Parcial t={l.h24} />
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -187,10 +221,10 @@ export function LiquidacoesDoca({ simbolo }: { simbolo: string }) {
 }
 
 /** Aba "Open interest": contratos em aberto e a variação em 1 h e 24 h. */
-export function OpenInterestDoca({ simbolo }: { simbolo: string }) {
+export function OpenInterestDoca({ simbolo, ativa = true }: { simbolo: string; ativa?: boolean }) {
   const base = simbolo.replace(/USDT$/, "");
   return (
-    <Quadro simbolo={simbolo} bloco="open_interest" limiteS={LIMITE_RAPIDO_S} rotulo="Open interest">
+    <Quadro simbolo={simbolo} ativa={ativa} bloco="open_interest" limiteS={LIMITE_RAPIDO_S} rotulo="Open interest">
       {(o) => (
         <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
           <div>
@@ -221,9 +255,9 @@ export function OpenInterestDoca({ simbolo }: { simbolo: string }) {
 }
 
 /** Aba "Long/Short": razões dos maiores traders e das contas, e a razão de compra/venda a mercado. */
-export function LongShortDoca({ simbolo }: { simbolo: string }) {
+export function LongShortDoca({ simbolo, ativa = true }: { simbolo: string; ativa?: boolean }) {
   return (
-    <Quadro simbolo={simbolo} bloco="long_short" limiteS={LIMITE_METRICAS_S} rotulo="Long/Short">
+    <Quadro simbolo={simbolo} ativa={ativa} bloco="long_short" limiteS={LIMITE_METRICAS_S} rotulo="Long/Short">
       {(m) => (
         <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
           <div>

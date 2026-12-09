@@ -70,25 +70,37 @@ export function migrarLegado(indicadores: unknown, configuracao: unknown): Insta
 
 export type OrigemIndicadores = "perfil15m" | "legado" | "salvo" | "salvo+legado";
 
+export interface IndicadoresResolvidos {
+  instancias: InstanciaIndicador[];
+  origem: OrigemIndicadores;
+  /** Indicadores legados que não couberam no limite de instâncias: o layout mantém as chaves legadas até haver espaço. */
+  pendentes: number;
+}
+
 const mesma = (a: InstanciaIndicador, b: InstanciaIndicador) => a.tipo === b.tipo && JSON.stringify(a.entradas) === JSON.stringify(b.entradas);
 
 /**
  * Decide as instâncias a exibir:
- * - há `instanciasIndicadores` salvas (mesmo vazias): valem; interruptores legados ainda ligados são acrescentados (sem duplicar);
+ * - há `instanciasIndicadores` salvas (mesmo vazias) e a migração ainda não foi marcada: valem, mais o estado legado
+ *   efetivo (padrões antigos EMA e RSI + `indicadores` + `configIndicadores`, como a versão anterior exibia), sem duplicar;
  * - só há estado legado salvo: é migrado;
  * - nada salvo (usuário novo ou sem layout de indicadores): perfil 15m.
+ * Nunca descarta dado do usuário: o que não cabe no limite fica em `pendentes`.
  */
-export function resolverIndicadores(layout: LayoutUsuario): { instancias: InstanciaIndicador[]; origem: OrigemIndicadores } {
+export function resolverIndicadores(layout: LayoutUsuario): IndicadoresResolvidos {
   const temLegado = layout.indicadores !== undefined || layout.configIndicadores !== undefined;
   if (Array.isArray(layout.instanciasIndicadores)) {
     const salvas = validarInstancias(layout.instanciasIndicadores);
-    if (!temLegado) return { instancias: salvas, origem: "salvo" };
-    const extras = migrarLegado(layout.indicadores, layout.configIndicadores).filter((n) => !salvas.some((s) => mesma(s, n)));
-    if (layout.indicadores === undefined) return { instancias: salvas, origem: "salvo" };
+    if (layout.indicadoresMigrados === true) return { instancias: salvas, origem: "salvo", pendentes: 0 };
     const ids = new Set(salvas.map((s) => s.id));
-    const novas = extras.filter((e) => !ids.has(e.id));
-    return novas.length === 0 ? { instancias: salvas, origem: "salvo" } : { instancias: [...salvas, ...novas].slice(0, MAX_INSTANCIAS), origem: "salvo+legado" };
+    const novas = migrarLegado(layout.indicadores, layout.configIndicadores).filter((n) => !ids.has(n.id) && !salvas.some((s) => mesma(s, n)));
+    if (novas.length === 0) return { instancias: salvas, origem: "salvo", pendentes: 0 };
+    const vaga = Math.max(0, MAX_INSTANCIAS - salvas.length);
+    return { instancias: [...salvas, ...novas.slice(0, vaga)], origem: "salvo+legado", pendentes: Math.max(0, novas.length - vaga) };
   }
-  if (temLegado) return { instancias: migrarLegado(layout.indicadores, layout.configIndicadores), origem: "legado" };
-  return { instancias: perfilPadrao15m(), origem: "perfil15m" };
+  if (temLegado) {
+    const todas = migrarLegado(layout.indicadores, layout.configIndicadores);
+    return { instancias: todas.slice(0, MAX_INSTANCIAS), origem: "legado", pendentes: Math.max(0, todas.length - MAX_INSTANCIAS) };
+  }
+  return { instancias: perfilPadrao15m(), origem: "perfil15m", pendentes: 0 };
 }

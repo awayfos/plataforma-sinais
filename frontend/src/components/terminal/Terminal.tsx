@@ -121,11 +121,13 @@ export function Terminal() {
   const casasAtivo = ativo?.precisao_preco ?? casasDoTick(ativo?.tick) ?? 2;
   const aberto = ativo?.aberto ?? false;
   // Salvas (ou migradas do legado); sem nada salvo, o perfil padrão 15m. Só grava quando o usuário muda algo.
-  const { instanciasIndicadores, indicadores: legadoInd, configIndicadores: legadoCfg } = layout;
-  const instancias = useMemo(
-    () => resolverIndicadores({ instanciasIndicadores, indicadores: legadoInd, configIndicadores: legadoCfg }).instancias,
-    [instanciasIndicadores, legadoInd, legadoCfg],
+  const { instanciasIndicadores, indicadores: legadoInd, configIndicadores: legadoCfg, indicadoresMigrados: migrados } = layout;
+  const resolvidos = useMemo(
+    () => resolverIndicadores({ instanciasIndicadores, indicadores: legadoInd, configIndicadores: legadoCfg, indicadoresMigrados: migrados }),
+    [instanciasIndicadores, legadoInd, legadoCfg, migrados],
   );
+  const instancias = resolvidos.instancias;
+  const pendentesLegado = resolvidos.pendentes;
   const contagemInstancias = useMemo(() => {
     const c: Partial<Record<TipoIndicador, number>> = {};
     for (const i of instancias) c[i.tipo] = (c[i.tipo] ?? 0) + 1;
@@ -279,7 +281,9 @@ export function Terminal() {
   }
   function mudarInstancias(lista: InstanciaIndicador[]) {
     // Ao gravar as instâncias, o estado legado (interruptores e períodos) já foi absorvido: sai do layout.
-    salvarSeCouber({ instanciasIndicadores: lista, indicadores: undefined, configIndicadores: undefined }, MSG_INDICADORES);
+    // Se algum indicador legado não coube no limite, as chaves ficam (nada é descartado) até haver espaço.
+    const absorvido = pendentesLegado === 0 ? { indicadores: undefined, configIndicadores: undefined, indicadoresMigrados: true } : {};
+    salvarSeCouber({ instanciasIndicadores: lista, ...absorvido }, MSG_INDICADORES);
   }
   function adicionarDesenho(d: Desenho) {
     mudarDesenhos([...desenhos, d]);
@@ -491,6 +495,11 @@ export function Terminal() {
 
   const aviso = (
     <>
+      {pendentesLegado > 0 && (
+        <p role="status" className="bg-alerta/10 px-4 py-1 text-[11px] text-alerta">
+          {pendentesLegado} {pendentesLegado === 1 ? "indicador antigo não coube" : "indicadores antigos não couberam"} no limite de 20; remova algum para trazê-{pendentesLegado === 1 ? "lo" : "los"} ao gráfico.
+        </p>
+      )}
       {avisoLimite && (
         <p role="alert" className="bg-alerta/10 px-4 py-1 text-[11px] text-alerta">
           {avisoLimite}
@@ -722,10 +731,10 @@ export function Terminal() {
     mente: admin ? <MenteDaIADoca /> : null,
     livro: simbolo ? <LivroDoca simbolo={simbolo} /> : nota("Escolha um ativo para ver o livro de ofertas."),
     negocios: simbolo ? <NegociosDoca simbolo={simbolo} /> : nota("Escolha um ativo para ver os negócios."),
-    funding: simbolo ? <FundingDoca simbolo={simbolo} /> : nota("Escolha um ativo para ver o funding."),
-    liquidacoes: simbolo ? <LiquidacoesDoca simbolo={simbolo} /> : nota("Escolha um ativo para ver as liquidações."),
-    oi: simbolo ? <OpenInterestDoca simbolo={simbolo} /> : nota("Escolha um ativo para ver o open interest."),
-    longshort: simbolo ? <LongShortDoca simbolo={simbolo} /> : nota("Escolha um ativo para ver o long/short."),
+    funding: simbolo ? <FundingDoca simbolo={simbolo} ativa={hud.docaAberta} /> : nota("Escolha um ativo para ver o funding."),
+    liquidacoes: simbolo ? <LiquidacoesDoca simbolo={simbolo} ativa={hud.docaAberta} /> : nota("Escolha um ativo para ver as liquidações."),
+    oi: simbolo ? <OpenInterestDoca simbolo={simbolo} ativa={hud.docaAberta} /> : nota("Escolha um ativo para ver o open interest."),
+    longshort: simbolo ? <LongShortDoca simbolo={simbolo} ativa={hud.docaAberta} /> : nota("Escolha um ativo para ver o long/short."),
     diario: simbolo && aberto ? (
       <div className="space-y-2">
         <BotaoEntrei simbolo={simbolo} />
