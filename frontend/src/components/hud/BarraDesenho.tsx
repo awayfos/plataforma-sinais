@@ -8,9 +8,19 @@ const ICONE: Record<Ferramenta, NomeIcone> = {
   cursor: "cursor",
   tendencia: "tendencia",
   raio: "raio",
+  reta: "reta",
   linha: "horizontal",
   raioH: "raioH",
+  vertical: "vertical",
+  canal: "canal",
   zona: "zona",
+  retangulo: "retangulo",
+  fib: "fib",
+  texto: "texto",
+  regua: "regua",
+  posicao: "long",
+  long: "long",
+  short: "short",
 };
 
 export const botaoIcone = (ativo: boolean) =>
@@ -30,6 +40,8 @@ export function BarraDesenho({
   aoRefazer,
   quantidade,
   aoLimpar,
+  objetosAberto = false,
+  aoAlternarObjetos,
 }: {
   ferramenta: Ferramenta;
   aoMudarFerramenta: (f: Ferramenta) => void;
@@ -41,9 +53,11 @@ export function BarraDesenho({
   aoRefazer: () => void;
   quantidade: number;
   aoLimpar: () => void;
+  objetosAberto?: boolean;
+  aoAlternarObjetos?: () => void;
 }) {
   return (
-    <nav aria-label="Ferramentas de desenho" className="hidden w-[52px] shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-borda bg-painel py-2 lg:flex">
+    <nav aria-label="Ferramentas de desenho" className="flex shrink-0 flex-row items-center gap-1 overflow-x-auto border-b border-borda bg-painel px-2 py-1 lg:w-[52px] lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden lg:border-r lg:border-b-0 lg:px-0 lg:py-2">
       {FERRAMENTAS.map((f) => (
         <button
           key={f.valor}
@@ -57,16 +71,21 @@ export function BarraDesenho({
           <Icone nome={ICONE[f.valor]} />
         </button>
       ))}
-      <span className="my-1 h-px w-6 bg-borda" aria-hidden="true" />
+      <span className="mx-1 h-6 w-px shrink-0 bg-borda lg:mx-0 lg:my-1 lg:h-px lg:w-6" aria-hidden="true" />
       <button type="button" onClick={aoDesfazer} disabled={!podeDesfazer} aria-label="Desfazer" title="Desfazer (Ctrl+Z)" className={botaoIcone(false)}>
         <Icone nome="desfazer" />
       </button>
       <button type="button" onClick={aoRefazer} disabled={!podeRefazer} aria-label="Refazer" title="Refazer (Ctrl+Y)" className={botaoIcone(false)}>
         <Icone nome="refazer" />
       </button>
-      <button type="button" aria-pressed={ima} onClick={() => aoMudarIma(!ima)} aria-label="Ímã" title="Ímã: o cursor gruda no OHLC da barra" className={botaoIcone(ima)}>
+      <button type="button" aria-pressed={ima} onClick={() => aoMudarIma(!ima)} aria-label="Ímã" title="Ímã: o cursor gruda no OHLC da barra (Ctrl inverte por um momento)" className={botaoIcone(ima)}>
         <Icone nome="ima" />
       </button>
+      {aoAlternarObjetos && (
+        <button type="button" aria-pressed={objetosAberto} onClick={aoAlternarObjetos} aria-label="Objetos" title="Árvore de objetos" className={botaoIcone(objetosAberto)}>
+          <Icone nome="objetos" />
+        </button>
+      )}
       <button type="button" onClick={aoLimpar} disabled={quantidade === 0} aria-label={`Remover todos os desenhos (${quantidade})`} title="Remover todos os desenhos" className={botaoIcone(false)}>
         <Icone nome="lixeira" />
       </button>

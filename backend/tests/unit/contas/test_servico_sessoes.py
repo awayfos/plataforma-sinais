@@ -225,3 +225,13 @@ def test_layout_profundo_demais_da_422() -> None:
         assert (e.value.status, e.value.codigo) == (422, "layout_invalido")
 
     asyncio.run(caso())
+
+
+def test_validar_layout_mede_o_json_compacto_como_o_cliente() -> None:
+    from sinais.contas.servico import LAYOUT_MAXIMO_BYTES, validar_layout
+
+    # Compacto: 2 bytes por item (60 KB); com espaços ("1, ") passaria de 64 KB.
+    validar_layout({"x": [1] * 30_000})
+    with pytest.raises(ErroConta) as e:
+        validar_layout({"x": [1] * (LAYOUT_MAXIMO_BYTES // 2 + 10)})
+    assert (e.value.status, e.value.codigo) == (422, "layout_grande")

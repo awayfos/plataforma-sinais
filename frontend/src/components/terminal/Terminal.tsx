@@ -5,7 +5,7 @@ import { api } from "@/lib/api/endpoints";
 import type { Analise, Candle, Desenho, IndicadoresGrafico, Sinal, TempoGrafico } from "@/lib/api/tipos";
 import { CacheLRU, useDadosEmCache } from "@/lib/grafico/cacheSeries";
 import { normalizarConfig } from "@/lib/grafico/configIndicadores";
-import { HistoricoDesenhos, LIMITE_LAYOUT_BYTES, arredondarDesenho, tamanhoLayout, validarDesenhos, type Ferramenta } from "@/lib/grafico/desenhos";
+import { HistoricoDesenhos, MAX_DESENHOS_POR_ATIVO, arredondarDesenho, excedeLimite, validarDesenhos, type Ferramenta } from "@/lib/grafico/desenhos";
 import { casasDoTick } from "@/lib/grafico/formatoPreco";
 import { useDados } from "@/lib/useDados";
 import { useCanal, useReconexoes, useStatusTempoReal } from "@/lib/ws/ProvedorTempoReal";
@@ -32,11 +32,16 @@ import { TabelaSinais } from "./TabelaSinais";
 import { acaoDoAtalho } from "@/lib/hud/atalhos";
 import { alternarCamada, alternarSecao, lerLayoutHud, type AbaDoca, type LayoutHud, type TemaHud } from "@/lib/hud/layout";
 import type { Periodo } from "@/lib/hud/periodos";
-import { tempoSugerido } from "@/lib/hud/periodos";
+import { tempoParaPeriodo } from "@/lib/hud/periodos";
 import { aplicarTema } from "@/lib/hud/tema";
 import { AjudaAtalhos } from "@/components/hud/AjudaAtalhos";
 import { AppShell } from "@/components/hud/AppShell";
 import { BarraDesenho } from "@/components/hud/BarraDesenho";
+import { TEMPOS_DIARIOS } from "@/lib/candles";
+import { PainelObjetos } from "./desenho/PainelObjetos";
+import { DialogoIndicadores } from "./indicadores/DialogoIndicadores";
+import type { TipoIndicador } from "@/lib/grafico/indicadores/catalogo";
+import { MAX_INSTANCIAS, novaInstancia, validarInstancias, type InstanciaIndicador } from "@/lib/grafico/indicadores/instancias";
 import { BarraSuperior } from "@/components/hud/BarraSuperior";
 import { BuscaAtivo } from "@/components/hud/BuscaAtivo";
 import { CartaoAtivo } from "@/components/hud/CartaoAtivo";
@@ -58,7 +63,22 @@ const LIMITE_CANDLES = 500;
 const LIMITE_PAGINA = 1000;
 const SEM_CANDLES: never[] = [];
 const SEM_DESENHOS: Desenho[] = [];
-const TECLAS_FERRAMENTA: Record<string, Ferramenta> = { t: "tendencia", r: "raio", h: "linha", j: "raioH", z: "zona" };
+const TECLAS_FERRAMENTA: Record<string, Ferramenta> = {
+  t: "tendencia",
+  r: "raio",
+  e: "reta",
+  h: "linha",
+  j: "raioH",
+  v: "vertical",
+  c: "canal",
+  z: "zona",
+  x: "retangulo",
+  f: "fib",
+  n: "texto",
+  m: "regua",
+  l: "long",
+  s: "short",
+};
 
 function maisRecente(a: Analise | null | undefined, b: Analise | null | undefined): Analise | null {
   if (!a) return b ?? null;
@@ -85,7 +105,11 @@ export function Terminal() {
   const [ferramenta, setFerramenta] = useState<Ferramenta>("cursor");
   const [som, setSom] = useState(false);
   const [erroSalvar, setErroSalvar] = useState(false);
-  const [avisoDesenhos, setAvisoDesenhos] = useState(false);
+  const [avisoLimite, setAvisoLimite] = useState<string | null>(null);
+  const [selecionado, setSelecionado] = useState<string | null>(null);
+  const [objetosAberto, setObjetosAberto] = useState(false);
+  const [indicadoresAberto, setIndicadoresAberto] = useState(false);
+  const [avisoPeriodo, setAvisoPeriodo] = useState<string | null>(null);
 
   const simbolo = useMemo(() => {
     const valido = (s: string | null | undefined) => !!s && ativos.some((a) => a.simbolo === s);
@@ -98,10 +122,16 @@ export function Terminal() {
   const casasAtivo = ativo?.precisao_preco ?? casasDoTick(ativo?.tick) ?? 2;
   const aberto = ativo?.aberto ?? false;
   const indicadores = useMemo(() => ({ ...INDICADORES_PADRAO, ...layout.indicadores }), [layout.indicadores]);
+  const instancias = useMemo(() => validarInstancias(layout.instanciasIndicadores), [layout.instanciasIndicadores]);
+  const contagemInstancias = useMemo(() => {
+    const c: Partial<Record<TipoIndicador, number>> = {};
+    for (const i of instancias) c[i.tipo] = (c[i.tipo] ?? 0) + 1;
+    return c;
+  }, [instancias]);
   const config = useMemo(() => normalizarConfig(layout.configIndicadores), [layout.configIndicadores]);
   const desenhos = useMemo(() => (simbolo ? validarDesenhos(layout.desenhos?.[simbolo]) : []), [layout.desenhos, simbolo]);
   const favoritos = useMemo(() => layout.favoritos ?? [], [layout.favoritos]);
-  const ima = layout.ima ?? false;
+  const ima = layout.ima ?? true;
   const [configAberta, setConfigAberta] = useState(false);
 
   function salvar(parcial: Parameters<typeof salvarLayout>[0]) {
@@ -218,17 +248,36 @@ export function Terminal() {
     salvar({ desenhos: { ...layout.desenhos, [simbolo]: lista } });
     setVersaoDesenhos((v) => v + 1);
   }
+  /** Salva só se couber no limite do layout; senão recusa esta mudança, avisa e deixa o resto salvável. */
+  function salvarSeCouber(parcial: Parameters<typeof salvarLayout>[0], mensagem: string): boolean {
+    if (excedeLimite(layout, { ...layout, ...parcial })) {
+      setAvisoLimite(mensagem);
+      return false;
+    }
+    setAvisoLimite(null);
+    salvar(parcial);
+    return true;
+  }
+  const MSG_DESENHOS = "Limite de desenhos atingido — apague alguns.";
+  const MSG_INDICADORES = "Limite do layout atingido — remova alguns indicadores ou desenhos.";
   function mudarDesenhos(lista: Desenho[]) {
     if (!simbolo) return;
     const arredondada = lista.map((d) => arredondarDesenho(d, casasAtivo));
-    // O servidor recusa layouts acima de 64 KB: crescer além da folga é recusado; apagar/mover sempre vale.
-    const cresceu = arredondada.length > desenhos.length;
-    if (cresceu && tamanhoLayout({ ...layout, desenhos: { ...layout.desenhos, [simbolo]: arredondada } }) > LIMITE_LAYOUT_BYTES) {
-      setAvisoDesenhos(true);
+    // Máximo por ativo: o 201º é recusado (nada de passo de desfazer vazio nem corte silencioso).
+    if (arredondada.length > MAX_DESENHOS_POR_ATIVO) {
+      setAvisoLimite(MSG_DESENHOS);
       return;
     }
-    setAvisoDesenhos(false);
+    // Qualquer mudança (criar, texto, estilo, ocultar/bloquear todos) passa pela mesma checagem de tamanho.
+    if (excedeLimite(layout, { ...layout, desenhos: { ...layout.desenhos, [simbolo]: arredondada } })) {
+      setAvisoLimite(MSG_DESENHOS);
+      return;
+    }
+    setAvisoLimite(null);
     gravarDesenhos(historicoDe(simbolo).aplicar(arredondada));
+  }
+  function mudarInstancias(lista: InstanciaIndicador[]) {
+    salvarSeCouber({ instanciasIndicadores: lista }, MSG_INDICADORES);
   }
   function adicionarDesenho(d: Desenho) {
     mudarDesenhos([...desenhos, d]);
@@ -355,13 +404,17 @@ export function Terminal() {
     });
   }
   function escolherPeriodo(p: Periodo) {
-    const sugerido = tempoSugerido(p);
-    if (p !== "Tudo" && sugerido !== tempo) {
-      setTempoEscolhido(sugerido);
-      salvar({ tempo: sugerido });
+    const fim = Date.now();
+    const alvo = tempoParaPeriodo(p, tempoGrafico, fim);
+    if (alvo !== tempo) {
+      setTempoEscolhido(alvo);
+      salvar({ tempo: alvo });
     }
-    // O enquadramento é aplicado depois que a série do novo tempo chega.
-    setTimeout(() => acoesGrafico.current?.periodo(p), 50);
+    setAvisoPeriodo(null);
+    // Espera a série do tempo certo, pagina o histórico e enquadra; histórico curto mostra tudo com aviso.
+    void acoesGrafico.current?.periodo(p, alvo).then(({ curto, cancelado }) => {
+      if (!cancelado && curto) setAvisoPeriodo(`O histórico disponível é menor que ${p}: mostrando tudo.`);
+    });
   }
 
   const salvarRef = useRef(salvar);
@@ -436,9 +489,9 @@ export function Terminal() {
 
   const aviso = (
     <>
-      {avisoDesenhos && (
+      {avisoLimite && (
         <p role="alert" className="bg-alerta/10 px-4 py-1 text-[11px] text-alerta">
-          Limite de desenhos atingido — apague alguns.
+          {avisoLimite}
         </p>
       )}
       {erroSalvar && (
@@ -468,6 +521,7 @@ export function Terminal() {
       aoMudarSom={setSom}
       config={config}
       aoConfigurarIndicadores={() => setConfigAberta(true)}
+      aoAbrirIndicadores={() => setIndicadoresAberto(true)}
       ima={ima}
       aoMudarIma={(v) => salvar({ ima: v })}
       podeDesfazer={historicoAtual?.podeDesfazer ?? false}
@@ -498,6 +552,22 @@ export function Terminal() {
     </div>
   ) : (
     <div className="relative flex min-h-0 flex-1 flex-col">
+      {avisoPeriodo && (
+        <button type="button" role="status" onClick={() => setAvisoPeriodo(null)} className="absolute top-2 left-1/2 z-30 -translate-x-1/2 rounded bg-painel-2 px-3 py-1 text-[12px] text-suave shadow">
+          {avisoPeriodo}
+        </button>
+      )}
+      {indicadoresAberto && (
+        <DialogoIndicadores
+          contagem={contagemInstancias}
+          diario={TEMPOS_DIARIOS.includes(tempoGrafico)}
+          aoAdicionar={(t) => mudarInstancias([...instancias, novaInstancia(t, `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`)].slice(0, MAX_INSTANCIAS))}
+          aoFechar={() => setIndicadoresAberto(false)}
+        />
+      )}
+      {objetosAberto && (
+        <PainelObjetos desenhos={simboloExibido === simbolo ? desenhos : SEM_DESENHOS} selecionado={selecionado} aoSelecionar={setSelecionado} aoMudar={mudarDesenhos} aoFechar={() => setObjetosAberto(false)} />
+      )}
       {configAberta && <ConfigIndicadoresDialogo config={config} aoSalvar={(c) => salvar({ configIndicadores: c })} aoFechar={() => setConfigAberta(false)} />}
       {candlesQ.carregando && !candlesQ.dados && (
         <div className="absolute inset-0 z-20 flex flex-col gap-3 bg-painel/80 p-6" role="status">
@@ -527,6 +597,10 @@ export function Terminal() {
         aoCriarDesenho={adicionarDesenho}
         aoMudarDesenhos={mudarDesenhos}
         aoTerminarDesenho={() => setFerramenta("cursor")}
+        instancias={instancias}
+        aoMudarInstancias={mudarInstancias}
+        selecionado={selecionado}
+        aoSelecionar={setSelecionado}
         buscarHistorico={buscarHistorico}
         rotulo={`Gráfico de candles de ${simbolo ?? ""} em ${tempo}`}
         marcacoes={simboloExibido === simbolo ? marcacoes : undefined}
@@ -714,6 +788,8 @@ export function Terminal() {
             aoRefazer={refazer}
             quantidade={desenhos.length}
             aoLimpar={() => mudarDesenhos([])}
+            objetosAberto={objetosAberto}
+            aoAlternarObjetos={() => setObjetosAberto((v) => !v)}
           />
         }
         barraGrafico={barra}

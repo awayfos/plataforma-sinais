@@ -163,13 +163,49 @@ describe("Terminal: desenhos", () => {
 
   it("recusa o desenho que estoura o limite do layout e avisa", async () => {
     await conectar();
-    const grandes = Array.from({ length: 130 }, (_, i) => ({ id: `${"x".repeat(400)}${i}`, tipo: "linha" as const, preco: 1 }));
+    const grandes = Array.from({ length: 120 }, (_, i) => ({ id: `${"x".repeat(400)}${i}`, tipo: "linha" as const, preco: 1 }));
     act(() => (propsGrafico.aoMudarDesenhos as (l: unknown) => void)(grandes));
     const antes = salvos().length;
     act(() => (propsGrafico.aoCriarDesenho as (d: unknown) => void)(linha("n".repeat(6000), 5)));
     expect(await screen.findByText(/limite de desenhos atingido — apague alguns/i)).toBeInTheDocument();
     expect(salvos().length).toBe(antes);
     // favoritos/tempo continuam salvando
+    fireEvent.click(screen.getByRole("button", { name: "5m" }));
+    await vi.waitFor(() => expect(salvos().length).toBe(antes + 1));
+  });
+
+  it("edição de texto que estoura o limite é recusada; o resto continua salvando", async () => {
+    await conectar();
+    const base = Array.from({ length: 120 }, (_, i) => ({ id: `${"x".repeat(400)}${i}`, tipo: "linha" as const, preco: 1 }));
+    act(() => (propsGrafico.aoMudarDesenhos as (l: unknown) => void)(base));
+    const antes = salvos().length;
+    const comTexto = [...base, { id: "t", tipo: "texto" as const, a: { t: 1, preco: 1 }, texto: "y".repeat(200) }, ...Array.from({ length: 40 }, (_, i) => ({ id: `${"z".repeat(400)}${i}`, tipo: "linha" as const, preco: 2 }))];
+    act(() => (propsGrafico.aoMudarDesenhos as (l: unknown) => void)(comTexto));
+    expect(await screen.findByText(/limite de desenhos atingido/i)).toBeInTheDocument();
+    expect(salvos().length).toBe(antes);
+    fireEvent.click(screen.getByRole("button", { name: "5m" }));
+    await vi.waitFor(() => expect(salvos().length).toBe(antes + 1));
+  });
+
+  it("o 201º desenho é recusado com aviso e sem passo de desfazer", async () => {
+    await conectar();
+    const duzentos = Array.from({ length: 200 }, (_, i) => linha(`d${i}`, i + 1));
+    act(() => (propsGrafico.aoMudarDesenhos as (l: unknown) => void)(duzentos));
+    const antes = salvos().length;
+    act(() => (propsGrafico.aoCriarDesenho as (d: unknown) => void)(linha("d200", 999)));
+    expect(await screen.findByText(/limite de desenhos atingido/i)).toBeInTheDocument();
+    expect(salvos().length).toBe(antes);
+    act(() => (propsGrafico.aoMudarDesenhos as (l: unknown) => void)([]));
+    fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
+    await vi.waitFor(() => expect(salvos().at(-1)!.layout.desenhos!.BTCUSDT).toHaveLength(200));
+  });
+
+  it("instâncias de indicadores também respeitam o limite, sem travar o resto", async () => {
+    await conectar();
+    const antes = salvos().length;
+    act(() => (propsGrafico.aoMudarInstancias as (l: unknown) => void)([{ id: "i".repeat(70_000), tipo: "rsi", entradas: {}, estilo: {} }]));
+    expect(await screen.findByText(/limite do layout atingido/i)).toBeInTheDocument();
+    expect(salvos().length).toBe(antes);
     fireEvent.click(screen.getByRole("button", { name: "5m" }));
     await vi.waitFor(() => expect(salvos().length).toBe(antes + 1));
   });

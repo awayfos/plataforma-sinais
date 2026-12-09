@@ -30,12 +30,41 @@ export interface Ancora {
   preco: number;
 }
 
-export type Desenho =
-  | { id: string; tipo: "linha"; preco: number }
-  | { id: string; tipo: "zona"; de: number; ate: number }
-  | { id: string; tipo: "tendencia"; a: Ancora; b: Ancora }
-  | { id: string; tipo: "raio"; a: Ancora; b: Ancora }
-  | { id: string; tipo: "raioH"; a: Ancora };
+export type EstiloLinha = "solida" | "tracejada" | "pontilhada";
+
+/** Aparência opcional de um desenho (ausente = padrão da ferramenta). */
+export interface EstiloDesenho {
+  cor?: string;
+  espessura?: number;
+  linha?: EstiloLinha;
+  /** Estende a reta para a esquerda/direita (raio = só direita; reta = os dois lados). */
+  estenderEsq?: boolean;
+  estenderDir?: boolean;
+}
+
+interface BaseDesenho {
+  id: string;
+  oculto?: boolean;
+  bloqueado?: boolean;
+  estilo?: EstiloDesenho;
+}
+
+export type Desenho = BaseDesenho &
+  (
+    | { tipo: "linha"; preco: number }
+    | { tipo: "zona"; de: number; ate: number }
+    | { tipo: "tendencia"; a: Ancora; b: Ancora }
+    | { tipo: "raio"; a: Ancora; b: Ancora }
+    | { tipo: "raioH"; a: Ancora }
+    | { tipo: "reta"; a: Ancora; b: Ancora }
+    | { tipo: "vertical"; t: Ms }
+    | { tipo: "canal"; a: Ancora; b: Ancora; c: Ancora }
+    | { tipo: "retangulo"; a: Ancora; b: Ancora }
+    | { tipo: "fib"; a: Ancora; b: Ancora }
+    | { tipo: "texto"; a: Ancora; texto: string }
+    | { tipo: "regua"; a: Ancora; b: Ancora }
+    | { tipo: "posicao"; lado: "long" | "short"; a: Ancora; b: Ancora; stop: number }
+  );
 
 export interface IndicadoresGrafico {
   ema: boolean;
@@ -51,6 +80,8 @@ export interface LayoutUsuario {
   indicadores?: Partial<IndicadoresGrafico>;
   /** Períodos e cores dos indicadores (lib/grafico/configIndicadores.ts, normalizado ao ler). */
   configIndicadores?: unknown;
+  /** Indicadores por instância (lib/grafico/indicadores/instancias.ts, validado ao ler). */
+  instanciasIndicadores?: unknown;
   /** Cursor com ímã (gruda no OHLC da barra). */
   ima?: boolean;
   /** Ativos favoritos na lista. */
