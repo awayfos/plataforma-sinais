@@ -149,6 +149,17 @@ export interface Leitura {
   sinais_concordantes: number;
   sinais_considerados: number;
   aviso: string;
+  /** Viés da leitura em relação ao 4h/1D; `null` sem dados de 4h/1D (ausente em servidores antigos). */
+  alinhamento?: "a_favor" | "contra" | "neutro" | null;
+  /** A leitura aponta contra o 4h/1D: a pontuação foi reduzida. */
+  contra_tendencia_maior?: boolean;
+}
+
+/** Viés descritivo do 4h/1D. Não é probabilidade nem sinal. */
+export interface ContextoMaior {
+  vies: "alta" | "baixa" | "neutro" | "sem_dados";
+  pontuacao: number;
+  aviso: string;
 }
 
 export interface Analise {
@@ -185,6 +196,7 @@ export interface Analise {
   /** Camadas do gráfico (HUD): pivôs, BOS/CHoCH, zonas e regimes. Ausente em servidores antigos. */
   camadas?: import("@/lib/hud/camadas").CamadasAnalise | null;
   leitura?: Leitura | null;
+  contexto_maior?: ContextoMaior | null;
 }
 
 export interface HistoricoSituacao {
