@@ -607,7 +607,11 @@ export function Grafico({
     if (raiz.current) raiz.current.dataset.caixaSel = [c.x1, c.y1, c.x2, c.y2].map(Math.round).join(",");
     const larg = areaPreco().largura;
     const x = Math.round(Math.min(Math.max((c.x1 + c.x2) / 2, 150), Math.max(150, larg - 150)));
-    const y = Math.round(Math.max(c.y1 - 46, 6));
+    const alt = raiz.current?.clientHeight ?? 0;
+    // Acima do desenho; se não couber, abaixo; sempre dentro da área do gráfico.
+    let y = c.y1 - 46 >= 6 ? c.y1 - 46 : c.y2 + 10;
+    if (alt > 0) y = Math.min(y, alt - 46);
+    y = Math.round(Math.max(y, 6));
     const atual = lojaMini.ler();
     if (!atual || Math.abs(atual.x - x) >= 1 || Math.abs(atual.y - y) >= 1) lojaMini.definir({ x, y });
   }

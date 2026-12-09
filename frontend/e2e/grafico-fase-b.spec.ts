@@ -73,3 +73,70 @@ test("indicadores: adiciona um RSI pela janela e muda o período nas configuraç
   await config.getByRole("button", { name: "OK" }).click();
   await expect(page.getByTestId("legenda-indicador").filter({ hasText: "RSI 21 close" })).toBeVisible();
 });
+
+test("mini-barra: um clique seleciona, lixeira apaga e desfazer restaura", async ({ page, context }) => {
+  await entrarComCookie(context);
+  await simularBackend(page);
+  await page.goto("/terminal");
+  const grafico = page.getByTestId("grafico");
+  await expect(grafico).toHaveAttribute("data-faixa-de", /.+/);
+  const area = (await page.getByRole("img", { name: /Gráfico de candles/ }).boundingBox())!;
+  const x = (f: number) => area.x + area.width * f;
+  const y = (f: number) => area.y + area.height * f;
+
+  await page.getByRole("button", { name: "Ímã" }).click();
+  await page.getByRole("button", { name: "Linha de tendência" }).click();
+  await page.mouse.click(x(0.4), y(0.45));
+  await page.mouse.move(x(0.6), y(0.35));
+  await page.mouse.click(x(0.6), y(0.35));
+  const mini = page.getByRole("toolbar", { name: "Edição do desenho" });
+  await expect(mini).toBeVisible();
+
+  // Esc desmarca; um único clique na linha seleciona de novo e mostra a barra.
+  await page.keyboard.press("Escape");
+  await expect(mini).toBeHidden();
+  await page.mouse.click(x(0.5), y(0.4));
+  await expect(mini).toBeVisible();
+
+  // A lixeira é o primeiro botão, visível e dentro do gráfico.
+  const lixeira = mini.getByRole("button", { name: "Remover" });
+  await expect(lixeira).toBeVisible();
+  await expect(mini.getByRole("button").first()).toHaveAccessibleName("Remover");
+  const caixa = (await mini.boundingBox())!;
+  expect(caixa.x).toBeGreaterThanOrEqual(area.x - 1);
+  expect(caixa.x + caixa.width).toBeLessThanOrEqual(area.x + area.width + 1);
+  expect(caixa.y).toBeGreaterThanOrEqual(area.y - 1);
+
+  await lixeira.click();
+  await expect(mini).toBeHidden();
+  await page.getByRole("button", { name: "Objetos" }).click();
+  await expect(page.getByTestId("painel-objetos").getByRole("listitem")).toHaveCount(0);
+  await page.getByRole("button", { name: "Fechar objetos" }).click();
+
+  await page.getByRole("button", { name: "Desfazer", exact: true }).click();
+  await page.getByRole("button", { name: "Objetos" }).click();
+  await expect(page.getByTestId("painel-objetos").getByRole("listitem")).toHaveCount(1);
+});
+
+test.describe("toque", () => {
+  test.use({ hasTouch: true });
+  test("um toque na linha seleciona e mostra a mini-barra", async ({ page, context }) => {
+    await entrarComCookie(context);
+    await simularBackend(page);
+    await page.goto("/terminal");
+    await expect(page.getByTestId("grafico")).toHaveAttribute("data-faixa-de", /.+/);
+    const area = (await page.getByRole("img", { name: /Gráfico de candles/ }).boundingBox())!;
+    const x = (f: number) => area.x + area.width * f;
+    const y = (f: number) => area.y + area.height * f;
+    await page.getByRole("button", { name: "Ímã" }).click();
+    await page.getByRole("button", { name: "Linha de tendência" }).click();
+    await page.mouse.click(x(0.4), y(0.45));
+    await page.mouse.click(x(0.6), y(0.35));
+    const mini = page.getByRole("toolbar", { name: "Edição do desenho" });
+    await expect(mini).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(mini).toBeHidden();
+    await page.touchscreen.tap(x(0.5), y(0.4));
+    await expect(mini).toBeVisible();
+  });
+});

@@ -13,9 +13,9 @@ const LINHAS: { valor: EstiloLinha; nome: string; tracos: string }[] = [
   { valor: "pontilhada", nome: "Pontilhada", tracos: "1.5 3.5" },
 ];
 
-function Botao({ icone, rotulo, aoClicar, ativo = false }: { icone: NomeIcone; rotulo: string; aoClicar: () => void; ativo?: boolean }) {
+function Botao({ icone, rotulo, aoClicar, ativo = false, destaque = false }: { icone: NomeIcone; rotulo: string; aoClicar: () => void; ativo?: boolean; destaque?: boolean }) {
   return (
-    <button type="button" aria-label={rotulo} title={rotulo} aria-pressed={ativo} onClick={aoClicar} className={`${BOTAO} ${ativo ? "bg-painel-2 text-texto" : ""}`}>
+    <button type="button" aria-label={rotulo} title={rotulo} aria-pressed={ativo} onClick={aoClicar} className={`${BOTAO} ${ativo ? "bg-painel-2 text-texto" : ""} ${destaque ? "text-[#f0616d] hover:text-[#f0616d]" : ""}`}>
       <Icone nome={icone} tamanho={16} />
     </button>
   );
@@ -35,6 +35,8 @@ export function MiniBarraDesenho({ d, x, y, acoes }: { d: Desenho; x: number; y:
       className="absolute z-30 flex -translate-x-1/2 items-center gap-0.5 rounded-md border border-borda bg-painel p-1 shadow-lg"
       onPointerDown={(ev) => ev.stopPropagation()}
     >
+      <Botao icone="lixeira" rotulo="Remover" aoClicar={() => acoes.remover(d.id)} destaque />
+      <span className="mx-0.5 h-5 w-px bg-borda" aria-hidden="true" />
       {d.tipo !== "regua" && d.tipo !== "posicao" && (
         <div className="relative">
           <button type="button" aria-label="Cor" title="Cor" aria-expanded={aberto === "cor"} onClick={() => alternar("cor")} className={BOTAO}>
@@ -123,7 +125,6 @@ export function MiniBarraDesenho({ d, x, y, acoes }: { d: Desenho; x: number; y:
       <Botao icone={d.bloqueado ? "cadeado" : "cadeadoAberto"} rotulo={d.bloqueado ? "Desbloquear" : "Bloquear"} ativo={!!d.bloqueado} aoClicar={() => acoes.alternarBloqueio(d.id)} />
       <Botao icone="copiar" rotulo="Duplicar" aoClicar={() => acoes.clonar(d.id)} />
       <Botao icone="engrenagem" rotulo="Configurações" aoClicar={() => acoes.configurar(d.id)} />
-      <Botao icone="lixeira" rotulo="Remover" aoClicar={() => acoes.remover(d.id)} />
     </div>
   );
 }
