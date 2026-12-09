@@ -6,7 +6,7 @@ import asyncio
 from collections.abc import Sequence
 from typing import Any
 
-from sinais.api.servicos import FonteEventos, Servicos
+from sinais.api.servicos import Servicos
 from sinais.api.sinais_ao_vivo import BuscaCampeao
 from sinais.api.velas import GestorVelas
 from sinais.api.ws_canais import Distribuidor, traduzir_evento
