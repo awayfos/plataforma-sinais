@@ -98,6 +98,8 @@ def test_simulacao_usa_a_regra_da_exnova_e_um_segundo_de_preco(df: pd.DataFrame)
         "IGNORADO_ATIVO",
     }
     liquidadas = ops[ops["resultado"].isin(["WIN", "LOSS", "TIE"])]
+    assert set(ops["exp"]) == {"15m"}  # o rótulo que avaliar_familia filtra
+    assert len(liquidadas) > 0
     assert ((liquidadas["vencimento_t"] - liquidadas["decisao"]) <= 15 * M).all()
     assert EXNOVA.regras[Expiracao.M15].corte_ms == 5 * M
 
@@ -210,3 +212,19 @@ def test_relatorio_com_aprovado_nao_liga_sinal() -> None:
     r = pm.avaliar_familia(_ops("H1|15m|38.2-50", "BTCUSDT", 900, 500))
     texto = pm.relatorio_md(r, "confirmatoria")
     assert "BTCUSDT H1|15m|38.2-50" in texto and "não** liga nenhum sinal" in texto
+
+
+def test_relatorio_de_rodada_sem_operacoes_e_invalido_e_nao_sem_vantagem() -> None:
+    vazio = pm.avaliar_familia(pd.DataFrame(columns=_ops("x", "BTCUSDT", 1, 1).columns))
+    texto = pm.relatorio_md(vazio, "exploratoria")
+    assert "Rodada inválida" in texto and "nenhuma hipótese aprovada" not in texto
+
+
+def test_ponta_a_ponta_simulacao_e_avaliacao_usam_o_mesmo_rotulo_de_expiracao() -> None:
+    d = mercado(15 * 1440)
+    ev = pm.todos_eventos(d)
+    seg = np.arange(int(d.index[0]), int(d.index[-1]) + M, 1000, dtype="int64")
+    c = d["c"].to_numpy()[np.clip(((seg - int(d.index[0])) // M).astype(int), 0, len(d) - 1)]
+    ops = pm.simular_grupos(d, ev, SeriePrecos(seg, c, c, 1000), Expiracao.M15)
+    r = pm.avaliar_familia(ops.assign(ativo="BTCUSDT"))
+    assert r["n"].sum() > 0

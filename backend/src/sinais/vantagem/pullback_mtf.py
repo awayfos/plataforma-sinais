@@ -47,6 +47,7 @@ ATIVOS = ("BTCUSDT", "ETHUSDT")
 TEMPOS = ("5m", "15m")
 _TG = {"5m": TempoGrafico.M5, "15m": TempoGrafico.M15}
 EXPIRACAO_PRIMARIA = "15m"
+ROTULO_EXPIRACAO = {Expiracao.M5: "5m", Expiracao.M15: "15m"}
 CAUDA_4H, CAUDA_1D = 120, 90  # candles usados no viés (iguais ao provedor ao vivo)
 LIVRO_AVISO = "pesquisa pré-registrada — não validado — não é sinal"
 
@@ -260,7 +261,7 @@ def simular_grupos(
             hipotese=sub["hipotese"].to_numpy(),
             tf=sub["tf"].to_numpy(),
             alinhamento=sub["alinhamento"].to_numpy(),
-            exp=exp.value,
+            exp=ROTULO_EXPIRACAO[exp],
         )
         partes.append(ops)
     return pd.concat(partes, ignore_index=True) if partes else pd.DataFrame()
@@ -330,6 +331,7 @@ def _pct(x: float) -> str:
 def relatorio_md(avaliacao: pd.DataFrame, etapa: str, extra: list[str] | None = None) -> str:
     """Relatório honesto: mostra todos os testes e diz claramente quando nada passa."""
     aprov = avaliacao[avaliacao["aprovado"]]
+    vazia = int(avaliacao["n"].sum()) == 0
     linhas = [
         f"# Pullback / MTF / consolidação — etapa {etapa}",
         "",
@@ -360,7 +362,12 @@ def relatorio_md(avaliacao: pd.DataFrame, etapa: str, extra: list[str] | None = 
             f"| {'sim' if x['aprovado'] else 'não'} |"
         )
     linhas.append("")
-    if aprov.empty:
+    if vazia:
+        linhas.append(
+            "**Rodada inválida: nenhuma operação liquidada em nenhum teste.** Isso é falha de "
+            'dados ou de execução, **não** é resultado de "sem vantagem".'
+        )
+    elif aprov.empty:
         linhas.append(
             "**Resultado: nenhuma hipótese aprovada (sem vantagem demonstrada).** Os números acima "
             "são o que saiu, sem ajuste de parâmetros."

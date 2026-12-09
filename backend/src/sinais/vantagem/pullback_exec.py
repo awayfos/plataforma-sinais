@@ -70,6 +70,8 @@ async def _ativo(a: argparse.Namespace) -> None:  # pragma: no cover - rede e da
     ]
     ops = pd.concat(partes, ignore_index=True)
     ops.to_csv(saida / "operacoes.csv.gz", index=False)
+    print(f"{a.ativo}: 1 s de {len(precos._t)} segundos", flush=True)
+    print(ops.groupby(["exp", "resultado"]).size().to_string(), flush=True)
     (saida / "lacunas.txt").write_text("\n".join(lacunas) or "nenhuma")
     print(f"{a.ativo}: {len(ops)} operações simuladas; lacunas: {lacunas or 'nenhuma'}")
 
