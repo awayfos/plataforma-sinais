@@ -187,6 +187,10 @@ class Leitura(_Saida):
     sinais_concordantes: int
     sinais_considerados: int
     aviso: str
+    # Viés da leitura em relação ao 4h/1D (``analise.mtf``); null sem dados de 4h/1D.
+    alinhamento: Literal["a_favor", "contra", "neutro"] | None = None
+    # True quando a leitura aponta contra o 4h/1D: a pontuação foi reduzida (peso menor).
+    contra_tendencia_maior: bool = False
 
 
 class PivoCamada(_Saida):
@@ -220,13 +224,73 @@ class RegimeCamada(_Saida):
     tendencia: Literal[-1, 1]
 
 
+class ConsolidacaoCamada(_Saida):
+    """Caixa de consolidação (``analise.consolidacao``). Os cinco primeiros campos são o formato
+    que o frontend do gráfico já espera (``ConsolidacaoAnalise``); o resto é descritivo."""
+
+    tipo: Literal["consolidacao"] = "consolidacao"
+    topo: float
+    base: float
+    t_inicio: int
+    status: Literal["ativa", "rompida"]
+    tempo: Literal["5m", "15m"]
+    duracao_candles: int
+    toques_topo: int
+    toques_base: int
+    largura_atr: float
+    contracao_atr: float | None
+    comprimida: bool
+    rompimento: Literal["alta", "baixa"] | None = None
+    t_rompimento: int | None = None
+
+
 class Camadas(_Saida):
     """Dados para as camadas do gráfico (HUD); listas curtas, ordenadas no tempo."""
 
+    consolidacoes: list[ConsolidacaoCamada] = Field(default_factory=list)
     pivos: list[PivoCamada] = Field(default_factory=list)
     eventos: list[EventoCamada] = Field(default_factory=list)
     zonas: list[ZonaCamada] = Field(default_factory=list)
     regimes: list[RegimeCamada] = Field(default_factory=list)
+
+
+class ViesMaiorTempo(_Saida):
+    tempo: Literal["4h", "1d"]
+    vies: Literal["alta", "baixa", "neutro"] | None  # null = candles insuficientes
+    estrutura: Literal[-1, 0, 1]
+    medias: Literal[-1, 0, 1]
+    inclinacao_atr: float
+    candles: int
+
+
+class ContextoMaior(_Saida):
+    """Viés descritivo do 4h/1D (``analise.mtf``). Não é probabilidade nem sinal."""
+
+    vies: Literal["alta", "baixa", "neutro", "sem_dados"]
+    pontuacao: float  # -1..1 (4h pesa 0,6; 1D, 0,4)
+    h4: ViesMaiorTempo | None = None
+    d1: ViesMaiorTempo | None = None
+    aviso: str = "Contexto descritivo (4h/1D) — não é sinal"
+
+
+class PullbackAnalise(_Saida):
+    """Recuo dentro de uma perna de impulso (``analise.pullback``). Descritivo, não é sinal."""
+
+    tempo: Literal["1m", "5m", "15m"]
+    direcao: Literal["alta", "baixa"]  # direção do impulso
+    t_inicio: int
+    t_fim: int
+    preco_inicio: float
+    preco_fim: float
+    tamanho_atr: float
+    retracao: float  # fração da perna devolvida agora (0..1)
+    retracao_max: float
+    fib_proxima: float
+    fib_distancia: float
+    estado: Literal["impulso", "em_pullback", "gatilho", "retomou"]
+    t_gatilho: int | None = None
+    rotulo: str  # ex.: "pullback 38% de alta"
+    alinhamento: Literal["a_favor", "contra", "neutro"] | None = None
 
 
 class Analise(_Saida):
@@ -245,6 +309,8 @@ class Analise(_Saida):
     resumo: list[str]
     camadas: Camadas | None = None
     leitura: Leitura | None = None
+    contexto_maior: ContextoMaior | None = None
+    pullbacks: list[PullbackAnalise] = Field(default_factory=list)
 
 
 class HistoricoSituacao(_Saida):

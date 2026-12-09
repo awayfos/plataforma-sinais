@@ -25,6 +25,14 @@ toques), **exaustão** (impulso forte perdendo força com RSI extremo na direç�
 pressão contra ele), **lateral** (marcado lateral e ADX < 25, ou tudo sem tendência com ADX < 20),
 senão **tendência**.
 
+**Hierarquia top-down.** Com o contexto 4h/1D (``analise.mtf``), a leitura dos tempos menores é
+vista de cima para baixo: 4h/1D → 1h/15m (T e E) → 5m/1m (gatilho). ``alinhamento`` diz se o viés
+da leitura é a favor, contra ou neutro em relação ao 4h/1D. Contra: a pontuação é multiplicada por
+0,5 (``FATOR_CONTRA_MAIOR``), a leitura é marcada "contra a tendência maior" e perde um degrau de
+concordância. A favor não aumenta a pontuação (não inflar a confiança). O fator é de exibição, não
+validado; a hipótese H2 do pré-registro testa se o alinhamento importa. Descritivo, sem
+probabilidade.
+
 Nível de confiança da leitura: concordância entre T, E, P e R (os que não valem 0) com o viés,
 menos um degrau por contradição declarada. **Não é probabilidade de acerto.**
 """
@@ -33,6 +41,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal
 
+from sinais.analise.mtf import alinhamento_de
 from sinais.api.esquemas import FaixaConsolidacao, Leitura
 
 if TYPE_CHECKING:
@@ -55,6 +64,7 @@ ADX_FORTE, ADX_FRACO = 25.0, 20.0
 RSI_ALTO, RSI_BAIXO = 70.0, 30.0
 PRESSAO_MINIMA = 0.1
 FRESCO_MIN, VENCIDO_MIN = 15, 120
+FATOR_CONTRA_MAIOR = 0.5  # pontuação × 0,5 quando a leitura contraria o 4h/1D
 
 _EVENTO_TEXTO = {
     "BOS_ALTA": ("BOS de alta", 1),
@@ -182,6 +192,13 @@ def ler(a: Analise) -> Leitura:
     r_ = _posicao(a, bool(zona))
     pontuacao = PESO_T * t + PESO_E * e_val + PESO_P * p + PESO_R * r_
     pontuacao = max(-1.0, min(1.0, pontuacao))
+    d0 = 0 if abs(pontuacao) < LIMIAR_NEUTRO else _sinal(pontuacao)
+    ctx = a.contexto_maior
+    alinhamento = alinhamento_de(d0, ctx.vies) if ctx is not None else None
+    contra_maior = alinhamento == "contra"
+    if contra_maior:
+        pontuacao *= FATOR_CONTRA_MAIOR
+        contradicoes += 1
     d = 0 if abs(pontuacao) < LIMIAR_NEUTRO else _sinal(pontuacao)
     vies: Literal["comprador", "vendedor", "neutro"] = (
         "comprador" if d > 0 else "vendedor" if d < 0 else "neutro"
@@ -238,6 +255,17 @@ def ler(a: Analise) -> Leitura:
     contra: list[str] = []
     for lado_item, texto_item in itens:
         (a_favor if d != 0 and lado_item == d else contra).append(texto_item)
+
+    if ctx is not None and alinhamento is not None and ctx.vies in ("alta", "baixa"):
+        if contra_maior:
+            contra.append(
+                f"Leitura contra a tendência maior (4h/1D em {ctx.vies}): peso reduzido pela metade"
+            )
+        elif alinhamento == "a_favor":
+            a_favor.append(f"A favor da tendência maior: 4h/1D em {ctx.vies}")
+    nota_pb = _nota_pullback(a, d)
+    if nota_pb is not None:
+        (a_favor if nota_pb[0] else contra).append(nota_pb[1])
 
     # --- notas que não apontam para um lado
     lateral_com_adx = a.price_action.lateral and adx is not None and adx >= ADX_FORTE
@@ -311,7 +339,31 @@ def ler(a: Analise) -> Leitura:
         sinais_concordantes=concordantes,
         sinais_considerados=considerados,
         aviso=AVISO,
+        alinhamento=alinhamento,
+        contra_tendencia_maior=contra_maior,
     )
+
+
+def _nota_pullback(a: Analise, d: int) -> tuple[bool, str] | None:
+    """Frase descritiva do pullback mais relevante (15m, depois 5m, depois 1m): (a favor?, texto).
+    Sem probabilidade: só o recuo medido, o nível de Fibonacci mais perto e o estado."""
+    for tempo in ("15m", "5m", "1m"):
+        for pb in a.pullbacks:
+            if pb.tempo != tempo or pb.estado not in ("em_pullback", "gatilho"):
+                continue
+            lado = 1 if pb.direcao == "alta" else -1
+            texto = (
+                f"{pb.rotulo[0].upper()}{pb.rotulo[1:]} no {pb.tempo}: recuo perto de "
+                f"{_fmt(pb.fib_proxima * 100)}% de Fibonacci"
+            )
+            if pb.estado == "gatilho":
+                texto += "; retomada do impulso acabou de romper a microestrutura"
+            else:
+                texto += "; aguardando estabilizar e retomar"
+            if pb.alinhamento == "contra":
+                texto += " (contra a tendência maior)"
+            return d != 0 and lado == d, texto
+    return None
 
 
 def _o_que_esperar(a: Analise, contexto: str, vies: str) -> str:
