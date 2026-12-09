@@ -59,7 +59,7 @@ o regime; ver a Emenda 1 do pré-registro) e as fontes foram fixadas por SHA-256
 hipóteses e os mesmos dados foram rodados de novo (run da etapa `exploratoria` no commit do PR
 posterior a `29c3a9f`). **O resultado não mudou: nenhuma das 32 foi aprovada.** Os ICs por dia
 ficaram praticamente iguais aos Wilson ingênuos (a diferença é de 0,1 a 0,5 ponto percentual),
-porque os eventos desta amostra têm no máximo ~1 evento por dia por grupo nos grupos de H1/H3; em
+porque nos grupos de H1 e H3 há só 1 a 2 eventos por dia com operação (n / dias); em
 H2, com ~21 eventos por dia, o IC por dia (BTC 47,9%–50,0%; ETH 49,0%–50,9%) também ficou bem abaixo
 de 53,76%, e `H2|dif` deu p = 0,88 (BTC) e 0,29 (ETH). Como o resultado v1 já era conhecido quando a
 Emenda 1 foi escrita, esta reexecução **não é um teste novo**: serve para mostrar que a conclusão não
