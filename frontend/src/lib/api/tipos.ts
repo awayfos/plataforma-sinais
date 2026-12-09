@@ -261,6 +261,61 @@ export interface SituacoesAgora {
   aviso: string;
 }
 
+/** `GET /api/derivativos`: cada bloco é null quando não há dado recente da Binance Futures. */
+export interface FundingFuturos {
+  /** Fração (0,0001 = 0,01%). */
+  taxa: number;
+  proximo_ms: Ms;
+  faltam_s: number;
+  atualizado_ms: Ms;
+  atualizado_ha_s: number;
+}
+export interface LiquidacaoFuturos {
+  t: Ms;
+  /** Posição liquidada. */
+  lado: "long" | "short";
+  preco: number;
+  qtd: number;
+  valor_usd: number;
+}
+export interface TotalLiquidacoes {
+  long_usd: number;
+  short_usd: number;
+  n_long: number;
+  n_short: number;
+}
+export interface LiquidacoesFuturos {
+  itens: LiquidacaoFuturos[];
+  h1: TotalLiquidacoes;
+  h24: TotalLiquidacoes;
+  atualizado_ms: Ms;
+  atualizado_ha_s: number;
+}
+export interface OpenInterestFuturos {
+  valor: number;
+  variacao_1h_pct: number | null;
+  variacao_24h_pct: number | null;
+  atualizado_ms: Ms;
+  atualizado_ha_s: number;
+}
+export interface LongShortFuturos {
+  top_posicoes: number;
+  contas: number;
+  taker_compra_venda: number;
+  carimbo_ms: Ms;
+  atualizado_ms: Ms;
+  atualizado_ha_s: number;
+}
+export interface DerivativosFuturos {
+  simbolo: string;
+  t: Ms;
+  funding: FundingFuturos | null;
+  liquidacoes: LiquidacoesFuturos | null;
+  open_interest: OpenInterestFuturos | null;
+  long_short: LongShortFuturos | null;
+  aviso: string;
+}
+
 /** Canal `livro:SIMB`: até 20 níveis por lado, [preço, quantidade] em texto; bids do maior ao menor. */
 export interface LivroAoVivo {
   t: Ms;

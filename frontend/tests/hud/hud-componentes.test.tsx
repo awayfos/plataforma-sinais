@@ -57,9 +57,10 @@ describe("Secao e DockInferior", () => {
 
   it("a doca navega entre abas com as setas", () => {
     const mudar = vi.fn();
-    const conteudo = { mente: "a", livro: "b", negocios: "c", diario: "d", alertas: "e" };
+    const conteudo = { mente: "a", livro: "b", negocios: "c", funding: "f", liquidacoes: "g", oi: "h", longshort: "i", diario: "d", alertas: "e" };
     render(<DockInferior aba="mente" aoMudarAba={mudar} aberta aoAlternar={() => {}} conteudo={conteudo} />);
-    expect(screen.getAllByRole("tab")).toHaveLength(5);
+    expect(screen.getAllByRole("tab")).toHaveLength(9);
+    for (const nome of ["Funding", "Liquidações", "Open interest", "Long/Short"]) expect(screen.getByRole("tab", { name: nome })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Mente da IA" })).toHaveAttribute("aria-selected", "true");
     fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowRight" });
     expect(mudar).toHaveBeenCalledWith("livro");

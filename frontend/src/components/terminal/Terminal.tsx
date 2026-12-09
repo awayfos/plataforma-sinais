@@ -51,6 +51,7 @@ import { PresetsPeriodo } from "@/components/hud/PresetsPeriodo";
 import { MenteDaIADoca } from "@/components/hud/MenteDaIADoca";
 import { LivroDoca } from "@/components/terminal/LivroDoca";
 import { NegociosDoca } from "@/components/terminal/NegociosDoca";
+import { FundingDoca, LiquidacoesDoca, LongShortDoca, OpenInterestDoca } from "@/components/terminal/DerivativosDoca";
 import { Secao } from "@/components/hud/Secao";
 import { publicarTicker } from "@/lib/grafico/tickers";
 import { ABAS_DOCA } from "@/lib/hud/layout";
@@ -721,6 +722,10 @@ export function Terminal() {
     mente: admin ? <MenteDaIADoca /> : null,
     livro: simbolo ? <LivroDoca simbolo={simbolo} /> : nota("Escolha um ativo para ver o livro de ofertas."),
     negocios: simbolo ? <NegociosDoca simbolo={simbolo} /> : nota("Escolha um ativo para ver os negócios."),
+    funding: simbolo ? <FundingDoca simbolo={simbolo} /> : nota("Escolha um ativo para ver o funding."),
+    liquidacoes: simbolo ? <LiquidacoesDoca simbolo={simbolo} /> : nota("Escolha um ativo para ver as liquidações."),
+    oi: simbolo ? <OpenInterestDoca simbolo={simbolo} /> : nota("Escolha um ativo para ver o open interest."),
+    longshort: simbolo ? <LongShortDoca simbolo={simbolo} /> : nota("Escolha um ativo para ver o long/short."),
     diario: simbolo && aberto ? (
       <div className="space-y-2">
         <BotaoEntrei simbolo={simbolo} />

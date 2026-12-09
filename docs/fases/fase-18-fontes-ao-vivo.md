@@ -102,3 +102,9 @@ A verificação que vale é no servidor de produção (BR ou UE), em um comando:
 Ele grava a janela de ontem, compara velas/prêmio com o arquivo e mede o deslocamento do carimbo das
 métricas. Se `metricas_deslocamento_ms` ≠ `DESLOCAMENTO_CARIMBO_MS`, corrija a constante em
 `dados/futuros.py`. Até passar, T1–T3 ficam `paridade-nao-verificada`.
+
+## Abas de derivativos no dock (BTC/ETH)
+- API: `GET /api/derivativos?simbolo=` (REST, só leitura; modo avançado; contrato em `docs/api/contrato-v1.md`). Lê `futuros_mark` (funding e próximo funding), `futuros_liquidacoes`, `futuros_oi` e `futuros_metricas` (long/short e taker). Sem WebSocket novo: não entra nos 20 canais.
+- Frescor: cada bloco vem `null` se o dado for mais velho que o limite (mark/liquidações 60 s, OI 3 min, métricas 15 min). O cliente mostra "atualizado há X s" (idade do servidor + tempo local desde o recebimento) e, sem dado ou defasado, "Sem dados da Binance Futures no momento" (por exemplo com a Binance bloqueada por região). Nenhum número é estimado ou preenchido.
+- Abas: **Funding** (taxa estimada e contagem até o próximo), **Liquidações** (totais long × short em 1 h e 24 h e lista ao vivo), **Open interest** (valor e variação em 1 h/24 h), **Long/Short** (maiores traders, contas e compra ÷ venda taker). Textos descritivos, sem promessa de resultado.
+- Testes: `backend/tests/unit/api/test_derivativos.py` (autenticação, plano, ativo, isolamento por ativo, dado defasado), `tests/integracao/test_derivativos_pg.py`, `frontend/tests/derivativos/`.

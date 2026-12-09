@@ -7,6 +7,10 @@ const ROTULOS: Record<AbaDoca, string> = {
   mente: "Mente da IA",
   livro: "Livro de ofertas",
   negocios: "Negócios",
+  funding: "Funding",
+  liquidacoes: "Liquidações",
+  oi: "Open interest",
+  longshort: "Long/Short",
   diario: "Diário",
   alertas: "Alertas",
 };
