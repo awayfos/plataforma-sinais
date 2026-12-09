@@ -26,7 +26,8 @@ AGORA = 1_795_575_600_000
 def leitor_completo(agora: int = AGORA, simbolo: str = "BTCUSDT") -> LeitorDerivativosMemoria:
     lei = LeitorDerivativosMemoria()
     # Coleta viva há mais de 24 h (cobertura completa das duas janelas).
-    lei.marks.append(MarkPrice(simbolo, agora - 25 * H, 59_000.0, 59_000.0, 0.0001, agora))
+    for t in (agora - 25 * H, agora - 24 * H + 5 * S, agora - H + 5 * S):
+        lei.marks.append(MarkPrice(simbolo, t, 59_000.0, 59_000.0, 0.0001, agora))
     lei.marks.append(MarkPrice(simbolo, agora - 2 * S, 60_000.0, 60_010.0, 0.0001, agora + 3 * H))
     lei.ois += [
         OiInstantaneo(simbolo, agora - 24 * H - M, 80_000.0),
@@ -231,7 +232,7 @@ def test_totais_completos_trazem_a_cobertura_total() -> None:
 
 def test_coleta_recente_deixa_os_totais_parciais() -> None:
     lei = leitor_completo()
-    lei.marks = [m for m in lei.marks if m.t > AGORA - H]  # coleta começou há 30 min
+    lei.marks = [m for m in lei.marks if m.t > AGORA - 40 * M]  # coleta começou há 30 min
     lei.marks.append(MarkPrice("BTCUSDT", AGORA - 30 * M, 1.0, 1.0, 0.0001, AGORA))
     r = asyncio.run(montar_derivativos(lei, "BTCUSDT", AGORA))
     assert r.liquidacoes is not None
