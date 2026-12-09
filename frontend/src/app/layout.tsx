@@ -13,7 +13,7 @@ const marca = Anton({ subsets: ["latin"], weight: "400", variable: "--fonte-marc
 export const metadata: Metadata = {
   metadataBase: new URL(URL_SITE),
   title: { default: "RAVORA", template: "%s · RAVORA" },
-  description: "Análise de mercado de cripto ao vivo e educação, com sinais só quando comprovados.",
+  description: "Leitura de mercado de BTC e ETH ao vivo e educação, para quem opera opções binárias, spot ou futuros. Sinais só quando comprovados.",
   applicationName: "RAVORA",
   appleWebApp: { capable: true, title: "RAVORA", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },

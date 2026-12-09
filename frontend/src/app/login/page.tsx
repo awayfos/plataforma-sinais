@@ -29,12 +29,12 @@ export default async function PaginaLogin({
             <span>A RAVORA traduz.</span>
           </h1>
           <ul>
-            <li>Leitura em tempo real de Bitcoin e Ethereum, explicada em português claro.</li>
+            <li>Leitura de mercado de BTC e ETH em tempo real, para opções binárias, spot e futuros, explicada em português claro.</li>
             <li>Sinal só quando provado em meses novos. Fora disso, ESPERAR.</li>
             <li>Histórico público com vitórias e derrotas, sem esconder nada.</li>
           </ul>
         </div>
-        <p className="relative text-xs text-apagado">Opções binárias têm alto risco. Nada aqui é promessa de retorno.</p>
+        <p className="relative text-xs text-apagado">Operar tem alto risco. Nada aqui é promessa de retorno.</p>
       </section>
 
       <section className="flex items-center justify-center px-5 py-10 sm:px-6 sm:py-12">

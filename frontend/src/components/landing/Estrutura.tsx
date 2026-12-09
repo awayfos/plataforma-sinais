@@ -35,7 +35,7 @@ export function RodapeLanding() {
         <Link href="/aviso-de-risco">Aviso de risco</Link>
         <Link href="/transparencia">Transparência</Link>
         <p>
-          Opções binárias têm alto risco e você pode perder todo o valor investido. A RAVORA é uma ferramenta de análise e
+          Operar opções binárias, spot ou futuros tem alto risco e você pode perder valor investido. A RAVORA é uma ferramenta de análise e
           educação: não é recomendação de investimento e não promete ganhos.
         </p>
       </div>

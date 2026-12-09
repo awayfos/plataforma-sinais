@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { GraficoIlustracao } from "@/components/landing/GraficoIlustracao";
 import { AvisoSemSinais } from "@/components/landing/AvisoSemSinais";
+import { ParaQuemOpera } from "@/components/landing/ParaQuemOpera";
 import { PlanosLanding } from "@/components/landing/Planos";
 import { RodapeLanding, TopoLanding } from "@/components/landing/Estrutura";
 
 export const metadata: Metadata = {
   title: { absolute: "RAVORA — o mercado fala, a RAVORA traduz" },
   description:
-    "Análise ao vivo de Bitcoin e Ethereum, gráfico tick a tick idêntico à Binance, leitura da IA, diário de operações e gestão de risco. Sinais só quando comprovados; quando houver sinais, o histórico será público.",
+    "Leitura de mercado de BTC e ETH para quem opera opções binárias, spot ou futuros: gráfico tick a tick idêntico à Binance, leitura da IA, diário de operações e gestão de risco. Sinais só quando comprovados; quando houver sinais, o histórico será público.",
   alternates: { canonical: "/" },
 };
 
@@ -46,15 +47,16 @@ export default function Inicio() {
       <main id="conteudo">
         <section className="wrap heroi" aria-labelledby="titulo-heroi">
           <div className="heroi-txt">
-            <span className="eyebrow">Inteligência de mercado para opções binárias</span>
+            <span className="eyebrow">Leitura de mercado de BTC e ETH</span>
             <h1 id="titulo-heroi" className="marca h1">
               O mercado fala.{" "}
               <br />
               <span>A RAVORA traduz.</span>
             </h1>
             <p className="lead">
-              A RAVORA lê cada negócio do Bitcoin e do Ethereum em tempo real, explica o que está acontecendo e mostra a
-              verdade sobre cada sinal — inclusive quando a melhor decisão é esperar.
+              Leitura de mercado de BTC e ETH para quem opera opções binárias, spot ou futuros: a RAVORA lê cada negócio em
+              tempo real, explica o que está acontecendo e mostra a verdade sobre cada sinal — inclusive quando a melhor
+              decisão é esperar.
             </p>
             <div className="linha">
               <a href="#planos" className="btn btn-ouro btn-g">
@@ -94,6 +96,8 @@ export default function Inicio() {
             ))}
           </div>
         </section>
+
+        <ParaQuemOpera />
 
         <section id="recursos" className="wrap sec" aria-labelledby="titulo-recursos">
           <div style={{ maxWidth: 720 }}>
