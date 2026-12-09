@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Carregando } from "@/components/ui/Estado";
 import { botao, campo, rotulo } from "@/components/ui/estilos";
 import { ErroApi } from "@/lib/api/cliente";
@@ -57,10 +57,7 @@ function Formulario({ inicial, aoSalvar }: { inicial: Contato; aoSalvar: (c: Con
 
 export function ContatoMensagens() {
   const { dados, recarregar } = useDados("contato-mensagens", (s) => telegram.contato(s));
-  // Guarda o último contato: ao recarregar depois de salvar o formulário não é desmontado.
-  const ultimo = useRef(dados);
-  if (dados) ultimo.current = dados;
-  const atual = ultimo.current;
-  if (!atual) return <Carregando linhas={2} />;
-  return <Formulario key={`${atual.consentimento}-${atual.telefone}`} inicial={atual} aoSalvar={recarregar} />;
+  // Sem olhar "carregando": ao recarregar depois de salvar, o formulário não é desmontado.
+  if (!dados) return <Carregando linhas={2} />;
+  return <Formulario key={`${dados.consentimento}-${dados.telefone}`} inicial={dados} aoSalvar={recarregar} />;
 }

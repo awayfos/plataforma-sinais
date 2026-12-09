@@ -85,7 +85,7 @@ def test_token_do_telegram_e_redigido_em_mensagem_campos_e_excecao(saida: io.Str
         obter_logger("teste").exception("erro")
     texto = saida.getvalue()
     assert "AAH-segredo_XYZ" not in texto and "123456789:" not in texto
-    assert texto.count("bot***") >= 4
+    assert texto.count("bot***") >= 3  # mensagem, campos e exceção
 
 
 def test_httpx_e_httpcore_ficam_em_warning(saida: io.StringIO) -> None:

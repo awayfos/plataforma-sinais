@@ -44,5 +44,7 @@ async def acesso_de(contas: RepositorioContas, usuario_id: int, agora: int) -> A
     if u is None:
         return None
     a = await contas.assinatura_atual(usuario_id, agora)
+    if a is not None and a.fim <= agora:  # vencida: o repositório devolve a última, vigente ou não
+        a = None
     p = await contas.plano(a.plano_id) if a is not None else None
     return Acesso(u, a, p)

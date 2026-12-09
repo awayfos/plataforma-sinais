@@ -207,3 +207,18 @@ def test_comandos_de_conta_inativa_respondem_assinatura_inativa() -> None:
         assert RelogioFixo is not None and bia
 
     asyncio.run(caso())
+
+
+def test_assinatura_vencida_nao_recebe_sinais_nem_alertas() -> None:
+    async def caso() -> None:
+        from .apoio import inserir_sinal
+
+        c = await cena()
+        ana, _ = await usuarios(c, fim=T0 - 1000)
+        await c.vincular(ana, 5)
+        await c.notificador.varrer_sinais(c.agora)
+        c.agora += 1000
+        await inserir_sinal(c, "publico", decisao=c.agora)
+        assert await c.notificador.varrer_sinais(c.agora) == 0
+
+    asyncio.run(caso())
