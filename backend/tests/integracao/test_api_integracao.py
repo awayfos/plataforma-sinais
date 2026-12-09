@@ -1,6 +1,7 @@
 """API com PostgreSQL/TimescaleDB e Redis reais: matriz de autorização, isolamento entre
 usuários e perda imediata de acesso (REST e WebSocket) quando a assinatura vence."""
 
+import asyncio
 import json
 import uuid
 from collections.abc import Iterator
@@ -18,7 +19,12 @@ from sqlalchemy.ext.asyncio import create_async_engine  # noqa: E402
 from sqlalchemy.pool import NullPool  # noqa: E402
 from starlette.websockets import WebSocketDisconnect  # noqa: E402
 
-from sinais.api.eventos_redis import fonte_redis, fonte_ticks  # noqa: E402
+from sinais.api.eventos_redis import (  # noqa: E402
+    FonteRedis,
+    FonteTicks,
+    fonte_redis,
+    fonte_ticks,
+)
 from sinais.api.velas import GestorVelas  # noqa: E402
 from sinais.eventos.contratos import (  # noqa: E402
     STREAM_ANALISE_ATUALIZADA,
@@ -54,11 +60,17 @@ class Ambiente:
 
     def __init__(self, app: App, c: TestClient, redis: Redis) -> None:
         self.app, self.c, self.redis = app, c, redis
+        self.fonte: FonteRedis
+        self.ticks: FonteTicks
         self.sessoes: dict[str, tuple[str, str]] = {}
 
     def chamar(self, fn: Any, *args: Any) -> Any:
         assert self.c.portal is not None
         return self.c.portal.call(fn, *args)
+
+    def aguardar(self, evento: asyncio.Event) -> None:
+        """Espera o aviso de prontidão (evento, não sleep); o prazo só evita travar o CI."""
+        self.chamar(asyncio.wait_for, evento.wait(), 30)
 
     def entrar(self, perfil: str, email: str, senha: str, totp: str | None = None) -> None:
         self.c.cookies.clear()
@@ -99,7 +111,8 @@ def amb() -> Iterator[Ambiente]:
         mercado=ConsultasMercadoPg(engine),
         analises=ArmazemAnalisesRedis(redis),
     )
-    app.servicos.fonte_eventos = fonte_redis(redis, bloqueio_ms=100)
+    fonte = fonte_redis(redis, bloqueio_ms=100)
+    app.servicos.fonte_eventos = fonte
     velas = GestorVelas(
         ["BTCUSDT", "ETHUSDT"],
         RepositorioCandlesPg(engine),
@@ -119,12 +132,11 @@ def amb() -> Iterator[Ambiente]:
         app.precos.get,
         payout_vigente(app.amb.repo, app.amb.relogio),
     )
-    app.servicos.tarefas = [
-        ("velas", lambda: velas.executar(0.05)),
-        ("ticks", fonte_ticks(redis, velas)),
-    ]
+    ticks = fonte_ticks(redis, velas)
+    app.servicos.tarefas = [("velas", lambda: velas.executar(0.05)), ("ticks", ticks)]
     with app.cliente() as c:
         a = Ambiente(app, c, redis)
+        a.fonte, a.ticks = fonte, ticks
         a.chamar(limpar_contas, engine)
         a.chamar(redis.delete, "analise:ultima:BTCUSDT", "analise:ultima:ETHUSDT")
         a.chamar(cliente, app.amb, EMAILS["vencido"], SENHA, SO_BTC, T0)
@@ -258,6 +270,8 @@ def test_fan_out_do_redis_streams_ate_o_websocket(amb: Ambiente) -> None:
         ws.send_json({"acao": "assinar", "canal": "analise:BTCUSDT"})
         ws.send_json({"acao": "assinar", "canal": "sinais:BTCUSDT"})
         assert ws.receive_json()["canal"] == "sinais:BTCUSDT"  # sem análise guardada ainda
+        # Assinatura do WS confirmada acima; falta o ponto de leitura do stream estar fixado.
+        amb.aguardar(amb.fonte.pronta)
         campos = evento_analise_atualizada("BTCUSDT", analise.t, texto)
         amb.chamar(amb.redis.xadd, STREAM_ANALISE_ATUALIZADA, campos)
         recebidas: dict[str, Any] = {}
@@ -273,7 +287,6 @@ def test_fan_out_do_redis_streams_ate_o_websocket(amb: Ambiente) -> None:
 def test_tick_do_pubsub_chega_ao_distribuidor_como_vela_em_formacao(amb: Ambiente) -> None:
     """Redis Pub/Sub real → GestorVelas → canal candles:BTCUSDT:1m (a entrega pelo WebSocket
     está em tests/unit/api/test_ws.py)."""
-    import time
     from decimal import Decimal
 
     from sinais.dados.negocios import canal_ticks, para_payload
@@ -282,14 +295,10 @@ def test_tick_do_pubsub_chega_ao_distribuidor_como_vela_em_formacao(amb: Ambient
     d = amb.app.servicos.distribuidor
     assinante = amb.chamar(d.novo_assinante)
     amb.chamar(d.assinar, assinante, "candles:BTCUSDT:1m")
+    amb.aguardar(amb.ticks.pronta)  # o servidor confirmou o psubscribe: publicar já não se perde
     n = Negocio(77, Decimal("61000.5"), Decimal("0.25"), T0 + 1234, False)
-    recebida = None
-    for _ in range(50):  # o Pub/Sub só entrega depois que a assinatura ficou ativa
-        amb.chamar(amb.redis.publish, canal_ticks("BTCUSDT"), para_payload("BTCUSDT", n))
-        time.sleep(0.1)
-        if not amb.chamar(assinante.fila.empty):
-            recebida = json.loads(amb.chamar(assinante.fila.get_nowait))
-            break
+    amb.chamar(amb.redis.publish, canal_ticks("BTCUSDT"), para_payload("BTCUSDT", n))
+    recebida = json.loads(amb.chamar(asyncio.wait_for, assinante.fila.get(), 10))
     assert recebida == {
         "canal": "candles:BTCUSDT:1m",
         "dados": {

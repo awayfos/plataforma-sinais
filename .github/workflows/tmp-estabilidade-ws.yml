@@ -1,0 +1,62 @@
+# TEMPORÁRIO: prova de estabilidade dos testes de WebSocket. Remover antes do merge.
+name: tmp-estabilidade-ws
+on:
+  push:
+    branches: [fix-ws-flaky]
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        lote: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - run: uv sync
+      - name: 30 rodadas
+        run: |
+          for i in $(seq 1 30); do
+            uv run pytest tests/unit/api/test_ws.py tests/unit/api/test_fonte_redis.py -q -p no:cacheprovider || { echo "FALHOU na rodada $i"; exit 1; }
+          done
+  integracao:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        lote: [1, 2, 3]
+    services:
+      db:
+        image: timescale/timescaledb:latest-pg18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:8-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      SINAIS_TESTE_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      SINAIS_TESTE_REDIS_URL: redis://localhost:6379/0
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - run: uv sync
+      - name: 30 rodadas
+        run: |
+          for i in $(seq 1 30); do
+            uv run pytest -m integracao tests/integracao/test_api_integracao.py -k "fan_out or pubsub or vencimento or revogacao" -q -p no:cacheprovider --timeout=0 2>/dev/null || uv run pytest -m integracao tests/integracao/test_api_integracao.py -k "fan_out or pubsub or vencimento or revogacao" -q -p no:cacheprovider || { echo "FALHOU na rodada $i"; exit 1; }
+          done
