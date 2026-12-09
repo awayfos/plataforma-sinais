@@ -31,9 +31,14 @@ class LeitorDerivativosPg:
         linhas = await self._linhas(stmt)
         if not linhas:
             return None
-        x = linhas[0]
+        x = linhas[0]._mapping  # ``Row.t`` é o acessor de tupla: a coluna ``t`` só por mapeamento
         return MarkPrice(
-            simbolo, de_datetime(x.t), x.mark, x.indice, x.funding, int(x.proximo_funding)
+            simbolo,
+            de_datetime(x["t"]),
+            x["mark"],
+            x["indice"],
+            x["funding"],
+            int(x["proximo_funding"]),
         )
 
     async def liquidacoes(self, simbolo: str, desde: InstanteMs, limite: int) -> list[Liquidacao]:
@@ -44,7 +49,7 @@ class LeitorDerivativosPg:
             .limit(limite)
         )
         return [
-            Liquidacao(simbolo, de_datetime(x.t), x.lado, x.preco, x.qtd)
+            Liquidacao(simbolo, de_datetime(x._mapping["t"]), x.lado, x.preco, x.qtd)
             for x in await self._linhas(stmt)
         ]
 
@@ -80,7 +85,10 @@ class LeitorDerivativosPg:
             .limit(1)
         )
         linhas = await self._linhas(stmt)
-        return OiInstantaneo(simbolo, de_datetime(linhas[0].t), linhas[0].oi) if linhas else None
+        if not linhas:
+            return None
+        x = linhas[0]._mapping
+        return OiInstantaneo(simbolo, de_datetime(x["t"]), x["oi"])
 
     async def metrica(self, simbolo: str) -> Metrica | None:
         stmt = (

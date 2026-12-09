@@ -121,7 +121,7 @@ def test_so_os_dados_do_ativo_pedido() -> None:
 
 # ------------------------------------------------------------------------- REST
 def _agora(app) -> int:  # type: ignore[no-untyped-def]
-    return app.amb.relogio.agora_ms()
+    return int(app.amb.relogio.agora_ms())
 
 
 def _popular(app, simbolo: str = "BTCUSDT") -> None:  # type: ignore[no-untyped-def]
