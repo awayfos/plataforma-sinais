@@ -31,6 +31,8 @@ class Configuracao(BaseModel):
     nivel_log: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     binance_ws_url: str = "wss://data-stream.binance.vision"
     binance_rest_url: str = "https://api.binance.com"
+    binance_futuros_ws_url: str = "wss://fstream.binance.com/market"
+    binance_futuros_rest_url: str = "https://fapi.binance.com"
     historico_dias: int = Field(default=730, ge=1, le=3650)
     historico_dias_1s: int = Field(default=2, ge=1, le=30)
 

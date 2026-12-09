@@ -51,7 +51,8 @@ def montar_servicos() -> Any:  # pragma: no cover - ligação de I/O
             sessoes_simultaneas=api.sessoes_simultaneas,
         ),
     )
-    from sinais.api.eventos_redis import fonte_ticks
+    from sinais.api.eventos_redis import fonte_livro, fonte_negocios, fonte_ticks
+    from sinais.api.livro_ws import EstadoLivro
     from sinais.api.velas import GestorVelas
     from sinais.api.ws_canais import Distribuidor
     from sinais.aprender.progresso import ServicoAprender
@@ -64,6 +65,7 @@ def montar_servicos() -> Any:  # pragma: no cover - ligação de I/O
     from sinais.treino.servico import ServicoTreino
 
     distribuidor = Distribuidor()
+    livro = EstadoLivro(tuple(a.simbolo for a in ATIVOS_V1))
     admin = ServicoAdmin(contas, [a.simbolo for a in ATIVOS_V1])
     mercado = ConsultasMercadoPg(engine)
 
@@ -101,7 +103,13 @@ def montar_servicos() -> Any:  # pragma: no cover - ligação de I/O
         diario=diario,
         distribuidor=distribuidor,
         velas=velas,
-        tarefas=[("velas", velas.executar), ("ticks", fonte_ticks(redis, velas))],
+        livro=livro,
+        tarefas=[
+            ("velas", velas.executar),
+            ("ticks", fonte_ticks(redis, velas, livro)),
+            ("livro", fonte_livro(redis, livro, distribuidor)),
+            ("negocios", fonte_negocios(livro, distribuidor)),
+        ],
         contas=contas,
         admin=admin,
         mercado=mercado,

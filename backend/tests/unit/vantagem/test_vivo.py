@@ -168,3 +168,63 @@ def test_rotulo_diz_quando_a_paridade_nao_foi_verificada() -> None:
     assert nome == "vantagem:T1:paridade-nao-verificada"
     assert rotulo_exibicao(nome) == "T1 — sombra — paridade NÃO verificada"
     assert M == 60_000
+
+
+def _cenario_emissao():
+    spot, s1, fon = _janela_gravada()
+    decisoes = spot.index.to_numpy("int64") + MINUTO_MS
+    validas = linhas_janela(decisoes, REGRA)["pos"].to_numpy()
+    pos = int(validas[validas > 2200][3])
+    _, nomes2, nomes3 = _vetor_pesquisa(spot, s1, fon, pos)
+    corte = spot.index[pos] + MINUTO_MS
+    return spot, s1[s1.index < corte], fon, pos, nomes2, nomes3
+
+
+def _avaliar(spot, s1, fon, pos, nomes2, nomes3):
+    reg = _Registro(_artefato(0.2, 0.1, nomes2, nomes3))
+    est = EstrategiaVantagem(reg, _Fontes(s1, fon), [ConfigT("T1", Expiracao.M15, "5%")])
+    return est.avaliar("ETHUSDT", _velas(spot, pos))
+
+
+def test_gate_feature_de_fonte_ao_vivo_ausente_nao_emite(caplog) -> None:
+    import dataclasses
+    import logging
+
+    spot, s1, fon, pos, n2, n3 = _cenario_emissao()
+    assert len(_avaliar(spot, s1, fon, pos, n2, n3)) == 1
+    premio = fon.premio.copy()
+    premio.iloc[pos, premio.columns.get_loc("c")] = np.nan  # d_premio fica NaN na decisão
+    ruim = dataclasses.replace(fon, premio=premio)
+    with caplog.at_level(logging.WARNING):
+        assert _avaliar(spot, s1, ruim, pos, n2, n3) == []
+    assert any("dados_incompletos" in r.message for r in caplog.records)
+    assert any(
+        getattr(r, "campos", {}).get("motivo") == "dados incompletos" for r in caplog.records
+    )
+
+
+def test_gate_sem_a_linha_exata_das_metricas_nao_emite() -> None:
+    import dataclasses
+
+    from sinais.features.fs3 import ATRASO_METRICS_MS, CINCO_MIN_MS
+
+    spot, s1, fon, pos, n2, n3 = _cenario_emissao()
+    decisao = int(spot.index[pos]) + MINUTO_MS
+    alvo = decisao - ATRASO_METRICS_MS
+    gu = alvo - alvo % CINCO_MIN_MS
+    m = fon.metrics
+    sem = m[(m.index.to_numpy("int64") - m.index.to_numpy("int64") % CINCO_MIN_MS) != gu]
+    assert len(sem) == len(m) - 1
+    assert _avaliar(spot, s1, dataclasses.replace(fon, metrics=sem), pos, n2, n3) == []
+
+
+def test_feature_do_fs1_nan_nao_bloqueia_mas_microestrutura_sim() -> None:
+    from sinais.vantagem.vivo import faltando, nomes_exigidos
+
+    n = nomes_exigidos(["m5_pa_correcao", "mic_x"], ["d_a"])
+    x = np.array([np.nan, 1.0, 2.0, 3.0, 4.0], "float32")
+    assert faltando(x, n) == []
+    x[1] = np.nan
+    assert faltando(x, n) == ["mic_x"]
+    x[4] = np.inf
+    assert faltando(x, n) == ["mic_x", "ret_janela"]

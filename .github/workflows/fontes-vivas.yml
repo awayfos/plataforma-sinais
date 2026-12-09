@@ -1,0 +1,53 @@
+name: Fontes ao vivo — janela real e paridade
+
+# Fase 18: grava respostas REAIS dos endpoints públicos de futuros (ontem, UTC), compara velas,
+# prêmio e carimbo das métricas com o arquivo da pesquisa (data.binance.vision) e roda o teste de
+# paridade com a janela gravada (artefato "janela-gravada").
+# ATENÇÃO: os runners do GitHub ficam nos EUA e a Binance responde HTTP 451 lá: nesse caso o passo
+# é PULADO com aviso explícito e NADA foi verificado. O carimbo das métricas precisa ser conferido
+# no servidor de produção (BR/UE): infra/producao/verificar-fontes-vivas.sh.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 7 * * 1"
+  pull_request:
+    paths:
+      - ".github/workflows/fontes-vivas.yml"
+      - "backend/src/sinais/vantagem/gravar_janela.py"
+
+jobs:
+  janela:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - run: uv sync
+      - name: Grava e confere a janela real
+        id: grava
+        run: |
+          set +e
+          uv run python -m sinais.vantagem.gravar_janela /tmp/janela.json
+          codigo=$?
+          if [ "$codigo" -eq 3 ]; then
+            echo "bloqueado=true" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Binance 451::Região bloqueada: o carimbo das métricas NÃO foi verificado. Rode infra/producao/verificar-fontes-vivas.sh no servidor (BR/UE)."
+            exit 0
+          fi
+          exit "$codigo"
+      - name: Paridade com a janela gravada
+        if: steps.grava.outputs.bloqueado != 'true'
+        env:
+          SINAIS_JANELA_GRAVADA: /tmp/janela.json
+        run: uv run pytest tests/unit/vantagem/test_janela_gravada.py -q
+      - uses: actions/upload-artifact@v4
+        if: steps.grava.outputs.bloqueado != 'true'
+        with:
+          name: janela-gravada
+          path: /tmp/janela.json

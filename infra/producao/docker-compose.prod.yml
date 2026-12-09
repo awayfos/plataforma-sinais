@@ -31,6 +31,8 @@ x-backend: &backend
     SINAIS_HISTORICO_DIAS_1S: ${SINAIS_HISTORICO_DIAS_1S:-2}
     SINAIS_BINANCE_REST_URL: ${SINAIS_BINANCE_REST_URL:-https://data-api.binance.vision}
     SINAIS_BINANCE_WS_URL: ${SINAIS_BINANCE_WS_URL:-wss://data-stream.binance.vision}
+    SINAIS_BINANCE_FUTUROS_REST_URL: ${SINAIS_BINANCE_FUTUROS_REST_URL:-https://fapi.binance.com}
+    SINAIS_BINANCE_FUTUROS_WS_URL: ${SINAIS_BINANCE_FUTUROS_WS_URL:-wss://fstream.binance.com/market}
     SINAIS_CHAVE_CIFRA: ${SINAIS_CHAVE_CIFRA:?defina SINAIS_CHAVE_CIFRA no .env.producao}
     SINAIS_COOKIE_SEGURO: "true"
     SINAIS_SESSOES_SIMULTANEAS: ${SINAIS_SESSOES_SIMULTANEAS:-1}
@@ -127,6 +129,30 @@ services:
       resources:
         limits:
           memory: ${SINAIS_MEM_TICKS:-192m}
+
+  coletor_futuros:
+    # Fase 18: derivativos USD-M ao vivo (tabelas futuros_*); alimenta o fs-3 de T1–T3 (sombra).
+    <<: *backend
+    depends_on:
+      migracoes:
+        condition: service_completed_successfully
+    command: ["python", "-m", "sinais.processos.coletor_futuros"]
+    deploy:
+      resources:
+        limits:
+          memory: ${SINAIS_MEM_FUTUROS:-256m}
+
+  livro_ao_vivo:
+    # Fase 18: depth20@100ms → Pub/Sub livro:{SIMBOLO} (≤ 250 ms por ativo).
+    <<: *backend
+    depends_on:
+      redis:
+        condition: service_healthy
+    command: ["python", "-m", "sinais.processos.livro_ao_vivo"]
+    deploy:
+      resources:
+        limits:
+          memory: ${SINAIS_MEM_LIVRO_VIVO:-192m}
 
   motor_analise:
     <<: *backend

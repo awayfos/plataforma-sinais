@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from sinais.alertas.repositorio import RepositorioAlertas, RepositorioAlertasMemoria
+from sinais.api.livro_ws import EstadoLivro
 from sinais.api.sinais_ao_vivo import BuscaCampeao
 from sinais.api.velas import GestorVelas
 from sinais.api.ws_canais import Distribuidor, RedeIp
@@ -60,6 +61,10 @@ class Servicos:
     feed_ia: LeitorFeed = field(default_factory=FeedMemoria)
     # Painel "Situação agora" (última por símbolo); só plano com modo avançado.
     situacoes: ArmazemAnalises = field(default_factory=ArmazemAnalisesMemoria)
+    # Livro de ofertas e negócios recentes (canais livro:/negocios:, modo avançado).
+    livro: EstadoLivro = field(
+        default_factory=lambda: EstadoLivro(tuple(a.simbolo for a in ATIVOS_V1))
+    )
     ws_verificacao_s: float = 5.0
     origens_permitidas: tuple[str, ...] = ()
     proxies_confiaveis: tuple[RedeIp, ...] = ()

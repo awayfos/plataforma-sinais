@@ -261,6 +261,22 @@ export interface SituacoesAgora {
   aviso: string;
 }
 
+/** Canal `livro:SIMB`: até 20 níveis por lado, [preço, quantidade] em texto; bids do maior ao menor. */
+export interface LivroAoVivo {
+  t: Ms;
+  bids: [string, string][];
+  asks: [string, string][];
+}
+
+/** Canal `negocios:SIMB`: lista (a foto traz os últimos 50; depois, lotes de 250 ms). `lado` é o do agressor. */
+export interface NegocioAoVivo {
+  id: number;
+  t: Ms;
+  p: string;
+  q: string;
+  lado: "compra" | "venda";
+}
+
 export type TipoAlerta = "preco" | "situacao" | "regiao" | "rompimento";
 
 export interface AlertaUsuario {
