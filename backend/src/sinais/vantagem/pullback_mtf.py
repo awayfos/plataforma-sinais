@@ -161,7 +161,7 @@ COLUNAS_EVENTO = ["decisao", "direcao", "hipotese", "tf", "grupo", "alinhamento"
 
 
 def _alinhar(direcao: np.ndarray, vies: np.ndarray) -> list[str]:
-    saida = []
+    saida: list[str] = []
     for d, v in zip(direcao, vies, strict=True):
         a = mtf.alinhamento_de(int(d), v)
         saida.append("sem_dados" if a is None else a)

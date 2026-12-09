@@ -195,3 +195,18 @@ def test_a_familia_do_doc_e_a_do_codigo() -> None:
     assert f"{len(pm.familia())} testes" in texto
     for grupo in sorted({g for _, g in pm.familia()}):
         assert grupo in texto, grupo
+
+
+def test_relatorio_diz_claramente_quando_nada_passa() -> None:
+    r = pm.avaliar_familia(_ops("H1|15m|38.2-50", "BTCUSDT", 500, 500))
+    texto = pm.relatorio_md(r, "exploratoria")
+    assert "nenhuma hipótese aprovada" in texto
+    assert "não é sinal" in texto and pm.HASH_PARAMETROS in texto
+    assert "nenhuma aprovação aqui vale como evidência" in texto
+    assert texto.count("| BTCUSDT |") == 16 and texto.count("| ETHUSDT |") == 16
+
+
+def test_relatorio_com_aprovado_nao_liga_sinal() -> None:
+    r = pm.avaliar_familia(_ops("H1|15m|38.2-50", "BTCUSDT", 900, 500))
+    texto = pm.relatorio_md(r, "confirmatoria")
+    assert "BTCUSDT H1|15m|38.2-50" in texto and "não** liga nenhum sinal" in texto
