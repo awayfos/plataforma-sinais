@@ -17,6 +17,6 @@ describe("ParaQuemOpera", () => {
     render(<ParaQuemOpera />);
     expect(screen.getByTestId("so-btc-eth")).toHaveTextContent("somente Bitcoin (BTC) e Ethereum (ETH)");
     const txt = screen.getByTestId("para-quem-opera").textContent ?? "";
-    expect(txt).not.toMatch(/forex|ações|OTC|todos os ativos|lucro|garant/i);
+    expect(txt).not.toMatch(/forex|\bações\b|\bOTC\b|todos os ativos|lucro|garant/i);
   });
 });

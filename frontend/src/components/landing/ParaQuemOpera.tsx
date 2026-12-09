@@ -32,7 +32,7 @@ export function ParaQuemOpera() {
       <ul className="grade" style={{ listStyle: "none", padding: 0 }}>
         {USOS_PARA_QUEM_OPERA.map((u) => (
           <li key={u.chave} className="card" data-testid={`uso-${u.chave}`}>
-            <h3>{u.titulo}</h3>
+            <span className="kick">{u.titulo}</span>
             <p>{u.texto}</p>
           </li>
         ))}

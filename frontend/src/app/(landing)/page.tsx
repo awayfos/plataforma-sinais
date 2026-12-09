@@ -22,7 +22,6 @@ const PROVAS = [
 
 const PERGUNTAS = [
   ["A RAVORA garante lucro?", "Não. Nenhuma ferramenta honesta garante. A RAVORA mostra o mercado com clareza, mede tudo e só libera um sinal quando ele se comprovou em meses que a IA nunca viu."],
-  ["Quais ativos a RAVORA cobre?", "Somente Bitcoin (BTC) e Ethereum (ETH). Nenhum outro ativo é analisado."],
   ["De onde vêm os dados?", "Do fluxo público da Binance, negócio a negócio. O gráfico é verificado contra as velas oficiais."],
   ["Por que às vezes aparece só ESPERAR?", "Porque esperar é a decisão certa na maior parte do tempo. Mostrar um sinal sem prova seria vender sorte."],
   ["Funciona no celular?", "Sim. A RAVORA instala na tela inicial e tem o Modo Simples pensado para o celular."],
