@@ -94,8 +94,11 @@ def montar_servicos() -> Any:  # pragma: no cover - ligação de I/O
         limitar=contas.contador.incrementar,
     )
     negocio = montar_negocio(engine, redis, contas)
+    from sinais.telegram.montagem import montar_telegram_api
+
     return Servicos(
         negocio=negocio,
+        telegram=montar_telegram_api(engine, redis),
         sinais=RepositorioSinaisPg(engine),
         diario=diario,
         distribuidor=distribuidor,
@@ -164,6 +167,11 @@ def montar_negocio(engine: Any, redis: Any, contas: Any) -> Any:  # pragma: no c
         engine, redis, [a.simbolo for a in ATIVOS_V1], contas.relogio, cfg.backup_status
     )
     fontes, apagadores = lgpd_do_diario(RepositorioDiarioPg(engine))
+    from sinais.persistencia.repositorio_telegram_pg import RepositorioTelegramPg
+    from sinais.telegram.lgpd import lgpd_do_telegram
+
+    fontes_tg, apagadores_tg = lgpd_do_telegram(RepositorioTelegramPg(engine))
+    fontes, apagadores = [*fontes, *fontes_tg], [*apagadores, *apagadores_tg]
     return ServicosNegocio(
         repo=repo,
         cadastro=cadastro,

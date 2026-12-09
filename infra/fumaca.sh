@@ -8,7 +8,7 @@ COMPOSE="docker compose -f infra/docker-compose.yml --env-file ${ENV_FILE:-.env.
 API=http://127.0.0.1:8000
 TMP=$(mktemp -d)
 $COMPOSE up -d --build
-trap '$COMPOSE logs --tail=50 coletor coletor_futuros livro_ao_vivo ticks motor_analise motor_sinais liquidador ia_trader api; $COMPOSE down -v; rm -rf "$TMP"' EXIT
+trap '$COMPOSE logs --tail=50 coletor coletor_futuros livro_ao_vivo ticks motor_analise motor_sinais liquidador ia_trader telegram_bot api; $COMPOSE down -v; rm -rf "$TMP"' EXIT
 
 # Espera até 5 min pelos primeiros eventos ao vivo (o histórico é baixado antes).
 for i in $(seq 1 300); do
@@ -149,6 +149,15 @@ for servico in motor_sinais liquidador ia_trader; do
   [ "$($COMPOSE ps --status running -q "$servico" | wc -l)" -ge 1 ] || falha "$servico parado"
 done
 echo "motor_sinais, liquidador e ia_trader rodando"
+# Telegram (Fase 19): sem token o serviço fica de pé, desligado, e publica o estado no Redis.
+[ "$($COMPOSE ps --status running -q telegram_bot | wc -l)" -ge 1 ] || falha "telegram_bot parado"
+for i in $(seq 1 30); do
+  tg=$($COMPOSE exec -T redis redis-cli GET telegram:status 2>/dev/null || true)
+  [ -n "$tg" ] && break
+  sleep 1
+done
+echo "$tg" | grep -q '"ativo": false' || falha "telegram_bot não publicou o estado inativo: $tg"
+echo "telegram_bot rodando (desligado, sem token)"
 # A Mente da IA escreve um pensamento a cada candle de 1 m fechado (id do grupo "$": só eventos
 # novos, e com no máximo ~5 s de atraso). Espera até 2 min pelo próximo fechamento.
 for i in $(seq 1 120); do
