@@ -1,4 +1,4 @@
-import type { Analise, CandleAoVivo, ErroCanal, Sinal, SituacoesAgora, TempoGrafico, Ticker24h } from "../api/tipos";
+import type { Analise, CandleAoVivo, ErroCanal, LivroAoVivo, NegocioAoVivo, Sinal, SituacoesAgora, TempoGrafico, Ticker24h } from "../api/tipos";
 
 export type Canal =
   | `candles:${string}:${TempoGrafico}`
@@ -6,7 +6,9 @@ export type Canal =
   | `sinais:${string}`
   | `preco:${string}`
   | `ticker:${string}`
-  | `situacoes:${string}`;
+  | `situacoes:${string}`
+  | `livro:${string}`
+  | `negocios:${string}`;
 
 export type DadosDoCanal<C extends Canal> = C extends `candles:${string}`
   ? CandleAoVivo
@@ -18,7 +20,11 @@ export type DadosDoCanal<C extends Canal> = C extends `candles:${string}`
         ? Ticker24h
         : C extends `situacoes:${string}`
           ? SituacoesAgora
-          : unknown;
+          : C extends `livro:${string}`
+            ? LivroAoVivo
+            : C extends `negocios:${string}`
+              ? NegocioAoVivo[]
+              : unknown;
 
 /** "indisponivel": o servidor recusa o handshake mas a sessão HTTP está válida; tenta de novo devagar. */
 export type StatusConexao = "ocioso" | "conectando" | "conectado" | "reconectando" | "indisponivel" | "encerrado";

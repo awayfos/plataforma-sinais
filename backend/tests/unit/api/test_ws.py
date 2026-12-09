@@ -248,3 +248,72 @@ def test_canal_situacoes_recebe_a_foto_e_respeita_o_plano() -> None:
                     assert msg == {"canal": "situacoes:BTCUSDT", "dados": corpo}
                 else:
                     assert msg["erro"]["codigo"] == "recurso_nao_incluido"
+
+
+def test_canais_livro_e_negocios_foto_lote_plano_e_limite() -> None:
+    import json as _json
+    from decimal import Decimal as Dec
+
+    from sinais.api.eventos_redis import enviar_negocios_uma_vez
+    from sinais.dados.vela_formacao import Negocio as Neg
+
+    from ..contas.dubles import SO_BTC, TODOS
+
+    livro = {"t": 5, "bids": [["100", "1"]], "asks": [["101", "2"]]}
+    for recursos, permitido in ((TODOS, True), (SO_BTC, False)):
+        app = preparar(recursos=recursos)
+        app.servicos.livro.definir_livro(
+            _json.dumps(
+                {"simbolo": "BTCUSDT", "t": 5, "bids": livro["bids"], "asks": livro["asks"]}
+            )
+        )
+        app.servicos.livro.adicionar_negocio("BTCUSDT", Neg(1, Dec("100"), Dec("1"), 1000, True))
+        app.servicos.livro.descarregar()  # o laço de 250 ms já enviou o que veio antes
+        with app.cliente() as c:
+            entrar(c, "ana@exemplo.com", SENHA)
+            with c.websocket_connect("/api/ws", headers=cabecalho(c)) as ws:
+                ws.send_json({"acao": "assinar", "canal": "livro:BTCUSDT"})
+                ws.send_json({"acao": "assinar", "canal": "negocios:BTCUSDT"})
+                a, b = ws.receive_json(), ws.receive_json()
+                if not permitido:
+                    assert a["erro"]["codigo"] == b["erro"]["codigo"] == "recurso_nao_incluido"
+                    continue
+                assert a == {"canal": "livro:BTCUSDT", "dados": livro}
+                assert b["canal"] == "negocios:BTCUSDT"
+                assert b["dados"] == [{"id": 1, "t": 1000, "p": "100", "q": "1", "lado": "venda"}]
+                assert c.portal is not None
+                app.servicos.livro.adicionar_negocio(
+                    "BTCUSDT", Neg(2, Dec("101"), Dec("2"), 1100, False)
+                )
+                assert (
+                    c.portal.call(
+                        enviar_negocios_uma_vez, app.servicos.livro, app.servicos.distribuidor
+                    )
+                    == 1
+                )
+                m = ws.receive_json()
+                assert m["canal"] == "negocios:BTCUSDT" and m["dados"][0]["id"] == 2
+                assert m["dados"][0]["lado"] == "compra"
+
+
+def test_livro_e_negocios_contam_no_limite_de_20_canais() -> None:
+    from sinais.api.ws import MAX_CANAIS
+
+    app = preparar()
+    with app.cliente() as c:
+        entrar(c, "ana@exemplo.com", SENHA)
+        with c.websocket_connect("/api/ws", headers=cabecalho(c)) as ws:
+            canais = [f"candles:BTCUSDT:{tg}" for tg in ("1m", "3m", "5m", "15m", "30m", "1h")]
+            canais += ["analise:BTCUSDT", "sinais:BTCUSDT", "preco:BTCUSDT", "ticker:BTCUSDT"]
+            canais += [f"{t}:ETHUSDT" for t in ("analise", "sinais", "preco", "ticker")]
+            canais += [f"candles:ETHUSDT:{tg}" for tg in ("1m", "5m", "15m", "30m")]
+            canais += ["situacoes:BTCUSDT", "livro:BTCUSDT"]
+            assert len(canais) == MAX_CANAIS
+            for canal in canais:
+                ws.send_json({"acao": "assinar", "canal": canal})
+            ws.send_json({"acao": "assinar", "canal": "negocios:BTCUSDT"})
+            while True:
+                m = ws.receive_json()
+                if m.get("erro", {}).get("codigo") == "limite_canais":
+                    assert m["canal"] == "negocios:BTCUSDT"
+                    break

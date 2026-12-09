@@ -30,13 +30,20 @@ from sinais.core.dominio import ROTULOS_EXPIRACAO, Direcao, Expiracao
 from sinais.corretoras.regras import EXNOVA, RegraVencimento
 from sinais.dados.modelos import Candle
 from sinais.features.fs2 import combinar_fs2
-from sinais.features.fs3 import FontesDerivativos, disponibilidade, montar_fs3
+from sinais.features.fs3 import (
+    FontesDerivativos,
+    disponibilidade,
+    montar_fs3,
+    tem_linha_metrics,
+)
 from sinais.features.microestrutura import agregar_segundos, features_microestrutura
 from sinais.features.snapshot import JANELA_AO_VIVO_1M, montar_snapshot
+from sinais.logs import obter_logger
 from sinais.modelos.registro import Registro
 from sinais.operacoes.estrategias import Candidato
 from sinais.vantagem.janelas import MINUTO_MS, linhas_janela
 
+_log = obter_logger(__name__)
 VERSAO_ARTEFATO = "vantagem-vivo"
 ATIVO = "ETHUSDT"
 NIVEL_NUM = {"5%": 0.95, "10%": 0.9, "2%": 0.98}
@@ -102,12 +109,35 @@ def jan_e_vetor(
     )
 
 
-class ProvedorFontes(Protocol):
-    """Fonte ao vivo do 1 s e dos derivativos (ainda não implantada: ver o doc da Fase 14)."""
+type DadosVivos = (
+    tuple[pd.DataFrame, FontesDerivativos] | tuple[pd.DataFrame, FontesDerivativos, pd.DataFrame]
+)
 
-    def obter(
-        self, simbolo: str, velas: Sequence[Candle]
-    ) -> tuple[pd.DataFrame, FontesDerivativos] | None: ...
+
+class ProvedorFontes(Protocol):
+    """Fonte ao vivo do 1 s e dos derivativos (``fontes_vivas.ProvedorFontesBanco``). O terceiro
+    item, se vier, é a janela de 1m COM o aquecimento de ``JANELA_AO_VIVO_1M`` (18 000 min) que o
+    ``fs-1`` precisa para igualar a pesquisa; sem ele vale a ``velas`` do motor (só em testes)."""
+
+    def obter(self, simbolo: str, velas: Sequence[Candle]) -> DadosVivos | None: ...
+
+
+def nomes_exigidos(nomes_fs2: Sequence[str], nomes_fs3: Sequence[str]) -> list[str]:
+    """Nome de cada entrada do vetor (fs-2, fs-3, janela) que a decisão exige estar presente: as
+    das fontes ao vivo (microestrutura de 1 s e todo o ``fs-3``) e as duas da janela. As do
+    ``fs-1`` vêm só das velas de 1m (com o aquecimento de 18 000 min, como na pesquisa) e podem
+    ser NaN por definição (ex.: ``pa_correcao`` sem correção), como no treino."""
+    todos = [*nomes_fs2, *nomes_fs3, "min_restantes", "ret_janela"]
+    obrigatorio = [n.startswith("mic_") or n in nomes_fs3 or n in _JANELA for n in todos]
+    return [n if o else "" for n, o in zip(todos, obrigatorio, strict=True)]
+
+
+_JANELA = ("min_restantes", "ret_janela")
+
+
+def faltando(x: np.ndarray, nomes: Sequence[str]) -> list[str]:
+    """Nomes exigidos (os não vazios) cuja entrada do vetor não é um número finito."""
+    return [n for n, v in zip(nomes, x, strict=True) if n and not np.isfinite(v)]
 
 
 def nome_estrategia(cfg: ConfigT, meta: dict[str, Any]) -> str:
@@ -159,23 +189,43 @@ class EstrategiaVantagem:
         dados = self._fontes.obter(simbolo, velas)
         if dados is None:
             return []
-        df_1s, fontes = dados
-        df_1m = para_quadro(list(velas))
+        df_1s, fontes = dados[0], dados[1]
+        df_1m = para_quadro(list(velas)) if len(dados) == 2 else dados[2]
+        decisao = int(df_1m.index[-1]) + MINUTO_MS
         saida: list[Candidato] = []
+        vetores: dict[Expiracao, np.ndarray | None] = {}  # T1 e T2 dividem o vetor do 15m
         for cfg in self._cfgs:
             art = self._artefato(cfg.expiracao)
             if art is None:
                 continue
-            x = vetor_vivo(
-                df_1m,
-                df_1s,
-                fontes,
-                EXNOVA.regras[cfg.expiracao],
-                art["nomes_fs2"],
-                art["nomes_fs3"],
-            )
+            if cfg.expiracao not in vetores:
+                vetores[cfg.expiracao] = vetor_vivo(
+                    df_1m,
+                    df_1s,
+                    fontes,
+                    EXNOVA.regras[cfg.expiracao],
+                    art["nomes_fs2"],
+                    art["nomes_fs3"],
+                )
+            x = vetores[cfg.expiracao]
             limiar = art["limiares"].get(cfg.nivel)
-            if x is None or limiar is None or np.isnan(x[:-1]).all():
+            if x is None or limiar is None:
+                continue
+            ausentes = faltando(x, nomes_exigidos(art["nomes_fs2"], art["nomes_fs3"]))
+            if ausentes or not tem_linha_metrics(fontes, decisao):
+                _log.warning(
+                    "vantagem.dados_incompletos",
+                    extra={
+                        "campos": {
+                            "estrategia": cfg.nome,
+                            "decisao": decisao,
+                            "motivo": "dados incompletos",
+                            "ausentes": ausentes[:8],
+                            "n_ausentes": len(ausentes),
+                            "linha_metrics": tem_linha_metrics(fontes, decisao),
+                        }
+                    },
+                )
                 continue
             p = float(art["modelo"].predict_proba(x.reshape(1, -1))[0, 1])
             if abs(p - 0.5) >= limiar and p != 0.5:

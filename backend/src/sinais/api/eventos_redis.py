@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Callable, Coroutine, Sequence
 from typing import Any
 
+from sinais.api.livro_ws import INTERVALO_ENVIO_MS, EstadoLivro
 from sinais.api.servicos import Servicos
 from sinais.api.sinais_ao_vivo import BuscaCampeao
 from sinais.api.velas import GestorVelas
@@ -100,7 +101,9 @@ def fonte_redis(redis: Any, bloqueio_ms: int = 5000) -> FonteRedis:
     return FonteRedis(redis, bloqueio_ms)
 
 
-async def reproduzir_recentes(redis: Any, velas: GestorVelas) -> int:
+async def reproduzir_recentes(
+    redis: Any, velas: GestorVelas, livro: EstadoLivro | None = None
+) -> int:
     """Relê ``ticks.recentes:{SIMBOLO}`` (minuto atual e anterior) e entrega à vela. Devolve
     quantos negócios foram lidos; repetidos são descartados pela própria vela (id)."""
     lidos = 0
@@ -119,6 +122,8 @@ async def reproduzir_recentes(redis: Any, velas: GestorVelas) -> int:
             except ErroNegocio:
                 continue
             velas.ao_negocio(s, n)
+            if livro is not None:
+                livro.adicionar_negocio(s, n)
             lidos += 1
     return lidos
 
@@ -131,9 +136,10 @@ class FonteTicks:
     vivo: o que foi publicado enquanto ninguém ouvia não se perde. ``pronta`` é sinalizada na
     primeira confirmação do servidor: o que for publicado depois dela chega."""
 
-    def __init__(self, redis: Any, velas: GestorVelas) -> None:
+    def __init__(self, redis: Any, velas: GestorVelas, livro: EstadoLivro | None = None) -> None:
         self._redis = redis
         self._velas = velas
+        self._livro = livro
         self.pronta = asyncio.Event()
 
     async def __call__(self) -> None:
@@ -144,7 +150,7 @@ class FonteTicks:
                 tipo = msg.get("type")
                 if tipo == "psubscribe":
                     self.pronta.set()
-                    lidos = await reproduzir_recentes(self._redis, self._velas)
+                    lidos = await reproduzir_recentes(self._redis, self._velas, self._livro)
                     _log.info("api.ticks_ressincronizados", extra={"campos": {"n": lidos}})
                     continue
                 if tipo != "pmessage":
@@ -155,9 +161,53 @@ class FonteTicks:
                     _log.error("api.tick_invalido", extra={"campos": {"erro": str(erro)}})
                     continue
                 self._velas.ao_negocio(simbolo, n)
+                if self._livro is not None:
+                    self._livro.adicionar_negocio(simbolo, n)
         finally:
             await pubsub.aclose()
 
 
-def fonte_ticks(redis: Any, velas: GestorVelas) -> FonteTicks:
-    return FonteTicks(redis, velas)
+def fonte_ticks(redis: Any, velas: GestorVelas, livro: EstadoLivro | None = None) -> FonteTicks:
+    return FonteTicks(redis, velas, livro)
+
+
+def fonte_livro(
+    redis: Any, livro: EstadoLivro, distribuidor: Distribuidor
+) -> Callable[[], Coroutine[Any, Any, None]]:  # pragma: no cover - CI
+    """Assina ``livro:*`` (publicado a cada 250 ms pelo processo do livro) e entrega aos canais."""
+
+    async def ouvir() -> None:
+        pubsub = redis.pubsub()
+        await pubsub.psubscribe("livro:*")
+        try:
+            async for msg in pubsub.listen():
+                if msg.get("type") != "pmessage":
+                    continue
+                lido = livro.definir_livro(msg["data"])
+                if lido is None:
+                    _log.error("api.livro_invalido")
+                    continue
+                distribuidor.publicar(f"livro:{lido[0]}", lido[1])
+        finally:
+            await pubsub.aclose()
+
+    return ouvir
+
+
+async def enviar_negocios_uma_vez(livro: EstadoLivro, distribuidor: Distribuidor) -> int:
+    """Entrega aos canais ``negocios:SIMB`` o que chegou desde o último envio (em lote)."""
+    n = 0
+    for simbolo, lista in livro.descarregar().items():
+        n += distribuidor.publicar(f"negocios:{simbolo}", lista)
+    return n
+
+
+def fonte_negocios(
+    livro: EstadoLivro, distribuidor: Distribuidor
+) -> Callable[[], Coroutine[Any, Any, None]]:  # pragma: no cover - laço
+    async def laco() -> None:
+        while True:
+            await asyncio.sleep(INTERVALO_ENVIO_MS / 1000)
+            await enviar_negocios_uma_vez(livro, distribuidor)
+
+    return laco

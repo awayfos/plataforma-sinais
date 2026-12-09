@@ -1,3 +1,4 @@
+# mypy: ignore-errors
 import asyncio
 from collections.abc import Sequence
 
@@ -109,3 +110,49 @@ def test_gc_de_prints_orfaos_no_liquidador() -> None:
     asyncio.run(repo.salvar_print(1, "image/png", b"x", T0))
     assert asyncio.run(limpar_prints(repo, T0 + GC_PRINTS_MS)) == 0
     assert asyncio.run(limpar_prints(repo, T0 + GC_PRINTS_MS + 1)) == 1
+
+
+def _consumidor_com_sombra(sombra):  # type: ignore[no-untyped-def]
+    candles = RepositorioCandlesMemoria()
+    asyncio.run(candles.inserir([vela(T0 + i * M, "100", M) for i in range(31)]))
+    motor = MotorSinais([Falsa()], RepositorioSinaisMemoria(), lambda *_: False)
+    c = ConsumidorSinais(["BTCUSDT"], candles, motor, RelogioFixo(T0 + 30 * M), sombra=sombra)
+    asyncio.run(c.carregar())
+    c._relogio = RelogioFixo(T0 + 31 * M + 1500)
+    return c
+
+
+def test_sombra_roda_depois_do_publico_e_falha_dela_nao_derruba() -> None:
+    ordem: list[str] = []
+
+    async def sombra(simbolo, velas):  # type: ignore[no-untyped-def]
+        ordem.append("sombra")
+        raise RuntimeError("fonte fora do ar")
+
+    c = _consumidor_com_sombra(sombra)
+
+    async def caso() -> list:  # type: ignore[type-arg]
+        gravados = await c.processar([evento(30)])
+        ordem.append("publico")
+        await c.aguardar_sombras()
+        return gravados
+
+    assert len(asyncio.run(caso())) == 1
+    assert ordem == ["publico", "sombra"]
+
+
+def test_publico_nao_espera_a_sombra_com_futuros_fora_do_ar() -> None:
+    async def sombra(simbolo, velas):  # type: ignore[no-untyped-def]
+        await asyncio.Event().wait()  # espera as fontes que nunca vêm
+
+    c = _consumidor_com_sombra(sombra)
+
+    async def caso() -> None:
+        gravados = await asyncio.wait_for(c.processar([evento(30)]), timeout=1.0)
+        assert [s.decisao_t for s in gravados] == [T0 + 31 * M]
+        assert len(c._sombras) == 1  # pendente, sem ter atrasado o público
+        c.cancelar_sombras()
+        await c.aguardar_sombras()
+        assert not c._sombras
+
+    asyncio.run(caso())
