@@ -4,7 +4,7 @@ Branch `fontes-ao-vivo`. Só dados públicos da Binance; nenhuma chave.
 
 ## 1 s ao vivo
 O `coletor_binance` já consome `@kline_1s` (spot BTCUSDT/ETHUSDT), grava em `candles_1s` e preenche
-lacunas por REST a cada reconexão (mesmo `ConsumidorStreams`/backoff). Novo: a migração **0010**
+lacunas por REST a cada reconexão (mesmo `ConsumidorStreams`/backoff). Novo: a migração **0011**
 põe **retenção de 30 dias** em `candles_1s` (`add_retention_policy`). `SINAIS_HISTORICO_DIAS_1S`
 (padrão 2) continua sendo só o quanto se baixa na partida; as estratégias precisam de 120 min.
 
