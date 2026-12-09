@@ -1,0 +1,197 @@
+"""Harness do pré-registro de pullback/MTF/consolidação: eventos causais e critérios."""
+
+import hashlib
+import json
+from datetime import date
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from sinais.backtest.precos import SeriePrecos
+from sinais.core.dominio import Expiracao
+from sinais.corretoras.regras import EXNOVA
+from sinais.vantagem import pullback_mtf as pm
+
+M = 60_000
+DIA = 1440 * M
+T0 = (1_790_000_000_000 // DIA) * DIA
+
+
+def mercado(n: int = 40 * 1440, semente: int = 11) -> pd.DataFrame:
+    """1m sintético com regimes de tendência e ondas (gera pullbacks, caixas e viés 4h/1D)."""
+    rng = np.random.default_rng(semente)
+    regime = np.repeat(rng.choice([-1.0, 0.0, 1.0], size=n // 720 + 1), 720)[:n]
+    passo = regime * 0.08 + 0.9 * np.sin(np.arange(n) / 90.0) * 0.1 + rng.normal(0, 0.25, n)
+    c = 1000 + np.cumsum(passo)
+    o = np.concatenate([[c[0]], c[:-1]])
+    h = np.maximum(o, c) + rng.uniform(0.05, 0.3, n)
+    lo = np.minimum(o, c) - rng.uniform(0.05, 0.3, n)
+    idx = pd.Index(T0 + np.arange(n, dtype="int64") * M, name="abertura")
+    return pd.DataFrame({"o": o, "h": h, "l": lo, "c": c, "v": 10.0, "vb": 5.0}, index=idx)
+
+
+@pytest.fixture(scope="module")
+def df() -> pd.DataFrame:
+    return mercado()
+
+
+def test_eventos_existem_nas_tres_hipoteses(df: pd.DataFrame) -> None:
+    ev = pm.todos_eventos(df)
+    assert {"H1", "H2", "H3"} <= set(ev["hipotese"])
+    assert set(ev.columns) >= {"decisao", "direcao", "hipotese", "tf", "grupo", "alinhamento"}
+    assert set(ev["direcao"]) <= {-1, 1}
+    assert ev["decisao"].is_monotonic_increasing
+
+
+def test_decisao_so_depois_do_fechamento_do_candle(df: pd.DataFrame) -> None:
+    ev = pm.todos_eventos(df)
+    tf_ms = ev["tf"].map({"5m": 5 * M, "15m": 15 * M})
+    assert (ev["decisao"] % tf_ms == 0).all()  # decisão = fechamento de um candle do tempo
+
+
+def test_eventos_sao_causais_o_prefixo_nao_depende_do_futuro(df: pd.DataFrame) -> None:
+    ev = pm.todos_eventos(df)
+    corte = int(ev["decisao"].iloc[len(ev) * 2 // 3])
+    prefixo = df[df.index + M <= corte]
+    parcial = pm.todos_eventos(prefixo)
+    esperado = ev[ev["decisao"] <= corte].reset_index(drop=True)
+    pd.testing.assert_frame_equal(parcial.reset_index(drop=True), esperado, check_dtype=False)
+
+
+def test_alterar_o_futuro_nao_muda_eventos_do_passado(df: pd.DataFrame) -> None:
+    ev = pm.todos_eventos(df)
+    corte = int(ev["decisao"].iloc[len(ev) // 2])
+    alterado = df.copy()
+    depois = alterado.index >= corte
+    alterado.loc[depois, ["o", "h", "l", "c"]] += 500.0
+    antes = pm.todos_eventos(alterado)
+    antes = antes[antes["decisao"] <= corte].reset_index(drop=True)
+    esperado = ev[ev["decisao"] <= corte].reset_index(drop=True)
+    pd.testing.assert_frame_equal(antes, esperado, check_dtype=False)
+
+
+def test_vies_maior_causal_so_muda_em_fechamentos_de_4h_ou_1d(df: pd.DataFrame) -> None:
+    t, vies = pm.serie_vies_maior(df)
+    assert (np.diff(t) > 0).all()
+    assert set(vies) <= {"alta", "baixa", "neutro", "sem_dados"}
+    assert (t % (240 * M) == 0).all()
+    assert vies[0] == "sem_dados"  # sem 60 candles de 4h não há viés
+    assert "sem_dados" not in set(vies[-5:])
+
+
+def test_simulacao_usa_a_regra_da_exnova_e_um_segundo_de_preco(df: pd.DataFrame) -> None:
+    ev = pm.todos_eventos(df)
+    seg = np.arange(int(df.index[0]), int(df.index[-1]) + M, 1000, dtype="int64")
+    minuto = ((seg - int(df.index[0])) // M).astype(int)
+    c = df["c"].to_numpy()[np.clip(minuto, 0, len(df) - 1)]
+    precos = SeriePrecos(seg, c, c, 1000)
+    ops = pm.simular_grupos(df, ev[ev["grupo"] == ev["grupo"].iloc[0]], precos, Expiracao.M15)
+    assert len(ops) > 0 and set(ops["resultado"]) <= {
+        "WIN",
+        "LOSS",
+        "TIE",
+        "FORA_DA_JANELA",
+        "FORA_DA_TOLERANCIA",
+        "SEM_DADO",
+        "IGNORADO_ATIVO",
+    }
+    liquidadas = ops[ops["resultado"].isin(["WIN", "LOSS", "TIE"])]
+    assert ((liquidadas["vencimento_t"] - liquidadas["decisao"]) <= 15 * M).all()
+    assert EXNOVA.regras[Expiracao.M15].corte_ms == 5 * M
+
+
+# ------------------------------------------------------------------ critérios de decisão
+def _ops(grupo: str, ativo: str, wins: int, losses: int, mes: str = "2026-01") -> pd.DataFrame:
+    n = wins + losses
+    ts = int(pd.Timestamp(f"{mes}-01", tz="UTC").value // 1_000_000)
+    return pd.DataFrame(
+        {
+            "ativo": ativo,
+            "grupo": grupo,
+            "exp": "15m",
+            "decisao": ts + np.arange(n) * 15 * M,
+            "direcao": 1,
+            "resultado": ["WIN"] * wins + ["LOSS"] * losses,
+        }
+    )
+
+
+def test_ponto_de_equilibrio_e_o_do_payout_086() -> None:
+    assert pm.PAYOUT == 0.86
+    assert pm.P_EQ == pytest.approx(0.537634, abs=1e-6)
+
+
+def test_aprova_so_com_n_wilson_e_bh() -> None:
+    g_bom, g_fraco, g_pequeno = "H1|15m|38.2-50", "H1|15m|50-61.8", "H1|5m|38.2-50"
+    ops = pd.concat(
+        [
+            _ops(g_bom, "BTCUSDT", 700, 400),  # 63,6%: passa
+            _ops(g_fraco, "BTCUSDT", 560, 540),  # 50,9%: abaixo do equilíbrio
+            _ops(g_pequeno, "BTCUSDT", 150, 50),  # 75%, mas n = 200 < 300
+        ]
+    )
+    r = pm.avaliar_familia(ops).set_index(["ativo", "grupo"])
+    assert bool(r.loc[("BTCUSDT", g_bom), "aprovado"])
+    assert not bool(r.loc[("BTCUSDT", g_fraco), "aprovado"])
+    assert not bool(r.loc[("BTCUSDT", g_pequeno), "aprovado"])
+    assert r.loc[("BTCUSDT", g_pequeno), "n"] == 200
+
+
+def test_wilson_inferior_precisa_superar_o_equilibrio() -> None:
+    # 56,5% com n = 400: p-valor pequeno, mas Wilson inferior (~51,6%) < 53,76%
+    r = pm.avaliar_familia(_ops("H1|15m|38.2-50", "ETHUSDT", 226, 174)).set_index(
+        ["ativo", "grupo"]
+    )
+    linha = r.loc[("ETHUSDT", "H1|15m|38.2-50")]
+    assert linha["wilson_inf"] < pm.P_EQ and not bool(linha["aprovado"])
+
+
+def test_familia_tem_tamanho_fixo_e_bh_conta_todos_os_testes() -> None:
+    r = pm.avaliar_familia(pd.DataFrame(columns=_ops("x", "BTCUSDT", 1, 1).columns))
+    assert len(r) == len(pm.familia()) == 32
+    assert not r["aprovado"].any()
+    assert (r["n"] == 0).all()
+
+
+def test_h2_diferenca_a_favor_menos_contra() -> None:
+    ops = pd.concat(
+        [
+            _ops("H2|a_favor", "BTCUSDT", 650, 450),
+            _ops("H2|contra", "BTCUSDT", 520, 580),
+        ]
+    )
+    r = pm.avaliar_familia(ops).set_index(["ativo", "grupo"])
+    dif = r.loc[("BTCUSDT", "H2|dif")]
+    assert dif["n"] == 2200 and bool(dif["aprovado"]) and dif["taxa"] > 0.1  # 0,59 − 0,47
+
+
+# ------------------------------------------------------------------ honestidade do protocolo
+def test_etapas_e_guarda_da_confirmatoria() -> None:
+    pm.etapa_permitida("exploratoria", date(2026, 12, 8))
+    pm.etapa_permitida("validacao", date(2026, 12, 8))
+    with pytest.raises(PermissionError):
+        pm.etapa_permitida("confirmatoria", date(2026, 12, 8))
+    with pytest.raises(PermissionError):
+        pm.etapa_permitida("confirmatoria", date(2027, 12, 31))
+    pm.etapa_permitida("confirmatoria", date(2028, 1, 15))
+    with pytest.raises(ValueError):
+        pm.etapa_permitida("qualquer", date(2030, 1, 1))
+    ex, va, co = (pm.ETAPAS[k] for k in ("exploratoria", "validacao", "confirmatoria"))
+    assert ex[1] < va[0] and va[1] < co[0]  # sem sobreposição: o holdout não vaza para a descoberta
+
+
+def test_parametros_congelados_batem_com_o_pre_registro() -> None:
+    texto = json.dumps(pm.parametros_congelados(), sort_keys=True)
+    assert pm.HASH_PARAMETROS == hashlib.sha256(texto.encode()).hexdigest()
+    doc = Path(__file__).parents[4] / "docs" / "pesquisa" / "preregistro-pullback-mtf.md"
+    assert pm.HASH_PARAMETROS in doc.read_text(encoding="utf-8")
+
+
+def test_a_familia_do_doc_e_a_do_codigo() -> None:
+    doc = Path(__file__).parents[4] / "docs" / "pesquisa" / "preregistro-pullback-mtf.md"
+    texto = doc.read_text(encoding="utf-8")
+    assert f"{len(pm.familia())} testes" in texto
+    for grupo in sorted({g for _, g in pm.familia()}):
+        assert grupo in texto, grupo

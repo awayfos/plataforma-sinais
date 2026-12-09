@@ -114,16 +114,23 @@ def contexto_maior(
         if quadro_ is None or len(quadro_) == 0:
             continue
         resultado[tempo] = vies_do_tempo(_fechados(quadro_, tempo, agora), tempo)
-    usados = {t: v for t, v in resultado.items() if v.vies is not None}
     h4, d1 = resultado.get("4h"), resultado.get("1d")
-    if not usados:
-        return ContextoMaiorDet("sem_dados", 0.0, h4, d1)
-    peso = sum(PESOS[t] for t in usados)
-    pont = sum(PESOS[t] * (v.vies or 0) for t, v in usados.items()) / peso
-    vies: Vies = (
-        "alta" if pont >= LIMIAR_CONTEXTO else "baixa" if pont <= -LIMIAR_CONTEXTO else "neutro"
-    )
-    return ContextoMaiorDet(vies, round(pont, 2), h4, d1)
+    vies, pont = combinar_votos(h4.vies if h4 else None, d1.vies if d1 else None)
+    return ContextoMaiorDet(vies, pont, h4, d1)
+
+
+def combinar_votos(v4: int | None, v1d: int | None) -> tuple[Vies, float]:
+    """Combina os vieses do 4h e do 1D (``None`` = sem dados) em (viés, pontuação -1..1)."""
+    votos = {t: v for t, v in (("4h", v4), ("1d", v1d)) if v is not None}
+    if not votos:
+        return "sem_dados", 0.0
+    pont = sum(PESOS[t] * v for t, v in votos.items()) / sum(PESOS[t] for t in votos)
+    vies: Vies = "neutro"
+    if pont >= LIMIAR_CONTEXTO:
+        vies = "alta"
+    elif pont <= -LIMIAR_CONTEXTO:
+        vies = "baixa"
+    return vies, round(pont, 2)
 
 
 def alinhamento_de(direcao: int, vies: Vies) -> Alinhamento | None:
