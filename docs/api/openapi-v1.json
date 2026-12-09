@@ -6583,6 +6583,16 @@
       },
       "TotalLiquidacoes": {
         "properties": {
+          "cobertura_s": {
+            "default": 0,
+            "title": "Cobertura S",
+            "type": "integer"
+          },
+          "janela_s": {
+            "default": 0,
+            "title": "Janela S",
+            "type": "integer"
+          },
           "long_usd": {
             "title": "Long Usd",
             "type": "number"

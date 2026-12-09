@@ -91,11 +91,11 @@ Ativo desconhecido → `404 ativo_desconhecido`; fora do plano → `403 ativo_na
 Cada bloco é **`null`** quando não há dado recente (coletor parado, Binance bloqueada): o cliente mostra "Sem dados da Binance Futures no momento" e nunca preenche com valor inventado. Limites de idade: `funding` e `liquidacoes` 60 s (o mark price de 1 s prova que a conexão do coletor está viva; "nenhuma liquidação" é `itens: []`, não `null`), `open_interest` 3 min, `long_short` 15 min (e carimbo de até 30 min).
 
 - `funding = {taxa, proximo_ms, faltam_s, atualizado_ms, atualizado_ha_s}`: `taxa` é fração (0,0001 = 0,01%), estimada, do mark price.
-- `liquidacoes = {itens: [{t, lado: "long"|"short", preco, qtd, valor_usd}], h1, h24, atualizado_ms, atualizado_ha_s}`: `lado` é a **posição liquidada** (ordem SELL liquida um long); até 30 itens, mais recentes primeiro; `h1`/`h24 = {long_usd, short_usd, n_long, n_short}` (preço × quantidade).
+- `liquidacoes = {itens: [{t, lado: "long"|"short", preco, qtd, valor_usd}], h1, h24, atualizado_ms, atualizado_ha_s}`: `lado` é a **posição liquidada** (ordem SELL liquida um long); até 30 itens, mais recentes primeiro; `h1`/`h24 = {long_usd, short_usd, n_long, n_short, janela_s, cobertura_s}` (preço × quantidade). `cobertura_s < janela_s` = total **parcial**: a coleta só estava viva nos últimos `cobertura_s` segundos da janela (início = primeiro mark price gravado na janela); o cliente mostra "parcial (últimos X min)".
 - `open_interest = {valor, variacao_1h_pct, variacao_24h_pct, atualizado_ms, atualizado_ha_s}`: `valor` em contratos do ativo-base; a variação é `null` sem amostra a até 10 min (1 h) ou 30 min (24 h) do instante-alvo.
 - `long_short = {top_posicoes, contas, taker_compra_venda, carimbo_ms, atualizado_ms, atualizado_ha_s}`: razões de 5 min (maiores traders, todas as contas, volume taker de compra ÷ venda).
 
-Sem WebSocket: o cliente consulta a cada 5 s (não conta no limite de 20 canais). Fonte: tabelas `futuros_*` da migração 0011, gravadas pelo `coletor_futuros`.
+Sem WebSocket: o cliente consulta a cada 5 s, só com a aba visível, o dock aberto e o plano com acesso (não conta no limite de 20 canais). O servidor guarda o resultado por ativo por 2,5 s (compartilhado entre usuários) e limita a 60 pedidos por minuto por usuário (`429 muitas_tentativas`). Fonte: tabelas `futuros_*` da migração 0011, gravadas pelo `coletor_futuros`.
 
 ### Alertas do usuário (Fase 14)
 
