@@ -1,0 +1,41 @@
+{
+  "trilhas": [
+    {
+      "id": "iniciante",
+      "titulo": "Iniciante",
+      "descricao": "Como a opção binária funciona de verdade, como ler um gráfico de candles, onde o preço costuma reagir, quando a compra vale na corretora e como proteger a banca.",
+      "aulas": [
+        "opcao-binaria-e-payout",
+        "leitura-de-candles",
+        "padroes-de-candle",
+        "suporte-e-resistencia",
+        "expiracao-e-janela-de-compra",
+        "gestao-de-risco-e-banca"
+      ]
+    },
+    {
+      "id": "intermediario",
+      "titulo": "Intermediário",
+      "descricao": "Estrutura de mercado, tendência e força, volume e indicadores, com o que cada um mede e onde falha; a leitura completa do painel da plataforma e a disciplina para usá-lo.",
+      "aulas": [
+        "estrutura-de-mercado",
+        "tendencia-e-forca",
+        "volume-e-pressao",
+        "indicadores",
+        "painel-e-tabela-de-sinais",
+        "psicologia-e-disciplina"
+      ]
+    },
+    {
+      "id": "avancado",
+      "titulo": "Avançado",
+      "descricao": "Price action e falsos rompimentos, divergências, medição honesta do próprio desempenho e o que significa, estatisticamente, um sinal validado.",
+      "aulas": [
+        "price-action-e-falsos-rompimentos",
+        "divergencias",
+        "diario-e-modo-sombra",
+        "validacao-e-sinais-falsos"
+      ]
+    }
+  ]
+}

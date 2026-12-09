@@ -55,10 +55,26 @@ def montar_servicos() -> Any:  # pragma: no cover - ligação de I/O
     from sinais.api.livro_ws import EstadoLivro
     from sinais.api.velas import GestorVelas
     from sinais.api.ws_canais import Distribuidor
+    from sinais.aprender.progresso import ServicoAprender
+    from sinais.persistencia.repositorio_educacao_pg import (
+        LimitesHistoricoPg,
+        RepositorioProgressoPg,
+        RepositorioTreinoPg,
+    )
     from sinais.persistencia.repositorio_pg import RepositorioCandlesPg
+    from sinais.treino.servico import ServicoTreino
 
     distribuidor = Distribuidor()
     livro = EstadoLivro(tuple(a.simbolo for a in ATIVOS_V1))
+    admin = ServicoAdmin(contas, [a.simbolo for a in ATIVOS_V1])
+    mercado = ConsultasMercadoPg(engine)
+
+    async def payout_exnova(simbolo: str, expiracao: str) -> float | None:
+        itens = await admin.payouts()
+        return next(
+            (i.payout for i in itens if i.simbolo == simbolo and i.expiracao == expiracao), None
+        )
+
     velas = GestorVelas(
         [a.simbolo for a in ATIVOS_V1], RepositorioCandlesPg(engine), RelogioSistema(), distribuidor
     )
@@ -92,8 +108,16 @@ def montar_servicos() -> Any:  # pragma: no cover - ligação de I/O
             ("negocios", fonte_negocios(livro, distribuidor)),
         ],
         contas=contas,
-        admin=ServicoAdmin(contas, [a.simbolo for a in ATIVOS_V1]),
-        mercado=ConsultasMercadoPg(engine),
+        admin=admin,
+        mercado=mercado,
+        aprender=ServicoAprender(RepositorioProgressoPg(engine), RelogioSistema()),
+        treino=ServicoTreino(
+            RepositorioTreinoPg(engine),
+            mercado,
+            LimitesHistoricoPg(engine),
+            RelogioSistema(),
+            payout=payout_exnova,
+        ),
         analises=ArmazemAnalisesRedis(redis),
         alertas=RepositorioAlertasPg(engine),
         ia=RepositorioIAPg(engine),

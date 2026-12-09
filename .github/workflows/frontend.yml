@@ -6,10 +6,12 @@ on:
   push:
     paths:
       - "frontend/**"
+      - "backend/src/sinais/aprender/conteudo/**"
       - ".github/workflows/frontend.yml"
   pull_request:
     paths:
       - "frontend/**"
+      - "backend/src/sinais/aprender/conteudo/**"
       - ".github/workflows/frontend.yml"
 
 permissions:

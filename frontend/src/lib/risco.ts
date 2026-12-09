@@ -1,6 +1,9 @@
 // Gestão de risco: cálculos puros (equilíbrio, valor esperado, tamanho de posição, Wilson).
 // Sem martingale: o tamanho da posição é sempre um % fixo da banca atual.
 
+/** Payout operacional padrão (fração), espelho de PAYOUT_PADRAO do backend: vale até a tabela do admin ser cadastrada. */
+export const PAYOUT_PADRAO = 0.86;
+
 /** Taxa de acerto mínima para empatar com o payout (fração): 1 / (1 + payout). */
 export function equilibrio(payout: number): number | null {
   if (!Number.isFinite(payout) || payout <= 0 || payout > 1) return null;

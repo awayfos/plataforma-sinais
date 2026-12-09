@@ -10,7 +10,7 @@ export default function Termos() {
       <p>
         Estes Termos regulam o uso da RAVORA (&quot;Plataforma&quot;), oferecida por <strong>[RAZÃO SOCIAL]</strong>,
         inscrita no CNPJ <strong>[CNPJ]</strong>, com sede em <strong>[ENDEREÇO]</strong> (&quot;nós&quot;). Ao criar uma conta você
-        declara ter lido e aceitado estes Termos, a <Link href="/privacidade" className="text-ouro">Política de Privacidade</Link> e
+        declara ter lido e aceito estes Termos, a <Link href="/privacidade" className="text-ouro">Política de Privacidade</Link> e
         o <Link href="/aviso-de-risco" className="text-ouro">Aviso de Risco</Link>.
       </p>
       <h2>1. O que é a Plataforma</h2>

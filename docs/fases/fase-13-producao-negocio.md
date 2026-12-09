@@ -86,6 +86,28 @@ inicial" (Android pelo `beforeinstallprompt`, iPhone com instruções). Login co
 esquecida e ajuste de espaçamento no celular; teste de "sem rolagem lateral" a 390 px em `/`, `/login` e
 `/cadastro`.
 
+#### Landing RAVORA (design aprovado, 2026-12-08)
+
+Fonte: `docs/design/2026-12-08-landing-ravora.html` (layout, copy, cores #f5b400/#07090d, Anton + Inter + JetBrains
+Mono, logotipo). `/` agora vive no grupo de rotas `(landing)` (cabeçalho e rodapé próprios do design); o restante do
+site público continua em `(site)`. Estilo em `components/landing/landing.css`, escopado em `.rv` (fixa tokens escuros e
+o ouro da marca, também no login). Mantido do site anterior: preços da API (`/api/publico/planos` e `/config`), links de
+cadastro (`/cadastro`) e checkout (`/checkout/{id}`), link para `/transparencia`, rodapé com os textos legais em
+rascunho, metadados/OG/sitemap.
+
+- **Preços**: onde o design tem `[SEU PREÇO]` aparecem os planos ativos da API (nome, preço, período, itens derivados
+  dos recursos; melhor custo mensal destacado). Sem planos: "Em breve". Nenhum preço no código.
+- **Gráfico do herói**: o endpoint de velas (`/api/candles`) exige login, então é uma **ilustração estática** em SVG,
+  rotulada "Ilustração" e com nota "não é preço nem dado ao vivo"; sem preço e sem "ao vivo". Os painéis de exemplo
+  da seção de recursos levam "Exemplo ilustrativo".
+- **FAQ** com `<details>`; layout responsivo (celular primeiro), fontes via `next/font`, alturas reservadas (gráfico e
+  área de planos) para evitar deslocamento de layout.
+- **Login**: layout dividido no mesmo visual (logotipo, "O mercado fala. A RAVORA traduz." e 3 pontos à esquerda,
+  formulário com TOTP à direita; "Criar conta" e "Esqueci minha senha" mantidos).
+- **Testes**: Vitest `tests/landing/planos.test.tsx` (planos da API, destaque, vazio "Em breve", erro, sem
+  pagamentos); Playwright `e2e/landing.spec.ts` (seções, CTAs para cadastro/checkout, vazio, login, capturas desktop
+  e celular em `capturas/`) e o `e2e/login.spec.ts` existente.
+
 ### 6. Conta do cliente e admin
 
 `/checkout/[plano]` (QR, copia e cola, contagem até expirar, atualização automática até aprovar),

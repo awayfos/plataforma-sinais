@@ -31,7 +31,7 @@ def test_alembic_tem_uma_head() -> None:
 
 
 def test_futuros_vem_depois_do_negocio() -> None:
-    assert _revisoes()["0009"] == "0008"
+    assert _revisoes()["0010"] == "0009"
 
 
 def test_negocio_vem_depois_dos_alertas() -> None:
