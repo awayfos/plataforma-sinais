@@ -25,13 +25,11 @@ toques), **exaustão** (impulso forte perdendo força com RSI extremo na direç�
 pressão contra ele), **lateral** (marcado lateral e ADX < 25, ou tudo sem tendência com ADX < 20),
 senão **tendência**.
 
-**Hierarquia top-down.** Com o contexto 4h/1D (``analise.mtf``), a leitura dos tempos menores é
-vista de cima para baixo: 4h/1D → 1h/15m (T e E) → 5m/1m (gatilho). ``alinhamento`` diz se o viés
-da leitura é a favor, contra ou neutro em relação ao 4h/1D. Contra: a pontuação é multiplicada por
-0,5 (``FATOR_CONTRA_MAIOR``), a leitura é marcada "contra a tendência maior" e perde um degrau de
-concordância. A favor não aumenta a pontuação (não inflar a confiança). O fator é de exibição, não
-validado; a hipótese H2 do pré-registro testa se o alinhamento importa. Descritivo, sem
-probabilidade.
+**Hierarquia top-down (só descritiva).** Com o contexto 4h/1D (``analise.mtf``), ``alinhamento`` diz
+se o viés da leitura é a favor, contra ou neutro em relação ao 4h/1D, e ``contra_tendencia_maior``
+marca a leitura que contraria o 4h/1D. **Nada disso altera a pontuação, o viés nem a confiança:** a
+etapa exploratória do pré-registro não achou diferença de taxa entre a favor e contra, então
+nenhum peso é justificado (``docs/pesquisa/resultado-exploratoria-pullback-mtf.md``).
 
 Nível de confiança da leitura: concordância entre T, E, P e R (os que não valem 0) com o viés,
 menos um degrau por contradição declarada. **Não é probabilidade de acerto.**
@@ -64,7 +62,6 @@ ADX_FORTE, ADX_FRACO = 25.0, 20.0
 RSI_ALTO, RSI_BAIXO = 70.0, 30.0
 PRESSAO_MINIMA = 0.1
 FRESCO_MIN, VENCIDO_MIN = 15, 120
-FATOR_CONTRA_MAIOR = 0.5  # pontuação × 0,5 quando a leitura contraria o 4h/1D
 
 _EVENTO_TEXTO = {
     "BOS_ALTA": ("BOS de alta", 1),
@@ -196,9 +193,6 @@ def ler(a: Analise) -> Leitura:
     ctx = a.contexto_maior
     alinhamento = alinhamento_de(d0, ctx.vies) if ctx is not None else None
     contra_maior = alinhamento == "contra"
-    if contra_maior:
-        pontuacao *= FATOR_CONTRA_MAIOR
-        contradicoes += 1
     d = 0 if abs(pontuacao) < LIMIAR_NEUTRO else _sinal(pontuacao)
     vies: Literal["comprador", "vendedor", "neutro"] = (
         "comprador" if d > 0 else "vendedor" if d < 0 else "neutro"
@@ -258,9 +252,7 @@ def ler(a: Analise) -> Leitura:
 
     if ctx is not None and alinhamento is not None and ctx.vies in ("alta", "baixa"):
         if contra_maior:
-            contra.append(
-                f"Leitura contra a tendência maior (4h/1D em {ctx.vies}): peso reduzido pela metade"
-            )
+            contra.append(f"Leitura contra a tendência maior (4h/1D em {ctx.vies})")
         elif alinhamento == "a_favor":
             a_favor.append(f"A favor da tendência maior: 4h/1D em {ctx.vies}")
     nota_pb = _nota_pullback(a, d)

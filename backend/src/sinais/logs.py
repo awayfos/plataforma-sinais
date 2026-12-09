@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import math
+import re
 import sys
 import traceback
 from typing import Any, TextIO
@@ -18,6 +19,12 @@ from typing import Any, TextIO
 from sinais.core.tempo import para_iso
 
 _MARCA_HANDLER = "_sinais_json"
+# Token de bot do Telegram na URL (``/bot<id>:<segredo>``): nunca vai para o log.
+_TOKEN_BOT = re.compile(r"bot\d+:[A-Za-z0-9_-]+")
+
+
+def redigir(texto: str) -> str:
+    return _TOKEN_BOT.sub("bot***", texto)
 
 
 class FormatadorJson(logging.Formatter):
@@ -34,7 +41,8 @@ class FormatadorJson(logging.Formatter):
                 obj[chave if chave not in obj else f"extra_{chave}"] = valor
         if record.exc_info:
             obj["excecao"] = "".join(traceback.format_exception(*record.exc_info))
-        return json.dumps(_finitos(obj), ensure_ascii=False, default=str, allow_nan=False)
+        linha = json.dumps(_finitos(obj), ensure_ascii=False, default=str, allow_nan=False)
+        return redigir(linha)
 
 
 def _finitos(valor: Any) -> Any:
@@ -58,6 +66,9 @@ def configurar_logs(nivel: str = "INFO", fluxo: TextIO | None = None) -> None:
     setattr(handler, _MARCA_HANDLER, True)
     raiz.addHandler(handler)
     raiz.setLevel(nivel)
+    # O httpx registra cada requisição em INFO, com a URL (e, no Telegram, o token).
+    for nome in ("httpx", "httpcore"):
+        logging.getLogger(nome).setLevel(logging.WARNING)
 
 
 def obter_logger(nome: str) -> logging.Logger:

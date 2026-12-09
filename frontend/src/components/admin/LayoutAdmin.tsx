@@ -18,6 +18,7 @@ const SECOES = [
   { href: "/admin/payout", rotulo: "Payout" },
   { href: "/admin/qualidade", rotulo: "Qualidade de dados" },
   { href: "/admin/saude", rotulo: "Saúde da plataforma" },
+  { href: "/admin/telegram", rotulo: "Telegram" },
   { href: "/admin/lgpd", rotulo: "LGPD" },
 ];
 

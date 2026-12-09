@@ -287,6 +287,12 @@ passo_env() {
   # Mercado Pago (Pix). Vazio = pagamentos desligados (aviso no painel do admin).
   definir SINAIS_MP_ACCESS_TOKEN ""
   definir SINAIS_MP_WEBHOOK_SEGREDO ""
+  # Telegram (Fase 19). Vazio = desligado (aviso na página Telegram do admin). Veja docs/TELEGRAM.md.
+  definir SINAIS_TELEGRAM_TOKEN ""
+  definir SINAIS_TELEGRAM_CANAL_ID ""
+  definir SINAIS_TELEGRAM_ADMIN_CHAT_ID ""
+  definir SINAIS_TELEGRAM_WEBHOOK_URL ""
+  definir SINAIS_TELEGRAM_WEBHOOK_SEGREDO ""
   chown sinais:sinais "$ENV_FILE" 2>/dev/null || true
   ok "domínio https://$DOMINIO · perfil $perfil (${ram_mb} MB de RAM, $cpus CPUs)"
 }

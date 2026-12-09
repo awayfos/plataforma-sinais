@@ -106,16 +106,38 @@ def test_simulacao_usa_a_regra_da_exnova_e_um_segundo_de_preco(df: pd.DataFrame)
 
 # ------------------------------------------------------------------ critérios de decisão
 def _ops(grupo: str, ativo: str, wins: int, losses: int, mes: str = "2026-01") -> pd.DataFrame:
+    """Operações i.i.d. entre dias (4 por dia), resultados embaralhados com semente fixa."""
     n = wins + losses
     ts = int(pd.Timestamp(f"{mes}-01", tz="UTC").value // 1_000_000)
+    res = np.array(["WIN"] * wins + ["LOSS"] * losses)
+    np.random.default_rng(len(grupo) + n).shuffle(res)
     return pd.DataFrame(
         {
             "ativo": ativo,
             "grupo": grupo,
             "exp": "15m",
-            "decisao": ts + np.arange(n) * 15 * M,
+            "decisao": ts + np.arange(n) * 6 * 60 * M,
             "direcao": 1,
-            "resultado": ["WIN"] * wins + ["LOSS"] * losses,
+            "resultado": res,
+        }
+    )
+
+
+def _ops_em_blocos(
+    grupo: str, ativo: str, dias: int, por_dia: int, dias_ganhos: int
+) -> pd.DataFrame:
+    """Cada dia inteiro ganha ou perde: eventos do mesmo regime, perfeitamente dependentes."""
+    ts = int(pd.Timestamp("2026-01-01", tz="UTC").value // 1_000_000)
+    dia = np.repeat(np.arange(dias), por_dia)
+    ganha = dia < dias_ganhos
+    return pd.DataFrame(
+        {
+            "ativo": ativo,
+            "grupo": grupo,
+            "exp": "15m",
+            "decisao": ts + dia * 1440 * M + np.tile(np.arange(por_dia), dias) * 15 * M,
+            "direcao": 1,
+            "resultado": np.where(ganha, "WIN", "LOSS"),
         }
     )
 
@@ -125,7 +147,7 @@ def test_ponto_de_equilibrio_e_o_do_payout_086() -> None:
     assert pm.P_EQ == pytest.approx(0.537634, abs=1e-6)
 
 
-def test_aprova_so_com_n_wilson_e_bh() -> None:
+def test_aprova_so_com_n_ic_por_dias_e_bh() -> None:
     g_bom, g_fraco, g_pequeno = "H1|15m|38.2-50", "H1|15m|50-61.8", "H1|5m|38.2-50"
     ops = pd.concat(
         [
@@ -141,13 +163,33 @@ def test_aprova_so_com_n_wilson_e_bh() -> None:
     assert r.loc[("BTCUSDT", g_pequeno), "n"] == 200
 
 
-def test_wilson_inferior_precisa_superar_o_equilibrio() -> None:
-    # 56,5% com n = 400: p-valor pequeno, mas Wilson inferior (~51,6%) < 53,76%
+def test_limite_inferior_do_ic_precisa_superar_o_equilibrio() -> None:
+    # 56,5% com n = 400: o IC por dias ainda inclui o equilíbrio de 53,76%
     r = pm.avaliar_familia(_ops("H1|15m|38.2-50", "ETHUSDT", 226, 174)).set_index(
         ["ativo", "grupo"]
     )
     linha = r.loc[("ETHUSDT", "H1|15m|38.2-50")]
-    assert linha["wilson_inf"] < pm.P_EQ and not bool(linha["aprovado"])
+    assert linha["ic_inf"] < pm.P_EQ and not bool(linha["aprovado"])
+
+
+def test_eventos_do_mesmo_dia_nao_valem_como_amostras_independentes() -> None:
+    # 400 eventos a 60% parecem passar no Wilson ingênuo (inferior ~55%), mas são só 40 dias
+    ops = _ops_em_blocos("H1|15m|38.2-50", "BTCUSDT", dias=40, por_dia=10, dias_ganhos=24)
+    linha = pm.avaliar_familia(ops).set_index(["ativo", "grupo"]).loc[("BTCUSDT", "H1|15m|38.2-50")]
+    assert linha["n"] == 400 and linha["wilson_inf"] > pm.P_EQ  # o ingênuo aprovaria
+    assert linha["ic_inf"] < pm.P_EQ and not bool(linha["aprovado"])
+
+
+def test_exige_dias_minimos_alem_do_n() -> None:
+    ops = _ops_em_blocos("H1|15m|38.2-50", "BTCUSDT", dias=10, por_dia=60, dias_ganhos=10)
+    linha = pm.avaliar_familia(ops).set_index(["ativo", "grupo"]).loc[("BTCUSDT", "H1|15m|38.2-50")]
+    assert linha["n"] == 600 and linha["dias"] == 10 and not bool(linha["aprovado"])
+
+
+def test_bootstrap_por_dia_e_deterministico() -> None:
+    ops = _ops("H1|15m|38.2-50", "BTCUSDT", 700, 400)
+    a, b = pm.avaliar_familia(ops), pm.avaliar_familia(ops)
+    pd.testing.assert_frame_equal(a, b)
 
 
 def test_familia_tem_tamanho_fixo_e_bh_conta_todos_os_testes() -> None:
@@ -167,6 +209,18 @@ def test_h2_diferenca_a_favor_menos_contra() -> None:
     r = pm.avaliar_familia(ops).set_index(["ativo", "grupo"])
     dif = r.loc[("BTCUSDT", "H2|dif")]
     assert dif["n"] == 2200 and bool(dif["aprovado"]) and dif["taxa"] > 0.1  # 0,59 − 0,47
+
+
+def test_h2_diferenca_em_blocos_de_regime_nao_aprova() -> None:
+    # a favor ganha nos mesmos dias em que contra perde: 30 dias não bastam para a diferença
+    a = _ops_em_blocos("H2|a_favor", "BTCUSDT", 30, 20, 17)
+    c = _ops_em_blocos("H2|contra", "BTCUSDT", 30, 20, 13)
+    dif = (
+        pm.avaliar_familia(pd.concat([a, c]))
+        .set_index(["ativo", "grupo"])
+        .loc[("BTCUSDT", "H2|dif")]
+    )
+    assert dif["taxa"] > 0 and not bool(dif["aprovado"])
 
 
 # ------------------------------------------------------------------ honestidade do protocolo
@@ -228,3 +282,33 @@ def test_ponta_a_ponta_simulacao_e_avaliacao_usam_o_mesmo_rotulo_de_expiracao() 
     ops = pm.simular_grupos(d, ev, SeriePrecos(seg, c, c, 1000), Expiracao.M15)
     r = pm.avaliar_familia(ops.assign(ativo="BTCUSDT"))
     assert r["n"].sum() > 0
+
+
+# ------------------------------------------------------------------ lógica congelada (fontes)
+DOC = Path(__file__).parents[4] / "docs" / "pesquisa" / "preregistro-pullback-mtf.md"
+
+
+def test_fontes_dos_detectores_e_do_harness_batem_com_o_pre_registro() -> None:
+    """Falha se a lógica mudar sem o pré-registro mudar junto (emenda datada)."""
+    texto = DOC.read_text(encoding="utf-8")
+    assert f"SHA256_FONTES: `{pm.hash_fontes()}`" in texto
+    assert "COMMIT_CODIGO: `" in texto
+    pm.verificar_codigo_congelado(DOC)  # não levanta
+
+
+def test_confirmatoria_recusa_codigo_modificado(tmp_path: Path) -> None:
+    falso = tmp_path / "doc.md"
+    falso.write_text("SHA256_FONTES: `" + "0" * 64 + "`\n", encoding="utf-8")
+    with pytest.raises(PermissionError, match="fontes"):
+        pm.verificar_codigo_congelado(falso)
+    with pytest.raises(PermissionError):
+        pm.verificar_codigo_congelado(tmp_path / "ausente.md")
+
+
+def test_hash_das_fontes_muda_com_o_conteudo(tmp_path: Path) -> None:
+    (tmp_path / "a.py").write_text("x = 1\n")
+    h1 = pm.hash_fontes(tmp_path, ("a.py",))
+    (tmp_path / "a.py").write_text("x = 2\n")
+    assert pm.hash_fontes(tmp_path, ("a.py",)) != h1
+    (tmp_path / "a.py").write_bytes(b"x = 2\r\n")  # fim de linha não conta
+    assert pm.hash_fontes(tmp_path, ("a.py",)) == pm.hash_fontes(tmp_path, ("a.py",))

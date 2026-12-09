@@ -169,6 +169,19 @@ def test_plano_reduzido_durante_a_conexao_cancela_o_canal_do_ativo() -> None:
             assert c.portal.call(app.servicos.distribuidor.publicar, "sinais:ETHUSDT", []) == 0
 
 
+def test_fechar_a_conexao_ociosa_nao_vaza_cancelled_error() -> None:
+    """O TestClient cancela o escopo do app logo após enviar o disconnect, cruzando com o
+    encerramento das tarefas da conexão. Com ``gather`` o cancelamento voltava sem a marca do
+    anyio e vazava como ``CancelledError`` na saída do ``with`` (flaky em ~1% das saídas)."""
+    app = preparar()
+    with app.cliente() as c:
+        entrar(c, "ana@exemplo.com", SENHA)
+        for _ in range(300):
+            with c.websocket_connect("/api/ws", headers=cabecalho(c)) as ws:
+                ws.send_json({"acao": "assinar", "canal": "sinais:BTCUSDT"})
+                assert ws.receive_json()["canal"] == "sinais:BTCUSDT"
+
+
 def test_vela_em_formacao_no_websocket_com_foto_na_assinatura() -> None:
     from decimal import Decimal
 

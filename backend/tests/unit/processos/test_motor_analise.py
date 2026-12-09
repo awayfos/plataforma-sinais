@@ -601,3 +601,42 @@ def test_provedor_de_agregados_usa_so_blocos_completos_de_4h_e_1d() -> None:
         assert int(quadros["4h"].index[-1]) + 240 * M <= agora
 
     asyncio.run(caso())
+
+
+def test_agregados_com_lacuna_geram_aviso_e_flag_incompleto(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    import logging
+
+    from ..analise.test_mtf import serie_4h
+
+    velas = _velas_tendencia(600)
+    motor = MotorAnalise(["BTCUSDT"], RepositorioCandlesMemoria(), ArmazemAnalisesMemoria(),
+                         PublicadorMemoria())  # fmt: skip
+    longo = serie_4h(+3.0, n=200)
+    longo.index = pd.Index(longo.index.to_numpy() - 200 * 240 * M, name="abertura")
+    furado = longo.drop(longo.index[100])
+    with caplog.at_level(logging.WARNING):
+        a = motor.calcular("BTCUSDT", velas, {"4h": furado})
+    assert a is not None and a.contexto_maior is not None and a.contexto_maior.incompleto
+    assert any("lacuna" in r.getMessage() or "lacuna" in str(r.__dict__) for r in caplog.records)
+
+
+def test_estruturas_menores_fatiam_o_1m_antes_de_agregar() -> None:
+    from sinais.processos import motor_analise as ma
+
+    chamadas: list[int] = []
+    original = ma.agregar_quadro
+
+    def espia(q, tg):  # type: ignore[no-untyped-def]
+        chamadas.append(len(q))
+        return original(q, tg)
+
+    ma.agregar_quadro = espia  # type: ignore[assignment]
+    try:
+        from ..analise.sinteticos import quadro
+
+        ma.estruturas_menores(quadro((1000 + np.arange(18_000) * 0.01).tolist()), "neutro")
+    finally:
+        ma.agregar_quadro = original
+    assert chamadas and max(chamadas) <= 4_600  # 15m: 300 candles; nunca as 18 mil linhas

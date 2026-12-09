@@ -250,14 +250,17 @@ def test_a_favor_do_4h_1d_nao_infla_a_pontuacao() -> None:
     assert any("4h/1D" in p for p in com.pontos_a_favor)
 
 
-def test_contra_o_4h_1d_reduz_o_peso_e_sinaliza() -> None:
+def test_contra_o_4h_1d_so_sinaliza_e_nao_altera_a_pontuacao() -> None:
     sem = ler(_alta_forte())
-    com = ler(_alta_forte(contexto_maior=_ctx("baixa", -1.0)))
-    assert com.alinhamento == "contra" and com.contra_tendencia_maior
-    assert 0 < com.pontuacao < sem.pontuacao
-    assert com.pontuacao == pytest.approx(sem.pontuacao * 0.5, abs=0.011)
-    assert any("contra a tendência maior" in p for p in com.pontos_contra)
-    assert com.nivel_de_confianca_da_leitura != "alta"
+    for vies, pont in (("baixa", -1.0), ("alta", 1.0), ("neutro", 0.0), ("sem_dados", 0.0)):
+        com = ler(_alta_forte(contexto_maior=_ctx(vies, pont)))
+        assert com.pontuacao == sem.pontuacao
+        assert com.vies == sem.vies and com.forca == sem.forca
+        assert com.nivel_de_confianca_da_leitura == sem.nivel_de_confianca_da_leitura
+    contra = ler(_alta_forte(contexto_maior=_ctx("baixa", -1.0)))
+    assert contra.alinhamento == "contra" and contra.contra_tendencia_maior
+    assert any("contra a tendência maior" in p for p in contra.pontos_contra)
+    assert not any("peso" in p for p in contra.pontos_contra)
 
 
 def test_4h_1d_neutro_ou_sem_dados() -> None:

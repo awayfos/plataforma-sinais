@@ -59,6 +59,7 @@ class ContextoMaiorDet:
     pontuacao: float
     h4: ViesTempo | None
     d1: ViesTempo | None
+    incompleto: bool = False  # há lacuna (período faltando) nos candles usados
 
 
 def _sinal(x: float) -> int:
@@ -97,6 +98,14 @@ def _fechados(df: pd.DataFrame, tempo: str, agora: int | None) -> pd.DataFrame:
     return df[df.index.to_numpy(dtype="int64") + dur <= agora]
 
 
+def _tem_lacuna(df: pd.DataFrame, tempo: str) -> bool:
+    """Período faltando entre os candles usados no viés (os últimos ``minimo`` ou mais)."""
+    if len(df) < 2:
+        return False
+    cauda = df.index.to_numpy(dtype="int64")[-120:]
+    return bool((np.diff(cauda) > _TEMPO[tempo].duracao_ms).any())
+
+
 def contexto_maior(
     agregados: Mapping[str, pd.DataFrame],
     df_1m: pd.DataFrame | None = None,
@@ -107,16 +116,19 @@ def contexto_maior(
     from sinais.features.snapshot import agregar_quadro
 
     resultado: dict[str, ViesTempo] = {}
+    incompleto = False
     for tempo in ("4h", "1d"):
         quadro_ = agregados.get(tempo)
         if quadro_ is None and df_1m is not None and len(df_1m):
             quadro_ = agregar_quadro(df_1m, _TEMPO[tempo])
         if quadro_ is None or len(quadro_) == 0:
             continue
-        resultado[tempo] = vies_do_tempo(_fechados(quadro_, tempo, agora), tempo)
+        fechados = _fechados(quadro_, tempo, agora)
+        incompleto = incompleto or _tem_lacuna(fechados, tempo)
+        resultado[tempo] = vies_do_tempo(fechados, tempo)
     h4, d1 = resultado.get("4h"), resultado.get("1d")
     vies, pont = combinar_votos(h4.vies if h4 else None, d1.vies if d1 else None)
-    return ContextoMaiorDet(vies, pont, h4, d1)
+    return ContextoMaiorDet(vies, pont, h4, d1, incompleto)
 
 
 def combinar_votos(v4: int | None, v1d: int | None) -> tuple[Vies, float]:

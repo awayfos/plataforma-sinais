@@ -388,7 +388,7 @@ def validar_layout(layout: dict[str, Any]) -> None:
     if _profundidade(layout, LAYOUT_PROFUNDIDADE_MAXIMA) > LAYOUT_PROFUNDIDADE_MAXIMA:
         raise ErroConta(422, "layout_invalido", "As configurações salvas têm níveis demais.")
     try:
-        tamanho = len(json.dumps(layout, ensure_ascii=False).encode())
+        tamanho = len(json.dumps(layout, ensure_ascii=False, separators=(",", ":")).encode())
     except (TypeError, ValueError, RecursionError):
         raise ErroConta(422, "layout_invalido", "Configurações salvas inválidas.") from None
     if tamanho > LAYOUT_MAXIMO_BYTES:

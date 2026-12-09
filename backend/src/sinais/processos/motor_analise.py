@@ -240,7 +240,13 @@ def _vies_api(v: ViesTempo | None) -> ViesMaiorTempo | None:
 
 
 def contexto_api(c: ContextoMaiorDet) -> ContextoMaior:
-    return ContextoMaior(vies=c.vies, pontuacao=c.pontuacao, h4=_vies_api(c.h4), d1=_vies_api(c.d1))
+    return ContextoMaior(
+        vies=c.vies,
+        pontuacao=c.pontuacao,
+        h4=_vies_api(c.h4),
+        d1=_vies_api(c.d1),
+        incompleto=c.incompleto,
+    )
 
 
 def pullback_api(d: PullbackDet, vies_maior: str) -> PullbackAnalise:
@@ -289,8 +295,11 @@ def estruturas_menores(
     pullbacks: list[PullbackAnalise] = []
     caixas: list[ConsolidacaoCamada] = []
     for nome, tg, cauda in _QUADROS_MENORES:
-        df = quadro if tg is None else agregar_quadro(quadro, tg)
-        df = df.iloc[-cauda:]
+        if tg is None:
+            df = quadro.iloc[-cauda:]
+        else:  # fatia o 1m antes de agregar (+1 bloco: o primeiro pode vir incompleto)
+            minutos = tg.duracao_ms // _M
+            df = agregar_quadro(quadro.iloc[-(cauda + 1) * minutos :], tg).iloc[-cauda:]
         pb = detectar_pullback(df, nome)
         if pb is not None:
             pullbacks.append(pullback_api(pb, vies_maior))
@@ -661,6 +670,11 @@ class MotorAnalise:
         snapshot = montar_snapshot(quadro)
         agora = lista[-1].abertura + _M
         ctx = contexto_maior(agregados or {}, df_1m=quadro, agora=agora)
+        if ctx.incompleto:
+            _log.warning(
+                "motor_analise.agregados_com_lacuna",
+                extra={"campos": {"simbolo": simbolo, "detalhe": "lacuna em 4h/1D"}},
+            )
         pullbacks, caixas = estruturas_menores(quadro, ctx.vies)
         camadas = montar_camadas(quadro).model_copy(update={"consolidacoes": caixas})
         return montar_analise(

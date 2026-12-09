@@ -270,6 +270,8 @@ class ContextoMaior(_Saida):
     pontuacao: float  # -1..1 (4h pesa 0,6; 1D, 0,4)
     h4: ViesMaiorTempo | None = None
     d1: ViesMaiorTempo | None = None
+    # True quando faltam períodos de 4h/1D nos agregados: o viés sai de dados incompletos.
+    incompleto: bool = False
     aviso: str = "Contexto descritivo (4h/1D) — não é sinal"
 
 

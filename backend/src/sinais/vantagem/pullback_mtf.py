@@ -17,19 +17,20 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 from dataclasses import asdict
 from datetime import date
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy.stats import norm
 
 from sinais.analise import mtf
 from sinais.analise.consolidacao import ParamConsolidacao, varrer_rompimentos
 from sinais.analise.estrutura import estrutura
 from sinais.analise.indicadores import atr as calcular_atr
 from sinais.analise.pullback import BALDES, PARAMETROS_TEMPO, varrer_pullbacks
-from sinais.backtest.metricas import benjamini_hochberg, pvalor_acima_equilibrio, wilson
+from sinais.backtest.metricas import benjamini_hochberg, wilson
 from sinais.backtest.precos import SeriePrecos
 from sinais.core.dominio import Expiracao, TempoGrafico
 from sinais.corretoras.regras import EXNOVA
@@ -42,6 +43,10 @@ _M = 60_000
 PAYOUT = 0.86
 P_EQ = 1.0 / (1.0 + PAYOUT)  # 53,76%
 N_MINIMO = 300
+DIAS_MINIMOS = 30  # dias distintos com operações (a unidade independente é o dia, não o evento)
+BOOTSTRAP = 10_000  # reamostragens de dias
+SEMENTE_BOOTSTRAP = 20261208
+DIA_MS = 86_400_000
 Q_BH = 0.05
 ATIVOS = ("BTCUSDT", "ETHUSDT")
 TEMPOS = ("5m", "15m")
@@ -90,6 +95,10 @@ def parametros_congelados() -> dict[str, object]:
         "criterios": {
             "payout": PAYOUT,
             "n_minimo": N_MINIMO,
+            "dias_minimos": DIAS_MINIMOS,
+            "bootstrap": BOOTSTRAP,
+            "semente_bootstrap": SEMENTE_BOOTSTRAP,
+            "inferencia": "bootstrap por dia (cluster), IC percentil 95%, p unilateral centrado",
             "q_bh": Q_BH,
             "expiracao_primaria": EXPIRACAO_PRIMARIA,
             "familia": [f"{a}|{g}" for a, g in familia()],
@@ -98,21 +107,57 @@ def parametros_congelados() -> dict[str, object]:
     }
 
 
-HASH_PARAMETROS = "6ed01bf6c831a9b3d8c0a658652e2d7b1350c6da1854a1a6b3e86249d66a3bbc"
+HASH_PARAMETROS = "64c438d645f2edec095f1544fc8f338d7f9de8ad120c88c2e2fcf3ad6dc3cbc3"
 
 
 def hash_atual() -> str:
     return hashlib.sha256(json.dumps(parametros_congelados(), sort_keys=True).encode()).hexdigest()
 
 
+_RAIZ_SINAIS = Path(__file__).resolve().parents[1]  # backend/src/sinais
+ARQUIVOS_FONTE = (
+    "analise/pullback.py",
+    "analise/consolidacao.py",
+    "analise/mtf.py",
+    "vantagem/pullback_mtf.py",
+    "vantagem/pullback_exec.py",
+)
+DOC_PREREGISTRO = _RAIZ_SINAIS.parents[2] / "docs" / "pesquisa" / "preregistro-pullback-mtf.md"
+
+
+def hash_fontes(raiz: Path = _RAIZ_SINAIS, arquivos: tuple[str, ...] = ARQUIVOS_FONTE) -> str:
+    """SHA-256 do código (detectores e harness), com fim de linha normalizado para LF."""
+    h = hashlib.sha256()
+    for nome in sorted(arquivos):
+        h.update(nome.encode() + b"\0")
+        h.update((raiz / nome).read_bytes().replace(b"\r\n", b"\n") + b"\0")
+    return h.hexdigest()
+
+
+def verificar_codigo_congelado(doc: Path = DOC_PREREGISTRO) -> None:
+    """Recusa se o código atual não é o que o pré-registro fixou (``SHA256_FONTES``)."""
+    try:
+        texto = doc.read_text(encoding="utf-8")
+    except OSError as erro:
+        raise PermissionError(f"pré-registro ilegível ({doc}): {erro}") from erro
+    m = re.search(r"SHA256_FONTES: `([0-9a-f]{64})`", texto)
+    if m is None or m.group(1) != hash_fontes():
+        raise PermissionError(
+            "as fontes dos detectores/harness diferem das fixadas no pré-registro "
+            "(SHA256_FONTES): mude o código só com uma emenda datada antes da confirmatória"
+        )
+
+
 def etapa_permitida(etapa: str, hoje: date) -> None:
     if etapa not in ETAPAS:
         raise ValueError(f"etapa desconhecida: {etapa}")
-    if etapa == "confirmatoria" and hoje < DATA_MIN_CONFIRMATORIA:
-        raise PermissionError(
-            f"a etapa confirmatória só roda a partir de {DATA_MIN_CONFIRMATORIA} "
-            "(meses de 2027 ainda não existem ou não foram publicados)"
-        )
+    if etapa == "confirmatoria":
+        if hoje < DATA_MIN_CONFIRMATORIA:
+            raise PermissionError(
+                f"a etapa confirmatória só roda a partir de {DATA_MIN_CONFIRMATORIA} "
+                "(meses de 2027 ainda não existem ou não foram publicados)"
+            )
+        verificar_codigo_congelado()
 
 
 def periodo_ms(etapa: str) -> tuple[int, int]:
@@ -268,54 +313,112 @@ def simular_grupos(
 
 
 # ------------------------------------------------------------------ decisão
-def _decididas(ops: pd.DataFrame) -> tuple[int, int]:
-    w = int((ops["resultado"] == "WIN").sum())
-    n = w + int((ops["resultado"] == "LOSS").sum())
-    return w, n
+def _por_dia(ops: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
+    """(vitórias, decididas) por dia UTC, só dias com operação decidida."""
+    dec = ops[ops["resultado"].isin(["WIN", "LOSS"])]
+    if dec.empty:
+        return np.zeros(0), np.zeros(0)
+    dia = (dec["decisao"].to_numpy(dtype="int64") // DIA_MS).astype("int64")
+    g = pd.DataFrame({"dia": dia, "w": (dec["resultado"] == "WIN").to_numpy()}).groupby("dia")["w"]
+    return g.sum().to_numpy(dtype="float64"), g.size().to_numpy(dtype="float64")
 
 
-def _p_diferenca(wa: int, na: int, wb: int, nb: int) -> float:
-    """p-valor unilateral de taxa(a) > taxa(b) (duas proporções, proporção combinada)."""
-    if na == 0 or nb == 0:
-        return 1.0
-    pc = (wa + wb) / (na + nb)
-    ep = math.sqrt(pc * (1 - pc) * (1 / na + 1 / nb))
-    return 1.0 if ep == 0 else float(norm.sf((wa / na - wb / nb) / ep))
+def _amostras(rng: np.random.Generator, dias: int) -> np.ndarray:
+    return rng.integers(0, dias, size=(BOOTSTRAP, dias))
+
+
+def _nivel_cluster(ops: pd.DataFrame, rng: np.random.Generator) -> dict[str, float]:
+    """Taxa, IC percentil 95% e p unilateral (H0: taxa <= equilíbrio) por bootstrap de dias."""
+    w, n = _por_dia(ops)
+    if n.sum() == 0:
+        return {"n": 0, "wins": 0, "taxa": math.nan, "ic_inf": math.nan, "ic_sup": math.nan,
+                "pvalor": 1.0, "dias": 0}  # fmt: skip
+    idx = _amostras(rng, len(n))
+    taxa = w.sum() / n.sum()
+    boot = w[idx].sum(axis=1) / n[idx].sum(axis=1)
+    nulo = boot - taxa + P_EQ  # distribuição sob H0: centrada no equilíbrio
+    p = (1 + int((nulo >= taxa).sum())) / (BOOTSTRAP + 1)
+    return {"n": int(n.sum()), "wins": int(w.sum()), "taxa": float(taxa),
+            "ic_inf": float(np.percentile(boot, 2.5)), "ic_sup": float(np.percentile(boot, 97.5)),
+            "pvalor": p, "dias": len(n)}  # fmt: skip
+
+
+def _diferenca_cluster(
+    a: pd.DataFrame, b: pd.DataFrame, rng: np.random.Generator
+) -> dict[str, float]:
+    """Taxa(a) − taxa(b), bootstrap dos **mesmos dias** nos dois lados (regimes compartilhados)."""
+    dec = {k: x[x["resultado"].isin(["WIN", "LOSS"])] for k, x in (("a", a), ("b", b))}
+    dias = np.union1d(
+        *(np.unique(x["decisao"].to_numpy(dtype="int64") // DIA_MS) for x in dec.values())
+    )
+    if len(dias) == 0:
+        return {"n": 0, "wins": 0, "taxa": math.nan, "pvalor": 1.0, "dias": 0, "na": 0, "nb": 0}
+    mats = []
+    for x in dec.values():
+        d = x["decisao"].to_numpy(dtype="int64") // DIA_MS
+        pos = np.searchsorted(dias, d)
+        w = np.bincount(pos, weights=(x["resultado"] == "WIN").to_numpy(), minlength=len(dias))
+        n = np.bincount(pos, minlength=len(dias)).astype("float64")
+        mats.append((w, n))
+    (wa, na), (wb, nb) = mats
+    if na.sum() == 0 or nb.sum() == 0:
+        return {"n": int(na.sum() + nb.sum()), "wins": int(wa.sum() + wb.sum()), "taxa": math.nan,
+                "pvalor": 1.0, "dias": len(dias), "na": int(na.sum()),
+                "nb": int(nb.sum())}  # fmt: skip
+    idx = _amostras(rng, len(dias))
+    obs = wa.sum() / na.sum() - wb.sum() / nb.sum()
+    with np.errstate(invalid="ignore", divide="ignore"):  # reamostra sem evento num lado: NaN
+        boot = wa[idx].sum(axis=1) / na[idx].sum(axis=1) - wb[idx].sum(axis=1) / nb[idx].sum(axis=1)
+    p = (1 + int((boot - obs >= obs).sum())) / (BOOTSTRAP + 1)
+    return {"n": int(na.sum() + nb.sum()), "wins": int(wa.sum() + wb.sum()), "taxa": float(obs),
+            "pvalor": p, "dias": len(dias), "na": int(na.sum()), "nb": int(nb.sum())}  # fmt: skip
 
 
 def avaliar_familia(ops: pd.DataFrame, exp: str = EXPIRACAO_PRIMARIA) -> pd.DataFrame:
-    """Avalia a família inteira (tamanho fixo, testes sem operações contam com p = 1).
+    """Avalia a família inteira (tamanho fixo; teste sem operações conta com p = 1).
 
-    ``ops``: colunas ``ativo``, ``grupo``, ``exp``, ``resultado`` (+ as da simulação). Um teste
-    de nível é aprovado se n ≥ 300, Wilson inferior > ponto de equilíbrio e sobrevive ao BH
-    (q = 0,05) sobre os 32 testes. ``H2|dif`` (taxa a favor − taxa contra o 4h/1D) é aprovado se
-    ambos os lados têm n ≥ 300, a diferença é positiva e sobrevive ao BH."""
+    **Inferência por cluster (dia UTC):** eventos do mesmo dia compartilham o regime de mercado e
+    não são amostras independentes. O IC (percentil 95%) e o p-valor vêm de bootstrap que
+    reamostra **dias**, com ``BOOTSTRAP`` repetições e semente fixa. Um teste de nível é aprovado
+    se n ≥ 300, dias ≥ 30, **limite inferior do IC > ponto de equilíbrio** e sobrevive ao BH
+    (q = 0,05) sobre os 32 testes. ``H2|dif`` (a favor − contra o 4h/1D, mesmos dias nos dois
+    lados) exige n ≥ 300 em cada lado, dias ≥ 30, diferença positiva e BH. O Wilson (ingênuo,
+    supõe eventos independentes) aparece só como descrição."""
     base = ops[ops["exp"] == exp] if len(ops) else ops
     linhas: list[dict[str, object]] = []
-    for ativo, grupo in familia():
-        sel = base[(base["ativo"] == ativo)] if len(base) else base
+    for k, (ativo, grupo) in enumerate(familia()):
+        sel = base[base["ativo"] == ativo] if len(base) else base
+        rng = np.random.default_rng([SEMENTE_BOOTSTRAP, k])
         if grupo == GRUPO_DIF:
-            wa, na = _decididas(sel[sel["grupo"] == "H2|a_favor"]) if len(sel) else (0, 0)
-            wc, nc = _decididas(sel[sel["grupo"] == "H2|contra"]) if len(sel) else (0, 0)
-            taxa = (wa / na - wc / nc) if na and nc else math.nan
-            p = _p_diferenca(wa, na, wc, nc)
+            a = sel[sel["grupo"] == "H2|a_favor"] if len(sel) else sel
+            c = sel[sel["grupo"] == "H2|contra"] if len(sel) else sel
+            d = _diferenca_cluster(a, c, rng)
             linhas.append(
                 {
-                    "ativo": ativo, "grupo": grupo, "hipotese": "H2", "n": na + nc,
-                    "wins": wa + wc, "taxa": taxa, "wilson_inf": math.nan,
-                    "wilson_sup": math.nan, "pvalor": p,
-                    "criterio_ok": bool(na >= N_MINIMO and nc >= N_MINIMO and taxa > 0),
+                    "ativo": ativo, "grupo": grupo, "hipotese": "H2", "n": int(d["n"]),
+                    "wins": int(d["wins"]), "taxa": d["taxa"], "wilson_inf": math.nan,
+                    "wilson_sup": math.nan, "ic_inf": math.nan, "ic_sup": math.nan,
+                    "dias": int(d["dias"]), "pvalor": d["pvalor"],
+                    "criterio_ok": bool(
+                        d["na"] >= N_MINIMO and d["nb"] >= N_MINIMO
+                        and d["dias"] >= DIAS_MINIMOS and d["taxa"] > 0
+                    ),
                 }
             )  # fmt: skip
             continue
-        w, n = _decididas(sel[sel["grupo"] == grupo]) if len(sel) else (0, 0)
+        sub = sel[sel["grupo"] == grupo] if len(sel) else sel
+        c = _nivel_cluster(sub, rng)
+        w, n = int(c["wins"]), int(c["n"])
         inf, sup = wilson(w, n)
         linhas.append(
             {
                 "ativo": ativo, "grupo": grupo, "hipotese": grupo.split("|")[0], "n": n,
-                "wins": w, "taxa": w / n if n else math.nan, "wilson_inf": inf,
-                "wilson_sup": sup, "pvalor": pvalor_acima_equilibrio(w, n, P_EQ) if n else 1.0,
-                "criterio_ok": bool(n >= N_MINIMO and inf > P_EQ),
+                "wins": w, "taxa": c["taxa"], "wilson_inf": inf, "wilson_sup": sup,
+                "ic_inf": c["ic_inf"], "ic_sup": c["ic_sup"], "dias": int(c["dias"]),
+                "pvalor": c["pvalor"],
+                "criterio_ok": bool(
+                    n >= N_MINIMO and c["dias"] >= DIAS_MINIMOS and c["ic_inf"] > P_EQ
+                ),
             }
         )  # fmt: skip
     r = pd.DataFrame(linhas)
@@ -347,8 +450,9 @@ def relatorio_md(avaliacao: pd.DataFrame, etapa: str, extra: list[str] | None = 
             "",
         ]
     linhas += [
-        "| Ativo | Teste | n | Taxa | Wilson 95% | p | BH | Aprovado |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Ativo | Teste | n | Dias | Taxa | IC 95% (por dia) | Wilson ingênuo | p | BH "
+        "| Aprovado |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for _, x in avaliacao.iterrows():
         faixa = (
@@ -356,8 +460,10 @@ def relatorio_md(avaliacao: pd.DataFrame, etapa: str, extra: list[str] | None = 
             if math.isnan(x["wilson_inf"])
             else f"{_pct(x['wilson_inf'])}–{_pct(x['wilson_sup'])}"
         )
+        ic = "—" if math.isnan(x["ic_inf"]) else f"{_pct(x['ic_inf'])}–{_pct(x['ic_sup'])}"
         linhas.append(
-            f"| {x['ativo']} | {x['grupo']} | {x['n']} | {_pct(x['taxa'])} | {faixa} "
+            f"| {x['ativo']} | {x['grupo']} | {x['n']} | {x['dias']} | {_pct(x['taxa'])} | {ic} "
+            f"| {faixa} "
             f"| {x['pvalor']:.3g} | {'sim' if x['bh'] else 'não'} "
             f"| {'sim' if x['aprovado'] else 'não'} |"
         )

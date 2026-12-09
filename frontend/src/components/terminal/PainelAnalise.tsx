@@ -127,7 +127,7 @@ export function LeituraIA({ leitura }: { leitura: Leitura }) {
       {leitura.alinhamento && (
         <p className="mt-1 text-[11px] text-apagado" data-testid="leitura-alinhamento">
           Tendência maior (4h/1D): {ROTULO_ALINHAMENTO[leitura.alinhamento]}
-          {leitura.contra_tendencia_maior ? " — contra a tendência maior, peso reduzido" : ""}
+          {leitura.contra_tendencia_maior ? " — leitura contra a tendência maior" : ""}
         </p>
       )}
       <p className="mt-1 text-[11px] text-apagado" data-testid="leitura-confianca">

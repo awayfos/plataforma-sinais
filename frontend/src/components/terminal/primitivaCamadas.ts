@@ -10,7 +10,7 @@ import type {
 } from "lightweight-charts";
 import type { TempoGrafico } from "@/lib/api/tipos";
 import { aberturaBarra, tempoDoGrafico } from "@/lib/candles";
-import { elementosCamadas, type CamadasAnalise, type Conversor, type Elemento, type Tom, type VisibilidadeCamadas } from "@/lib/hud/camadas";
+import { elementosCamadas, type CamadasAnalise, type OpcoesCamadas, type Conversor, type Elemento, type Tom, type VisibilidadeCamadas } from "@/lib/hud/camadas";
 
 type AlvoDesenho = Parameters<IPrimitivePaneRenderer["draw"]>[0];
 
@@ -37,6 +37,7 @@ export class PrimitivaCamadas implements ISeriesPrimitive<Time> {
   private visivel: VisibilidadeCamadas = { zonas: true, estrutura: true, pivos: true, regimes: false };
   private tempo: TempoGrafico = "1m";
   private cores = CORES_PADRAO;
+  private opcoes: OpcoesCamadas = {};
   private serie: ISeriesApi<SeriesType> | null = null;
   private chart: IChartApiBase<Time> | null = null;
   private pedirAtualizacao: (() => void) | null = null;
@@ -68,7 +69,8 @@ export class PrimitivaCamadas implements ISeriesPrimitive<Time> {
     this.pedirAtualizacao = null;
   }
 
-  definir(dados: CamadasAnalise | null, visivel: VisibilidadeCamadas, tempo: TempoGrafico, cores?: CoresCamadas): void {
+  definir(dados: CamadasAnalise | null, visivel: VisibilidadeCamadas, tempo: TempoGrafico, cores?: CoresCamadas, opcoes: OpcoesCamadas = {}): void {
+    this.opcoes = opcoes;
     this.dados = dados;
     this.visivel = visivel;
     this.tempo = tempo;
@@ -105,13 +107,13 @@ export class PrimitivaCamadas implements ISeriesPrimitive<Time> {
       const conv = this.conversor(mediaSize.width);
       if (!conv) return;
       // O fundo abre o quadro e calcula; a frente reaproveita (mesma geometria, uma só conversão).
-      if (passe === "fundo" || !this.elementos) this.elementos = elementosCamadas(this.dados, this.visivel, conv);
+      if (passe === "fundo" || !this.elementos) this.elementos = elementosCamadas(this.dados, this.visivel, conv, this.opcoes);
       const todos = this.elementos;
       const cor = (t: Tom) => (t === "alta" ? this.cores.alta : this.cores.baixa);
       for (const e of todos) {
-        const fundo = e.tipo === "banda" || e.tipo === "faixa";
+        const fundo = e.tipo === "banda" || e.tipo === "faixa" || e.tipo === "caixa";
         if (fundo !== (passe === "fundo")) continue;
-        pintar(context, e, cor(e.tom), this.cores.texto, mediaSize.height);
+        pintar(context, e, e.tipo === "caixa" ? this.cores.texto : cor(e.tom), this.cores.texto, mediaSize.height);
       }
     });
   }
@@ -123,10 +125,17 @@ function pintar(ctx: CanvasRenderingContext2D, e: Elemento, cor: string, texto: 
       ctx.fillStyle = rgba(cor, 0.06);
       ctx.fillRect(e.x0, 0, Math.max(1, e.x1 - e.x0), altura);
       return;
+    case "caixa":
+      ctx.strokeStyle = "rgba(163, 172, 186, 0.8)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash(e.status === "ativa" ? [] : [4, 3]);
+      ctx.strokeRect(e.x0 + 0.5, e.y0 + 0.5, e.x1 - e.x0 - 1, e.y1 - e.y0 - 1);
+      ctx.setLineDash([]);
+      return;
     case "faixa":
-      ctx.fillStyle = rgba(cor, 0.2);
+      ctx.fillStyle = rgba(cor, 0.2 * e.opacidade);
       ctx.fillRect(e.x0, e.y0, e.x1 - e.x0, Math.max(2, e.y1 - e.y0));
-      ctx.strokeStyle = rgba(cor, 0.55);
+      ctx.strokeStyle = rgba(cor, 0.55 * e.opacidade);
       ctx.lineWidth = 1;
       ctx.strokeRect(e.x0 + 0.5, e.y0 + 0.5, e.x1 - e.x0 - 1, Math.max(2, e.y1 - e.y0) - 1);
       return;

@@ -266,3 +266,17 @@ Admin (2FA; mutações com CSRF e auditoria):
 | `GET /api/admin/saude` | `{status, versao, t, componentes}`: banco, Redis, idade de candles/ticks/análise, último backup e disco |
 | `GET /api/admin/lgpd/usuarios/{id}/exportar` | Exportação LGPD de um usuário (auditada `lgpd.exportar`) |
 | `POST /api/admin/lgpd/usuarios/{id}/anonimizar` | `{confirmacao: e-mail atual}` → `204`. Anonimiza a conta (auditada `lgpd.anonimizar`, sem dados pessoais na auditoria) |
+
+## Telegram (Fase 19)
+
+Sessão obrigatória; mutações exigem CSRF. Se o serviço `telegram_bot` não está configurado (`SINAIS_TELEGRAM_TOKEN`), `disponivel=false` com `aviso`, e `POST /api/telegram/ligacao` responde 503 `telegram_indisponivel`.
+
+- `GET /api/telegram`: `{disponivel, aviso, vinculado, vinculado_em, pausado, tipos{alertas,sinais,resultados,relatorio,conta}, silencio_inicio, silencio_fim}`.
+- `POST /api/telegram/ligacao`: `{url, expira_em}`; `url = https://t.me/<bot>?start=<token>`, token de uso único, 10 minutos, guardado em hash; 5 por hora.
+- `DELETE /api/telegram` (204): desvincula (o bot avisa no chat). O bot também desvincula com `/desvincular`.
+- `PATCH /api/telegram/preferencias`: `{tipos?, altera_silencio?, silencio_inicio?, silencio_fim?, pausado?}` (horas 0-23, America/Sao_Paulo).
+- `GET|PUT /api/eu/contato`: `{telefone, consentimento, consentimento_em, revogado_em}`; PUT `{telefone, consentimento}`: telefone só com `consentimento=true` (422 sem); `consentimento=false` apaga o telefone e registra a revogação. Entra na exportação LGPD e é apagado na anonimização.
+- `POST /api/telegram/webhook` (fora do schema): exige `X-Telegram-Bot-Api-Secret-Token` (403); 404 se o webhook não está configurado; 204 e repassa a atualização ao bot pelo Redis.
+- Admin: `GET /api/admin/telegram` (`{ativo, aviso, modo, bot, canal_configurado, admin_configurado}`), `POST /api/admin/telegram/previa` `{texto}` → `{html, caracteres}`, `GET|POST /api/admin/telegram/posts` (`{texto, agendado_para?}`), `DELETE /api/admin/telegram/posts/{id}` (409 se não está mais agendado).
+- Redis: `telegram:status` (JSON, TTL 120 s, escrito pelo bot), `telegram:updates` (webhook), `telegram:fila` (saída).
+- Conteúdo: usuários e canal só recebem sinais públicos aprovados; sombra, Mente da IA e saúde vão só ao `SINAIS_TELEGRAM_ADMIN_CHAT_ID`.

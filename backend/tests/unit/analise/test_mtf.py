@@ -66,3 +66,11 @@ def test_agregacao_a_partir_de_1m_so_com_blocos_completos() -> None:
     ctx = contexto_maior({}, df_1m=df)
     assert ctx.h4 is not None and ctx.h4.candles == n // 240
     assert ctx.d1 is None or ctx.d1.vies is None  # 12 dias: poucos candles diários
+
+
+def test_lacuna_nos_agregados_marca_incompleto() -> None:
+    cheio = serie_4h(+3.0, n=80)
+    assert contexto_maior({"4h": cheio}).incompleto is False
+    furado = cheio.drop(cheio.index[40])
+    ctx = contexto_maior({"4h": furado})
+    assert ctx.incompleto is True and ctx.vies != "sem_dados"  # ainda calcula, mas avisa

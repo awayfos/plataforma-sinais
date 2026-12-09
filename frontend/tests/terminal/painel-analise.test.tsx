@@ -145,7 +145,7 @@ describe("PainelAnalise", () => {
       contexto: "tendencia" as const,
       pontuacao: 0.2,
       pontos_a_favor: [],
-      pontos_contra: ["Leitura contra a tendência maior (4h/1D em baixa): peso reduzido pela metade"],
+      pontos_contra: ["Leitura contra a tendência maior (4h/1D em baixa)"],
       o_que_esperar: "Viés comprador em tendência",
       nivel_de_confianca_da_leitura: "baixa" as const,
       sinais_concordantes: 2,
@@ -156,7 +156,7 @@ describe("PainelAnalise", () => {
     };
     render(<PainelAnalise analise={{ ...analiseTeste, leitura }} modo="essencial" aberto />);
     expect(screen.getByTestId("leitura-alinhamento")).toHaveTextContent("Tendência maior (4h/1D): contra");
-    expect(screen.getByTestId("leitura-alinhamento")).toHaveTextContent("contra a tendência maior, peso reduzido");
+    expect(screen.getByTestId("leitura-alinhamento")).toHaveTextContent("leitura contra a tendência maior");
   });
 
   it("sem alinhamento (servidor antigo ou sem 4h/1D) não mostra a linha", () => {
