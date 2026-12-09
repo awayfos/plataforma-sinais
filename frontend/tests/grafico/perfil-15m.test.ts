@@ -67,7 +67,8 @@ describe("resolverIndicadores", () => {
     const l = { indicadores: { ema: true } };
     expect(resolverIndicadores(l).instancias.map((i) => i.id)).toEqual(resolverIndicadores(l).instancias.map((i) => i.id));
   });
-  it("migrarLegado ignora entrada inválida", () => {
-    expect(migrarLegado(undefined, null)).toEqual([]);
+  it("migrarLegado com entrada inválida cai nos padrões antigos (EMA e RSI)", () => {
+    expect(migrarLegado(undefined, null).map((i) => i.tipo)).toEqual(["ema", "ema", "rsi"]);
+    expect(migrarLegado("x", 3).map((i) => i.tipo)).toEqual(["ema", "ema", "rsi"]);
   });
 });
