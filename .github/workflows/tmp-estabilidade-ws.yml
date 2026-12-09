@@ -58,5 +58,5 @@ jobs:
       - name: 30 rodadas
         run: |
           for i in $(seq 1 30); do
-            uv run pytest -m integracao tests/integracao/test_api_integracao.py -k "fan_out or pubsub or vencimento or revogacao" -q -p no:cacheprovider --timeout=0 2>/dev/null || uv run pytest -m integracao tests/integracao/test_api_integracao.py -k "fan_out or pubsub or vencimento or revogacao" -q -p no:cacheprovider || { echo "FALHOU na rodada $i"; exit 1; }
+            uv run pytest -m integracao tests/integracao/test_api_integracao.py -k "fan_out or pubsub or vencimento or revogacao" -q -p no:cacheprovider || { echo "FALHOU na rodada $i"; exit 1; }
           done
