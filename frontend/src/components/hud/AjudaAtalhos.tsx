@@ -8,7 +8,11 @@ const ATALHOS: [string, string][] = [
   ["B", "Mostrar ou ocultar o painel direito"],
   ["D", "Mostrar ou ocultar os painéis inferiores"],
   ["F", "Tela cheia do gráfico"],
-  ["Alt + T / R / H / J / Z", "Ferramentas de desenho"],
+  ["Alt + T / R / E / H / J / V / C / Z / X / F / N / M / L / S", "Ferramentas de desenho"],
+  ["Shift (ao desenhar ou arrastar)", "Prende na horizontal"],
+  ["Ctrl (ao desenhar ou arrastar)", "Liga ou desliga o ímã por um momento"],
+  ["Delete / Backspace", "Remove o desenho selecionado"],
+  ["Duplo clique / botão direito", "Configurações e menu do desenho"],
   ["Ctrl + Z / Ctrl + Y", "Desfazer / refazer desenho"],
   ["Esc", "Voltar ao cursor / fechar"],
 ];
@@ -22,7 +26,7 @@ export function AjudaAtalhos({ aberta, aoFechar }: { aberta: boolean; aoFechar: 
         <dl className="space-y-1.5 text-[12px]">
           {ATALHOS.map(([k, d]) => (
             <div key={k} className="flex gap-3">
-              <dt className="num w-44 shrink-0 text-texto">{k}</dt>
+              <dt className="num w-52 shrink-0 text-texto">{k}</dt>
               <dd className="text-suave">{d}</dd>
             </div>
           ))}

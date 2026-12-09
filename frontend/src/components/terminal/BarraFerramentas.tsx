@@ -16,9 +16,18 @@ export const FERRAMENTAS: { valor: Ferramenta; icone: string; atalho?: string }[
   { valor: "cursor", icone: "↖", atalho: "Esc" },
   { valor: "tendencia", icone: "╱", atalho: "Alt+T" },
   { valor: "raio", icone: "↗", atalho: "Alt+R" },
+  { valor: "reta", icone: "⟋", atalho: "Alt+E" },
   { valor: "linha", icone: "—", atalho: "Alt+H" },
   { valor: "raioH", icone: "→", atalho: "Alt+J" },
+  { valor: "vertical", icone: "│", atalho: "Alt+V" },
+  { valor: "canal", icone: "⫽", atalho: "Alt+C" },
   { valor: "zona", icone: "▭", atalho: "Alt+Z" },
+  { valor: "retangulo", icone: "▢", atalho: "Alt+X" },
+  { valor: "fib", icone: "Fib", atalho: "Alt+F" },
+  { valor: "texto", icone: "T", atalho: "Alt+N" },
+  { valor: "regua", icone: "↔", atalho: "Alt+M" },
+  { valor: "long", icone: "L", atalho: "Alt+L" },
+  { valor: "short", icone: "S", atalho: "Alt+S" },
 ];
 
 function rotulosIndicadores(c: ConfigIndicadores): { chave: keyof IndicadoresGrafico; rotulo: string; termo: TermoGlossario; painel?: boolean }[] {
@@ -50,6 +59,7 @@ export function BarraFerramentas({
   aoMudarSom,
   config = CONFIG_PADRAO,
   aoConfigurarIndicadores,
+  aoAbrirIndicadores,
   ima = false,
   aoMudarIma,
   podeDesfazer = false,
@@ -86,6 +96,8 @@ export function BarraFerramentas({
   aoMudarSom: (v: boolean) => void;
   config?: ConfigIndicadores;
   aoConfigurarIndicadores?: () => void;
+  /** Abre a janela "Indicadores" (busca, categorias, várias instâncias). */
+  aoAbrirIndicadores?: () => void;
   ima?: boolean;
   aoMudarIma?: (v: boolean) => void;
   podeDesfazer?: boolean;
@@ -170,6 +182,11 @@ export function BarraFerramentas({
         </div>
       )}
 
+      {aoAbrirIndicadores && (
+        <button type="button" onClick={aoAbrirIndicadores} aria-label="Abrir indicadores" className="rounded-md border border-borda bg-fundo px-2.5 py-1.5 text-[12px] font-medium text-suave hover:text-texto">
+          + Indicadores
+        </button>
+      )}
       <details className="relative">
         <summary className={`${grupo} cursor-pointer list-none px-2.5 py-1 text-[12px] font-medium text-suave hover:text-texto`}>
           Indicadores
