@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from sinais.alertas.repositorio import RepositorioAlertas, RepositorioAlertasMemoria
+from sinais.api.derivativos import LeitorDerivativos, LeitorDerivativosMemoria
 from sinais.api.livro_ws import EstadoLivro
 from sinais.api.sinais_ao_vivo import BuscaCampeao
 from sinais.api.velas import GestorVelas
@@ -65,6 +66,8 @@ class Servicos:
     livro: EstadoLivro = field(
         default_factory=lambda: EstadoLivro(tuple(a.simbolo for a in ATIVOS_V1))
     )
+    # Derivativos da Binance Futures (GET /api/derivativos, modo avançado). Vazio = "sem dados".
+    derivativos: LeitorDerivativos = field(default_factory=LeitorDerivativosMemoria)
     ws_verificacao_s: float = 5.0
     origens_permitidas: tuple[str, ...] = ()
     proxies_confiaveis: tuple[RedeIp, ...] = ()

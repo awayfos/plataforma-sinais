@@ -11,9 +11,6 @@ describe("BarraFerramentas (HUD)", () => {
     aoMudarTempo: () => {},
     ferramenta: "cursor" as const,
     aoMudarFerramenta: () => {},
-    indicadores: { ema: true, bollinger: false, vwap: false, rsi: false, macd: false },
-    aoMudarIndicador: () => {},
-    avancado: false,
     desenhos: [],
     aoRemoverDesenho: () => {},
     aoLimparDesenhos: () => {},
@@ -21,7 +18,7 @@ describe("BarraFerramentas (HUD)", () => {
     aoMudarSom: () => {},
   };
 
-  it("liga e desliga cada camada da análise pelo menu de indicadores", () => {
+  it("liga e desliga cada camada da análise pelo menu de camadas", () => {
     const alternar = vi.fn();
     render(<BarraFerramentas {...base} semDesenho camadas={{ ...VISIBILIDADE_PADRAO, regimes: false }} aoAlternarCamada={alternar} />);
     expect(screen.getByRole("checkbox", { name: /Zonas de oferta e demanda/, hidden: true })).toBeChecked();
@@ -60,9 +57,10 @@ describe("Secao e DockInferior", () => {
 
   it("a doca navega entre abas com as setas", () => {
     const mudar = vi.fn();
-    const conteudo = { mente: "a", livro: "b", negocios: "c", diario: "d", alertas: "e" };
+    const conteudo = { mente: "a", livro: "b", negocios: "c", funding: "f", liquidacoes: "g", oi: "h", longshort: "i", diario: "d", alertas: "e" };
     render(<DockInferior aba="mente" aoMudarAba={mudar} aberta aoAlternar={() => {}} conteudo={conteudo} />);
-    expect(screen.getAllByRole("tab")).toHaveLength(5);
+    expect(screen.getAllByRole("tab")).toHaveLength(9);
+    for (const nome of ["Funding", "Liquidações", "Open interest", "Long/Short"]) expect(screen.getByRole("tab", { name: nome })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Mente da IA" })).toHaveAttribute("aria-selected", "true");
     fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowRight" });
     expect(mudar).toHaveBeenCalledWith("livro");

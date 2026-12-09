@@ -1206,6 +1206,73 @@
         ],
         "type": "string"
       },
+      "DerivativosFuturos": {
+        "properties": {
+          "aviso": {
+            "title": "Aviso",
+            "type": "string"
+          },
+          "funding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FundingFuturos"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "liquidacoes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiquidacoesFuturos"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "long_short": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LongShortFuturos"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "open_interest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpenInterestFuturos"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "simbolo": {
+            "title": "Simbolo",
+            "type": "string"
+          },
+          "t": {
+            "title": "T",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "simbolo",
+          "t",
+          "funding",
+          "liquidacoes",
+          "open_interest",
+          "long_short",
+          "aviso"
+        ],
+        "title": "DerivativosFuturos",
+        "type": "object"
+      },
       "DirecaoOperacao": {
         "enum": [
           "COMPRA",
@@ -1964,6 +2031,39 @@
         "title": "FonteSaida",
         "type": "object"
       },
+      "FundingFuturos": {
+        "properties": {
+          "atualizado_ha_s": {
+            "title": "Atualizado Ha S",
+            "type": "integer"
+          },
+          "atualizado_ms": {
+            "title": "Atualizado Ms",
+            "type": "integer"
+          },
+          "faltam_s": {
+            "title": "Faltam S",
+            "type": "integer"
+          },
+          "proximo_ms": {
+            "title": "Proximo Ms",
+            "type": "integer"
+          },
+          "taxa": {
+            "title": "Taxa",
+            "type": "number"
+          }
+        },
+        "required": [
+          "taxa",
+          "proximo_ms",
+          "faltam_s",
+          "atualizado_ms",
+          "atualizado_ha_s"
+        ],
+        "title": "FundingFuturos",
+        "type": "object"
+      },
       "Grupo": {
         "properties": {
           "chave": {
@@ -2694,6 +2794,77 @@
         "title": "LinhaResumoSombra",
         "type": "object"
       },
+      "LiquidacaoFuturos": {
+        "properties": {
+          "lado": {
+            "enum": [
+              "long",
+              "short"
+            ],
+            "title": "Lado",
+            "type": "string"
+          },
+          "preco": {
+            "title": "Preco",
+            "type": "number"
+          },
+          "qtd": {
+            "title": "Qtd",
+            "type": "number"
+          },
+          "t": {
+            "title": "T",
+            "type": "integer"
+          },
+          "valor_usd": {
+            "title": "Valor Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "t",
+          "lado",
+          "preco",
+          "qtd",
+          "valor_usd"
+        ],
+        "title": "LiquidacaoFuturos",
+        "type": "object"
+      },
+      "LiquidacoesFuturos": {
+        "properties": {
+          "atualizado_ha_s": {
+            "title": "Atualizado Ha S",
+            "type": "integer"
+          },
+          "atualizado_ms": {
+            "title": "Atualizado Ms",
+            "type": "integer"
+          },
+          "h1": {
+            "$ref": "#/components/schemas/TotalLiquidacoes"
+          },
+          "h24": {
+            "$ref": "#/components/schemas/TotalLiquidacoes"
+          },
+          "itens": {
+            "items": {
+              "$ref": "#/components/schemas/LiquidacaoFuturos"
+            },
+            "title": "Itens",
+            "type": "array"
+          }
+        },
+        "required": [
+          "itens",
+          "h1",
+          "h24",
+          "atualizado_ms",
+          "atualizado_ha_s"
+        ],
+        "title": "LiquidacoesFuturos",
+        "type": "object"
+      },
       "LoginEntrada": {
         "additionalProperties": false,
         "properties": {
@@ -2725,6 +2896,44 @@
           "senha"
         ],
         "title": "LoginEntrada",
+        "type": "object"
+      },
+      "LongShortFuturos": {
+        "properties": {
+          "atualizado_ha_s": {
+            "title": "Atualizado Ha S",
+            "type": "integer"
+          },
+          "atualizado_ms": {
+            "title": "Atualizado Ms",
+            "type": "integer"
+          },
+          "carimbo_ms": {
+            "title": "Carimbo Ms",
+            "type": "integer"
+          },
+          "contas": {
+            "title": "Contas",
+            "type": "number"
+          },
+          "taker_compra_venda": {
+            "title": "Taker Compra Venda",
+            "type": "number"
+          },
+          "top_posicoes": {
+            "title": "Top Posicoes",
+            "type": "number"
+          }
+        },
+        "required": [
+          "top_posicoes",
+          "contas",
+          "taker_compra_venda",
+          "carimbo_ms",
+          "atualizado_ms",
+          "atualizado_ha_s"
+        ],
+        "title": "LongShortFuturos",
         "type": "object"
       },
       "MapeamentoColunas": {
@@ -2995,6 +3204,53 @@
           "plano"
         ],
         "title": "NovoUsuarioEntrada",
+        "type": "object"
+      },
+      "OpenInterestFuturos": {
+        "properties": {
+          "atualizado_ha_s": {
+            "title": "Atualizado Ha S",
+            "type": "integer"
+          },
+          "atualizado_ms": {
+            "title": "Atualizado Ms",
+            "type": "integer"
+          },
+          "valor": {
+            "title": "Valor",
+            "type": "number"
+          },
+          "variacao_1h_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variacao 1H Pct"
+          },
+          "variacao_24h_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variacao 24H Pct"
+          }
+        },
+        "required": [
+          "valor",
+          "variacao_1h_pct",
+          "variacao_24h_pct",
+          "atualizado_ms",
+          "atualizado_ha_s"
+        ],
+        "title": "OpenInterestFuturos",
         "type": "object"
       },
       "Operacao": {
@@ -6323,6 +6579,44 @@
           "token"
         ],
         "title": "TokenEntrada",
+        "type": "object"
+      },
+      "TotalLiquidacoes": {
+        "properties": {
+          "cobertura_s": {
+            "default": 0,
+            "title": "Cobertura S",
+            "type": "integer"
+          },
+          "janela_s": {
+            "default": 0,
+            "title": "Janela S",
+            "type": "integer"
+          },
+          "long_usd": {
+            "title": "Long Usd",
+            "type": "number"
+          },
+          "n_long": {
+            "title": "N Long",
+            "type": "integer"
+          },
+          "n_short": {
+            "title": "N Short",
+            "type": "integer"
+          },
+          "short_usd": {
+            "title": "Short Usd",
+            "type": "number"
+          }
+        },
+        "required": [
+          "long_usd",
+          "short_usd",
+          "n_long",
+          "n_short"
+        ],
+        "title": "TotalLiquidacoes",
         "type": "object"
       },
       "TrilhaSaida": {
@@ -11318,6 +11612,91 @@
           }
         },
         "summary": "Candles",
+        "tags": [
+          "mercado"
+        ]
+      }
+    },
+    "/api/derivativos": {
+      "get": {
+        "description": "Funding, liquidações, open interest e long/short da Binance Futures (só leitura, dados de\nmercado iguais para todos). Só planos com modo avançado. Bloco ``null`` = sem dado recente.",
+        "operationId": "derivativos_api_derivativos_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "simbolo",
+            "required": true,
+            "schema": {
+              "maxLength": 32,
+              "minLength": 1,
+              "title": "Simbolo",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DerivativosFuturos"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Payment Required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaErro"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Derivativos",
         "tags": [
           "mercado"
         ]

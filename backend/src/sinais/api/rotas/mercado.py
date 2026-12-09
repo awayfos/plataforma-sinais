@@ -10,8 +10,10 @@ from fastapi import APIRouter, Query
 
 from sinais.analise.camadas import montar_camadas_tempo
 from sinais.api import esquemas as e
+from sinais.api import esquemas_derivativos as ed
 from sinais.api import esquemas_operacoes as eo
 from sinais.api.dependencias import Assinante, Svc
+from sinais.api.derivativos import montar_derivativos
 from sinais.api.erros import RESPOSTAS_ERRO
 from sinais.api.servicos import NOMES_ATIVOS, Servicos
 from sinais.api.sinais_ao_vivo import EXPIRACOES, sinais_para
@@ -140,6 +142,38 @@ async def situacoes(ctx: Assinante, s: Svc, simbolo: Simbolo) -> e.SituacoesAgor
     if texto is None:
         return e.SituacoesAgora(simbolo=simbolo, t=ctx.agora, itens=[], aviso=AVISO_SITUACOES)
     return e.SituacoesAgora.model_validate(json.loads(texto))
+
+
+CACHE_DERIVATIVOS_MS = 2500
+LIMITE_DERIVATIVOS = 60  # pedidos por minuto e por usuário (o cliente consulta a cada 5 s)
+
+
+@rotas.get(
+    "/derivativos",
+    response_model=ed.DerivativosFuturos,
+    responses={403: {"model": e.RespostaErro}},
+)
+async def derivativos(ctx: Assinante, s: Svc, simbolo: Simbolo) -> ed.DerivativosFuturos:
+    """Funding, liquidações, open interest e long/short da Binance Futures (só leitura, dados de
+    mercado iguais para todos). Só planos com modo avançado. Bloco ``null`` = sem dado recente."""
+    exigir_ativo(ctx, s, simbolo)
+    if not pode_modo_avancado(ctx):
+        raise ErroConta(
+            403, "recurso_nao_incluido", "Os derivativos não estão incluídos no seu plano."
+        )
+    if (
+        await s.contas.contador.incrementar(f"derivativos:{ctx.usuario.id}", 60)
+        > LIMITE_DERIVATIVOS
+    ):
+        raise ErroConta(429, "muitas_tentativas", "Muitas requisições. Aguarde um minuto.")
+    # Dado de mercado igual para todos: um cálculo por ativo a cada CACHE_DERIVATIVOS_MS.
+    chave = f"derivativos:{simbolo}"
+    guardado = s.cache.get(chave)
+    if guardado is not None and 0 <= ctx.agora - guardado[0] < CACHE_DERIVATIVOS_MS:
+        return guardado[1]  # type: ignore[no-any-return]
+    saida = await montar_derivativos(s.derivativos, simbolo, ctx.agora)
+    s.cache[chave] = (ctx.agora, saida)
+    return saida
 
 
 JANELA_ATIVOS_MS = 2 * 3_600_000  # sinal público mais longo: 1 h + janela de compra

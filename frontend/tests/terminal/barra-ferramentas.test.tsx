@@ -2,32 +2,35 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { BarraFerramentas } from "@/components/terminal/BarraFerramentas";
 
-function montar(tempo: "1m" | "1d" | "1w") {
+function montar() {
   return render(
     <BarraFerramentas
-      tempo={tempo}
+      tempo="1m"
       aoMudarTempo={() => {}}
       ferramenta="cursor"
       aoMudarFerramenta={() => {}}
-      indicadores={{ ema: true, bollinger: false, vwap: true, rsi: false, macd: false }}
-      aoMudarIndicador={() => {}}
-      avancado
       desenhos={[]}
       aoRemoverDesenho={() => {}}
       aoLimparDesenhos={() => {}}
       som={false}
       aoMudarSom={() => {}}
+      aoAbrirIndicadores={() => {}}
     />,
   );
 }
 
 describe("BarraFerramentas", () => {
-  it("VWAP (âncora diária 00:00 UTC) só em tempos intradiários", () => {
-    const { unmount } = montar("1d");
-    expect(screen.getByRole("checkbox", { name: /VWAP/, hidden: true })).toBeDisabled();
-    expect(screen.getByRole("checkbox", { name: /VWAP/, hidden: true })).not.toBeChecked();
-    unmount();
-    montar("1m");
-    expect(screen.getByRole("checkbox", { name: /VWAP/, hidden: true })).toBeEnabled();
+  it("não mostra mais os interruptores legados de indicadores (EMA, Bollinger, VWAP, RSI, MACD)", () => {
+    montar();
+    for (const nome of [/EMA 9/, /Bollinger/, /VWAP/, /RSI/, /MACD/]) {
+      expect(screen.queryByRole("checkbox", { name: nome, hidden: true })).toBeNull();
+    }
+    expect(screen.queryByText(/Configurar períodos e cores/)).toBeNull();
+    expect(screen.queryByText(/RSI e MACD ficam disponíveis no modo avançado/)).toBeNull();
+  });
+
+  it("os indicadores entram só pela janela de instâncias", () => {
+    montar();
+    expect(screen.getByRole("button", { name: "Abrir indicadores" })).toBeInTheDocument();
   });
 });

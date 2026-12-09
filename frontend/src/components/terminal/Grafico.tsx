@@ -22,10 +22,9 @@ import {
 } from "lightweight-charts";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type Ref } from "react";
 import { AgrupadorQuadros } from "@/lib/agrupador";
-import type { Ancora, Candle, CandleAoVivo, Desenho, IndicadoresGrafico, TempoGrafico } from "@/lib/api/tipos";
+import type { Ancora, Candle, CandleAoVivo, Desenho, TempoGrafico } from "@/lib/api/tipos";
 import { TEMPOS_DIARIOS, aberturaBarra, duracaoTempo, numero, proximoFechamento, tempoDoGrafico } from "@/lib/candles";
 import { formatarContagemVela } from "@/lib/formato";
-import { CONFIG_PADRAO, rotulos, type ConfigIndicadores } from "@/lib/grafico/configIndicadores";
 import {
   PONTOS,
   aplicarEstilo,
@@ -55,15 +54,14 @@ import { modoCursor } from "@/lib/grafico/ima";
 import { acharLacunas } from "@/lib/grafico/lacunas";
 import { Loja } from "@/lib/grafico/loja";
 import { barraEAnterior, resumoLegenda, type ResumoLegenda } from "@/lib/grafico/legenda";
-import type { CandleNumerico, Serie } from "@/lib/indicadores";
-import { IndicadoresIncrementais } from "@/lib/indicadoresIncrementais";
+import type { CandleNumerico } from "@/lib/indicadores";
 import type { Marcacoes } from "@/lib/marcadores";
 import { publicarPreco } from "@/lib/precos";
 import { agoraServidor } from "@/lib/relogio";
 import { SerieAoVivo } from "@/lib/serieAoVivo";
 import type { Canal } from "@/lib/ws/cliente";
 import { useCanal } from "@/lib/ws/ProvedorTempoReal";
-import { LegendaGrafico, type ValorIndicador } from "./LegendaGrafico";
+import { LegendaGrafico } from "./LegendaGrafico";
 import { DEF, type DefSaida } from "@/lib/grafico/indicadores/catalogo";
 import { moverPainel, visivelNoTempo, type InstanciaIndicador } from "@/lib/grafico/indicadores/instancias";
 import { MotorIndicador } from "@/lib/grafico/indicadores/motor";
@@ -113,10 +111,6 @@ function novoId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function linha(serie: Serie, tempos: UTCTimestamp[]) {
-  return serie.map((v, i) => (v === null ? { time: tempos[i]! } : { time: tempos[i]!, value: v }));
-}
-
 function numerico(k: Candle): CandleNumerico {
   return { t: k.t, h: numero(k.h), l: numero(k.l), c: numero(k.c), v: numero(k.v) };
 }
@@ -139,58 +133,6 @@ function barraVolume(k: Candle, time: UTCTimestamp) {
 
 function corHist(h: number) {
   return h >= 0 ? "rgba(38, 181, 140, 0.6)" : "rgba(240, 97, 109, 0.6)";
-}
-
-interface SeriesIndicadores {
-  lista: ISeriesApi<SeriesType>[];
-  ema9?: ISeriesApi<"Line">;
-  ema21?: ISeriesApi<"Line">;
-  bbMedia?: ISeriesApi<"Line">;
-  bbSup?: ISeriesApi<"Line">;
-  bbInf?: ISeriesApi<"Line">;
-  vwap?: ISeriesApi<"Line">;
-  rsi?: ISeriesApi<"Line">;
-  macdHist?: ISeriesApi<"Histogram">;
-  macd?: ISeriesApi<"Line">;
-  macdSinal?: ISeriesApi<"Line">;
-}
-
-/** Carga completa (histórico novo): setData em todas as séries de indicadores. */
-function preencherIndicadores(s: SeriesIndicadores, inc: IndicadoresIncrementais, tempos: UTCTimestamp[]): void {
-  const x = inc.series();
-  s.ema9?.setData(linha(x.ema9, tempos));
-  s.ema21?.setData(linha(x.ema21, tempos));
-  s.bbSup?.setData(linha(x.bbSup, tempos));
-  s.bbMedia?.setData(linha(x.bbMedia, tempos));
-  s.bbInf?.setData(linha(x.bbInf, tempos));
-  s.vwap?.setData(linha(x.vwap, tempos));
-  s.rsi?.setData(linha(x.rsi, tempos));
-  s.macd?.setData(linha(x.macd, tempos));
-  s.macdSinal?.setData(linha(x.macdSinal, tempos));
-  s.macdHist?.setData(x.macdHist.map((h, i) => (h === null ? { time: tempos[i]! } : { time: tempos[i]!, value: h, color: corHist(h) })));
-}
-
-/** Tick: só o ponto da barra tocada (update), sem setData. `historico`: a barra não é a última (oficial atrasado). */
-function atualizarIndicadores(
-  s: SeriesIndicadores,
-  inc: IndicadoresIncrementais,
-  i: number,
-  time: UTCTimestamp,
-  historico = false,
-): void {
-  const p = inc.ponto(i);
-  const up = (serie: ISeriesApi<"Line"> | undefined, v: number | null) =>
-    serie?.update(v === null ? { time } : { time, value: v }, historico);
-  up(s.ema9, p.ema9);
-  up(s.ema21, p.ema21);
-  up(s.bbSup, p.bbSup);
-  up(s.bbMedia, p.bbMedia);
-  up(s.bbInf, p.bbInf);
-  up(s.vwap, p.vwap);
-  up(s.rsi, p.rsi);
-  up(s.macd, p.macd);
-  up(s.macdSinal, p.macdSinal);
-  s.macdHist?.update(p.macdHist === null ? { time } : { time, value: p.macdHist, color: corHist(p.macdHist) }, historico);
 }
 
 const SEM_INSTANCIAS: InstanciaIndicador[] = [];
@@ -221,7 +163,6 @@ function pontoInstancia(e: InstanciaNoGrafico, saida: DefSaida, i: number, time:
   return { time, value: v, color: corBarraIndicador(e.inst, v, subiu) };
 }
 
-const SEM_ROTULO = { lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false } as const;
 const SEM_MARCACOES: Marcacoes = { marcadores: [], linhasEntrada: [], verticais: [] };
 
 /** Ações imperativas que o HUD pede ao gráfico (barra do gráfico e períodos). */
@@ -244,8 +185,6 @@ export function Grafico({
   canal,
   tempo,
   casas = 2,
-  indicadores,
-  config = CONFIG_PADRAO,
   paineis,
   desenhos,
   ferramenta,
@@ -276,9 +215,6 @@ export function Grafico({
   tempo: TempoGrafico;
   /** Casas decimais do preço do ativo (eixo, legenda, desenhos). */
   casas?: number;
-  indicadores: IndicadoresGrafico;
-  /** Períodos e cores dos indicadores. */
-  config?: ConfigIndicadores;
   /** RSI e MACD em painéis próprios (modo Avançado). */
   paineis: boolean;
   desenhos: Desenho[];
@@ -313,7 +249,6 @@ export function Grafico({
   const marcas = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const verticais = useRef<PrimitivaVerticais | null>(null);
   const linhaPreco = useRef<IPriceLine | null>(null);
-  const ind = useRef<SeriesIndicadores>({ lista: [] });
   const agrupador = useRef<AgrupadorQuadros<{ canal: string; tick: CandleAoVivo }> | null>(null);
   const canalEnquadrado = useRef<string | null>(null);
   const focoRef = useRef<number | null>(null);
@@ -360,7 +295,6 @@ export function Grafico({
   const [tempoReal, setTempoReal] = useState(true);
   const [carregandoHistorico, setCarregandoHistorico] = useState(false);
   const [serie] = useState(() => new SerieAoVivo());
-  const [inc] = useState(() => new IndicadoresIncrementais(config));
   const diario = TEMPOS_DIARIOS.includes(tempo);
   const formatar = useMemo(() => criarFormatadorPreco(casas), [casas]);
 
@@ -445,8 +379,6 @@ export function Grafico({
     const tempos = serie.candles.map((k) => paraTempo(k.t));
     v.setData(serie.candles.map((k, i) => barra(k, tempos[i]!)));
     vol.setData(serie.candles.map((k, i) => barraVolume(k, tempos[i]!)));
-    inc.carregar(serie.candles.map(numerico));
-    preencherIndicadores(ind.current, inc, tempos);
     preencherInstancias();
     desenharVerticais();
   }
@@ -507,15 +439,12 @@ export function Grafico({
     if (tocados.length === 0) return;
     const ultimo = serie.candles.length - 1;
     const tempos = (i: number) => paraTempo(serie.candles[i]!.t);
-    let desde = Infinity;
     for (const i of tocados) {
       const k = serie.candles[i]!;
       const time = tempos(i);
       v.update(barra(k, time), i < ultimo);
       vol.update(barraVolume(k, time), i < ultimo);
-      desde = Math.min(desde, inc.aplicar(numerico(k)).desde);
     }
-    for (let i = desde; i <= ultimo; i++) atualizarIndicadores(ind.current, inc, i, tempos(i), i < ultimo);
     atualizarInstancias(tocados);
     if (serie.candles.length !== n0) desenharVerticais();
     aposMudanca();
@@ -962,7 +891,6 @@ export function Grafico({
       marcas.current = null;
       linhasEntrada.current = [];
       linhaPreco.current = null;
-      ind.current = { lista: [] };
       canalEnquadrado.current = null;
       historicoRef.current?.reiniciar();
       historicoRef.current = null;
@@ -1002,56 +930,7 @@ export function Grafico({
     }
   }
 
-  // Séries dos indicadores (recriadas quando a seleção ou a configuração muda).
-  useEffect(() => {
-    const chart = grafico.current;
-    if (!chart) return;
-    for (const s of ind.current.lista) chart.removeSeries(s);
-    const novo: SeriesIndicadores = { lista: [] };
-    const add = <T extends SeriesType>(s: ISeriesApi<T>) => {
-      novo.lista.push(s as unknown as ISeriesApi<SeriesType>);
-      return s;
-    };
-    const pf = { priceFormat: formatoPrecoSerie(casas) };
-    const cores = config.cores;
-    const r = rotulos(config);
-    if (indicadores.ema) {
-      novo.ema9 = add(chart.addSeries(LineSeries, { color: cores.emaRapida, lineWidth: 1, ...SEM_ROTULO, ...pf, title: r.emaRapida }));
-      novo.ema21 = add(chart.addSeries(LineSeries, { color: cores.emaLenta, lineWidth: 1, ...SEM_ROTULO, ...pf, title: r.emaLenta }));
-    }
-    if (indicadores.bollinger) {
-      novo.bbSup = add(chart.addSeries(LineSeries, { color: cores.bollinger, lineWidth: 1, ...SEM_ROTULO, ...pf }));
-      novo.bbMedia = add(chart.addSeries(LineSeries, { color: cores.bollinger, lineWidth: 1, lineStyle: LineStyle.Dashed, ...SEM_ROTULO, ...pf }));
-      novo.bbInf = add(chart.addSeries(LineSeries, { color: cores.bollinger, lineWidth: 1, ...SEM_ROTULO, ...pf }));
-    }
-    // VWAP ancorado em 00:00 UTC: só faz sentido em tempos intradiários.
-    if (indicadores.vwap && !diario) {
-      novo.vwap = add(chart.addSeries(LineSeries, { color: cores.vwap, lineWidth: 1, lineStyle: LineStyle.Dotted, ...SEM_ROTULO, ...pf, title: "VWAP" }));
-    }
-    let painel = 1;
-    if (paineis && indicadores.rsi) {
-      const rsi = add(chart.addSeries(LineSeries, { color: cores.rsi, lineWidth: 1, priceLineVisible: false, title: r.rsi }, painel));
-      rsi.createPriceLine({ price: 70, color: "#3a4556", lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false, title: "" });
-      rsi.createPriceLine({ price: 30, color: "#3a4556", lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false, title: "" });
-      novo.rsi = rsi;
-      painel += 1;
-    }
-    if (paineis && indicadores.macd) {
-      novo.macdHist = add(chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, painel));
-      novo.macd = add(chart.addSeries(LineSeries, { color: COR.azul, lineWidth: 1, ...SEM_ROTULO, title: r.macd }, painel));
-      novo.macdSinal = add(chart.addSeries(LineSeries, { color: COR.ouro, lineWidth: 1, ...SEM_ROTULO }, painel));
-      painel += 1;
-    }
-    const panes = chart.panes();
-    for (let i = 1; i < panes.length; i++) panes[i]?.setHeight(110);
-    ind.current = novo;
-    inc.configurar(config);
-    preencherIndicadores(novo, inc, serie.candles.map((k) => paraTempo(k.t)));
-    atualizarLegenda();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [indicadores.ema, indicadores.bollinger, indicadores.vwap, indicadores.rsi, indicadores.macd, paineis, diario, config, casas]);
-
-  /** Topo (px, dentro do gráfico) de cada painel de indicador, para posicionar a legenda do painel. */
+    /** Topo (px, dentro do gráfico) de cada painel de indicador, para posicionar a legenda do painel. */
   function atualizarPaineis() {
     const raizEl = raiz.current;
     const panes = grafico.current?.panes?.() ?? [];
@@ -1071,7 +950,7 @@ export function Grafico({
     if (!chart) return;
     for (const e of instRef.current.values()) for (const sr of Object.values(e.series)) chart.removeSeries(sr);
     instRef.current = new Map();
-    let painel = 1 + (paineis && indicadores.rsi ? 1 : 0) + (paineis && indicadores.macd ? 1 : 0);
+    let painel = 1;
     for (const inst of instancias) {
       if (!visivelNoTempo(inst, tempo, diario)) continue;
       const def = DEF[inst.tipo];
@@ -1112,7 +991,7 @@ export function Grafico({
     requestAnimationFrame(atualizarPaineis);
     atualizarLegenda();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [instancias, tempo, diario, casas, paineis, indicadores.rsi, indicadores.macd, estadoPainel]);
+  }, [instancias, tempo, diario, casas, paineis, estadoPainel]);
 
   // O divisor entre painéis é arrastável: reposiciona as legendas depois do arraste e ao redimensionar.
   useEffect(() => {
@@ -1377,18 +1256,6 @@ export function Grafico({
     if (f) chart.timeScale().setVisibleLogicalRange(f);
   }
 
-  const valoresIndicadores: ValorIndicador[] = [];
-  if (legenda.indice !== null && legenda.indice >= 0) {
-    const p = inc.ponto(legenda.indice);
-    const r = rotulos(config);
-    if (indicadores.ema) {
-      valoresIndicadores.push({ rotulo: r.emaRapida, cor: config.cores.emaRapida, valor: p.ema9 });
-      valoresIndicadores.push({ rotulo: r.emaLenta, cor: config.cores.emaLenta, valor: p.ema21 });
-    }
-    if (indicadores.bollinger) valoresIndicadores.push({ rotulo: r.bollinger, cor: config.cores.bollinger, valor: p.bbMedia });
-    if (indicadores.vwap && !diario) valoresIndicadores.push({ rotulo: "VWAP", cor: config.cores.vwap, valor: p.vwap });
-  }
-
   const selecionado = desenhos.find((d) => d.id === selId) ?? null;
   const desenhoDoMenu = menu ? (desenhos.find((d) => d.id === menu.id) ?? null) : null;
   const desenhoDoDialogo = dialogoId ? (desenhos.find((d) => d.id === dialogoId) ?? null) : null;
@@ -1421,7 +1288,7 @@ export function Grafico({
   return (
     <div ref={raiz} data-testid="grafico" data-tempo={tempo} className="relative flex min-h-[340px] flex-1 flex-col">
       <div className="pointer-events-none absolute top-2 left-3 z-10 flex flex-col gap-1">
-        <LegendaGrafico resumo={legenda.resumo} formatar={formatar} indicadores={valoresIndicadores} />
+        <LegendaGrafico resumo={legenda.resumo} formatar={formatar} />
         {linhasLegenda
           .filter((l) => l.painel === 0)
           .map((l) => (

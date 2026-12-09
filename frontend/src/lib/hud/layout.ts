@@ -2,9 +2,9 @@ import type { CamadaId, VisibilidadeCamadas } from "./camadas";
 import { VISIBILIDADE_PADRAO } from "./camadas";
 
 export type TemaHud = "escuro" | "claro";
-export type AbaDoca = "mente" | "livro" | "negocios" | "diario" | "alertas";
+export type AbaDoca = "mente" | "livro" | "negocios" | "funding" | "liquidacoes" | "oi" | "longshort" | "diario" | "alertas";
 export type TipoGrafico = "velas" | "vazadas";
-export const ABAS_DOCA: readonly AbaDoca[] = ["mente", "livro", "negocios", "diario", "alertas"];
+export const ABAS_DOCA: readonly AbaDoca[] = ["mente", "livro", "negocios", "funding", "liquidacoes", "oi", "longshort", "diario", "alertas"];
 export const SECOES_PAINEL = ["favoritos", "ativo", "leitura", "situacao", "sinais", "analise"] as const;
 export type SecaoPainel = (typeof SECOES_PAINEL)[number];
 

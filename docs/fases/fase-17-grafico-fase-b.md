@@ -35,7 +35,7 @@ Origem: feedback do cliente ("testando as linhas de tendência, está bem ruim; 
 - **Configurações**: abas Entradas (períodos, fonte), Estilo (cor, espessura e visibilidade de cada linha; níveis editáveis, como RSI 30/70) e Visibilidade (tempos gráficos).
 - **Painéis**: osciladores em painéis próprios, com divisor arrastável (do lightweight-charts).
 - **Cálculo**: `MotorIndicador` tem a mesma semântica de `IndicadoresIncrementais` (tick recalcula só a última barra; barra atrasada recalcula dali até o fim); testes comparam com `lib/indicadores.ts` e com `IndicadoresIncrementais`, e com valores de referência.
-- Persistência em `layout.instanciasIndicadores` (validada ao ler, máximo 20). Os interruptores antigos (EMA 9/21, Bollinger, VWAP, RSI, MACD) continuam no menu "Indicadores" da barra do gráfico.
+- Persistência em `layout.instanciasIndicadores` (validada ao ler, máximo 20). Os interruptores antigos foram removidos (ver "Perfil padrão 15m e migração" abaixo).
 
 ## Camadas da análise (pedido do cliente sobre a captura do BTC 1m)
 
@@ -60,3 +60,13 @@ Origem: feedback do cliente ("testando as linhas de tendência, está bem ruim; 
 
 - Vitest: `tests/grafico/desenhos-b.test.ts` (geometria, hit-test, ímã/Shift, âncoras, serialização, desfazer), `tests/grafico/indicadores-b.test.ts` (cada indicador, motor incremental, instâncias), `tests/hud/camadas-b.test.ts`.
 - Playwright: `e2e/grafico-fase-b.spec.ts` (tendência: dois cliques, mover, cor, desfazer; RSI: adicionar e mudar o período), com capturas em `capturas/`.
+
+## Perfil padrão 15m e migração dos interruptores legados
+
+O cliente aprovou um perfil "15m" como padrão de todos os usuários, mas a lista exata não consta em `docs/` (busca por "perfil" e "15m" em `fase-17*`, `PROGRESSO.md` e na auditoria). **Escolha feita** (conjunto sensato para expirações binárias de 15 min, editável pelo usuário): EMA 9 e EMA 21 (sobre o preço), VWAP (só intradiário), RSI 14 em painel próprio e Bollinger 20/2 **oculto** (o olho da legenda liga). Fica em `lib/grafico/indicadores/migracao.ts` (`perfilPadrao15m`); se o cliente passar outra lista, só esse arquivo muda.
+
+- **Quem recebe**: quem não tem nenhum layout de indicadores salvo (`instanciasIndicadores`, `indicadores` e `configIndicadores` ausentes), incluindo usuários novos. É derivado na leitura: abrir o terminal **não grava** nada; o perfil só vai para o servidor quando o usuário muda um indicador.
+- **Nunca sobrescreve**: `instanciasIndicadores` salvas (inclusive a lista vazia, escolha deliberada) valem como estão.
+- **Migração do legado**: `layout.indicadores` (interruptores) e `layout.configIndicadores` (períodos e cores) viram instâncias (EMA rápida e lenta, Bollinger, VWAP, RSI, MACD), com os mesmos períodos e cores. Os padrões antigos (EMA e RSI ligados) valem para chaves ausentes de um `indicadores` salvo. Se já há instâncias salvas, o legado ainda ligado é acrescentado sem duplicar (mesmo tipo e entradas). Na primeira mudança de indicadores o layout grava as instâncias e **remove** `indicadores` e `configIndicadores`. O legado efetivo é o que a versão anterior exibia: `{EMA: ligada, RSI: ligado, demais desligados, ...layout.indicadores}` com `configIndicadores`; vale também para quem tem instâncias salvas sem chaves legadas (ex.: EMA 12/26 customizada). A marca `layout.indicadoresMigrados = true`, gravada na primeira mudança, evita reacrescentar o que o usuário removeu depois. **Limite de 20**: nada é descartado; o que não couber fica pendente, as chaves legadas e a marca não são gravadas, e o terminal avisa "N indicadores antigos não couberam no limite de 20" até haver espaço.
+- **Menu**: a barra do gráfico não tem mais os interruptores nem "Configurar períodos e cores…" (cada instância tem as próprias configurações). O menu que sobrou, só com as camadas da análise, chama-se "Camadas". Em "+ Indicadores" há o botão **Restaurar padrão 15m** (pede confirmação e troca todas as instâncias pelo perfil).
+- Testes: `tests/grafico/perfil-15m.test.ts`, `tests/terminal/indicadores-layout.test.tsx`, `tests/terminal/dialogo-indicadores.test.tsx`, `tests/terminal/barra-ferramentas.test.tsx`.

@@ -25,6 +25,7 @@ import type {
   PensamentoIA,
   PesosIA,
   SituacoesAgora,
+  DerivativosFuturos,
   Ativo,
   Candle,
   Desenho,
@@ -80,6 +81,9 @@ export const api = {
     requisicao<CamadasAnalise>(`/api/camadas${consulta({ simbolo, tg })}`, { sinal }),
   situacoes: (simbolo: string, sinal?: AbortSignal) =>
     requisicao<SituacoesAgora>(`/api/situacoes${consulta({ simbolo })}`, { sinal }),
+  /** Funding, liquidações, open interest e long/short da Binance Futures (modo avançado). */
+  derivativos: (simbolo: string, sinal?: AbortSignal) =>
+    requisicao<DerivativosFuturos>(`/api/derivativos${consulta({ simbolo })}`, { sinal }),
   alertas: {
     listar: (sinal?: AbortSignal) => requisicao<AlertaUsuario[]>("/api/alertas", { sinal }),
     criar: (dados: { simbolo: string; tipo: AlertaUsuario["tipo"]; parametros: Record<string, unknown> }) =>

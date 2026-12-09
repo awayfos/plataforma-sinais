@@ -51,20 +51,18 @@ test("linha de tendência: dois cliques, mover, trocar a cor na mini-barra e des
   await expect(cor.locator("span")).toHaveCSS("background-color", "rgb(214, 173, 92)");
 });
 
-test("indicadores: adiciona um RSI pela janela e muda o período nas configurações", async ({ page, context }) => {
+test("indicadores: perfil 15m já vem aplicado, sem interruptores legados, e o período do RSI muda nas configurações", async ({ page, context }) => {
   await entrarComCookie(context);
   await simularBackend(page);
   await page.goto("/terminal");
   await expect(page.getByTestId("grafico")).toHaveAttribute("data-faixa-de", /.+/);
 
-  await page.getByRole("button", { name: "Abrir indicadores" }).click();
-  const janela = page.getByRole("dialog", { name: "Indicadores" });
-  await janela.getByRole("searchbox", { name: "Buscar indicador" }).fill("rsi");
-  await janela.getByRole("button", { name: /Índice de força relativa/ }).click();
-  await janela.getByRole("button", { name: "Fechar" }).click();
-
+  // Perfil padrão 15m: EMA 9 e 21, VWAP, RSI 14 (painel próprio) e Bollinger oculto.
+  await expect(page.getByTestId("legenda-indicador").filter({ hasText: "EMA 9 close" })).toBeVisible();
+  await expect(page.getByTestId("legenda-indicador").filter({ hasText: "EMA 21 close" })).toBeVisible();
   const legenda = page.getByTestId("legenda-indicador").filter({ hasText: "RSI 14 close" });
   await expect(legenda).toBeVisible();
+  await expect(page.locator("summary", { hasText: /^Indicadores$/ })).toHaveCount(0);
   await page.screenshot({ path: "capturas/grafico-b-rsi.jpg", type: "jpeg", quality: 70 });
 
   await page.getByRole("button", { name: "Configurações de RSI 14 close" }).click();
@@ -72,6 +70,12 @@ test("indicadores: adiciona um RSI pela janela e muda o período nas configuraç
   await config.getByRole("spinbutton", { name: "Período" }).fill("21");
   await config.getByRole("button", { name: "OK" }).click();
   await expect(page.getByTestId("legenda-indicador").filter({ hasText: "RSI 21 close" })).toBeVisible();
+
+  // Restaurar padrão 15m devolve o RSI 14.
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Abrir indicadores" }).click();
+  await page.getByRole("button", { name: "Restaurar padrão 15m" }).click();
+  await expect(page.getByTestId("legenda-indicador").filter({ hasText: "RSI 14 close" })).toBeVisible();
 });
 
 test("mini-barra: um clique seleciona, lixeira apaga e desfazer restaura", async ({ page, context }) => {
