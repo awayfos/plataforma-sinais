@@ -62,7 +62,7 @@ export function LogAcessos() {
               {q.dados.map((a, i) => (
                 <tr key={String(a.id ?? i)} className={tabela.linha}>
                   <td className={`${tabela.td} num text-[13px] text-suave`}>{formatarDataHora(a.ts)}</td>
-                  <td className={`${tabela.td} text-[13px]`}>{a.email ?? (a.usuario_id !== undefined ? `#${a.usuario_id}` : "—")}</td>
+                  <td className={`${tabela.td} text-[13px]`}>{a.email ?? (a.usuario_id != null ? `#${a.usuario_id}` : "—")}</td>
                   <td className={`${tabela.td} text-[13px]`}>{a.evento}</td>
                   <td className={`${tabela.td} num text-[13px] text-suave`}>{a.ip ?? "—"}</td>
                   <td className={`${tabela.td} max-w-xs truncate text-[12px] text-apagado`} title={a.user_agent ?? undefined}>{a.user_agent ?? "—"}</td>
@@ -103,7 +103,7 @@ export function LogAuditoria() {
             {q.dados.map((a, i) => (
               <tr key={String(a.id ?? i)} className={tabela.linha}>
                 <td className={`${tabela.td} num text-[13px] text-suave`}>{formatarDataHora(a.ts)}</td>
-                <td className={`${tabela.td} text-[13px]`}>{a.admin_email ?? (a.admin_id !== undefined ? `#${a.admin_id}` : "—")}</td>
+                <td className={`${tabela.td} text-[13px]`}>{a.admin_email ?? (a.admin_id != null ? `#${a.admin_id}` : "—")}</td>
                 <td className={`${tabela.td} text-[13px] font-medium`}>{a.acao}</td>
                 <td className={`${tabela.td} text-[13px] text-suave`}>{a.alvo ?? "—"}</td>
                 <td className={tabela.td}><Detalhes valor={a.antes} rotulo="Ver" /></td>

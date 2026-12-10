@@ -517,7 +517,8 @@ export interface PayoutExnova {
 /** Formatos dos logs não fixados no contrato v1: campos opcionais. */
 export interface EventoAcesso {
   id?: Id;
-  usuario_id?: Id;
+  /** Nulo em tentativas de login de e-mail desconhecido. */
+  usuario_id?: Id | null;
   email?: string;
   ts: Ms;
   evento: string;
@@ -527,7 +528,7 @@ export interface EventoAcesso {
 
 export interface EventoAuditoria {
   id?: Id;
-  admin_id?: Id;
+  admin_id?: Id | null;
   admin_email?: string;
   acao: string;
   alvo?: string | null;
