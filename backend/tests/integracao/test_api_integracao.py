@@ -281,7 +281,12 @@ def test_fan_out_do_redis_streams_ate_o_websocket(amb: Ambiente) -> None:
         assert recebidas["analise:BTCUSDT"] == json.loads(texto)
         assert [s["expiracao"] for s in recebidas["sinais:BTCUSDT"]] == ["1m", "5m"]
     amb.chamar(amb.app.analises.salvar, "BTCUSDT", texto)
-    assert amb.pedir("so_btc", "GET", "/api/analise?simbolo=BTCUSDT").json() == json.loads(texto)
+    rest = amb.pedir("so_btc", "GET", "/api/analise?simbolo=BTCUSDT").json()
+    # o REST acrescenta o estado real de aprovação das estratégias (o canal ao vivo não o traz)
+    assert rest.pop("sinal_validado") == {"aprovada": False, "estrategias": []}
+    esperado = json.loads(texto)
+    esperado.pop("sinal_validado", None)
+    assert rest == esperado
 
 
 def test_tick_do_pubsub_chega_ao_distribuidor_como_vela_em_formacao(amb: Ambiente) -> None:

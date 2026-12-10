@@ -24,7 +24,9 @@ def vela(i: int, o: float, h: float, lo: float, c: float) -> Candle:
     )  # fmt: skip
 
 
-def amplitude(abs_: tuple[float, float] = (1.0, 10.0), rng: tuple[float, float] = (2.0, 20.0)):
+def amplitude(
+    abs_: tuple[float, float] = (1.0, 10.0), rng: tuple[float, float] = (2.0, 20.0)
+) -> e.AmplitudeProximoCandle:
     def q(lo: float, hi: float) -> e.QuantisAmplitude:
         return e.QuantisAmplitude(q10=lo, q25=lo, q50=(lo + hi) / 2, q75=hi, q90=hi)
 

@@ -116,7 +116,7 @@ def sinal_validado(ctx: Contexto, s: Servicos, simbolo: str) -> e.SinalValidado:
     versoes = sorted(
         {
             v
-            for exp in expiracoes_permitidas(ctx, EXPIRACOES)  # type: ignore[arg-type]
+            for exp in expiracoes_permitidas(ctx, EXPIRACOES)
             if (v := s.campeao(simbolo, exp)) is not None
         }
     )

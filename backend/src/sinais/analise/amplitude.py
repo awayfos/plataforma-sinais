@@ -99,7 +99,7 @@ def _sazonalidade(r2: np.ndarray, hora: np.ndarray) -> np.ndarray:
 
 def _ewma(r: np.ndarray, hora_r: np.ndarray, s: np.ndarray) -> np.ndarray:
     u = (r * r) / s[hora_r]
-    return pd.Series(u).ewm(alpha=1 - LAMBDA, adjust=False).mean().to_numpy()
+    return np.asarray(pd.Series(u).ewm(alpha=1 - LAMBDA, adjust=False).mean(), dtype="float64")
 
 
 def _retornos(df: pd.DataFrame) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
