@@ -17,6 +17,9 @@ test("o painel mostra o cartão de condição no topo, fixo, com o resto rolando
   await expect(cartao).toContainText("Níveis de estrutura — não são sinal nem garantia");
   await expect(cartao).toContainText("Esperar agora é uma boa decisão");
 
+  await expect(cartao.getByTestId("amplitude-5m")).toContainText("Próximo candle (5m): amplitude esperada ±US$ 38");
+  await expect(cartao.getByTestId("amplitude-5m")).toContainText("calibrando (n<300)");
+
   // O cartão é o primeiro bloco do painel, encostado no topo.
   const topoPainel = (await painel.boundingBox())!.y;
   const topoCartao = async () => (await cartao.boundingBox())!.y;

@@ -236,6 +236,46 @@ export interface Condicao {
   aviso: string;
 }
 
+/** Quantis (10, 25, 50, 75 e 90%) de uma magnitude, em preço. `q50` é a amplitude esperada. */
+export interface QuantisAmplitude {
+  q10: number;
+  q25: number;
+  q50: number;
+  q75: number;
+  q90: number;
+}
+
+export interface CoberturaAmplitude {
+  amostras: number;
+  /** Fração (0..1) de acertos do intervalo de 80% nos últimos 30 dias; `null` sem amostras. */
+  acerto: number | null;
+  acerto_faixa: number | null;
+  /** `false` com poucas amostras ("calibrando (n<300)"). */
+  calibrado: boolean;
+  janela_dias: number;
+  minimo_amostras: number;
+  texto: string;
+}
+
+export interface AmplitudeTempo {
+  tempo: "1m" | "5m" | "15m";
+  /** |fechamento − abertura| esperado. */
+  amplitude: QuantisAmplitude;
+  /** máxima − mínima esperada. */
+  faixa: QuantisAmplitude;
+  regime: "baixa" | "normal" | "alta";
+  percentil_volatilidade: number;
+  cobertura: CoberturaAmplitude;
+  texto: string;
+}
+
+/** Magnitude esperada do próximo candle. Só magnitude: nunca direção nem probabilidade. */
+export interface AmplitudeProximoCandle {
+  itens: AmplitudeTempo[];
+  limiar_empate: number | null;
+  aviso: string;
+}
+
 /** Estado real de aprovação das estratégias (só em GET /api/analise). */
 export interface SinalValidado {
   aprovada: boolean;
@@ -306,6 +346,8 @@ export interface Analise {
   leitura?: Leitura | null;
   /** Aprovação real das estratégias; ausente = sem dados. */
   sinal_validado?: SinalValidado | null;
+  /** Amplitude esperada do próximo candle; ausente/`null` = sem dados. */
+  amplitude?: AmplitudeProximoCandle | null;
   contexto_maior?: ContextoMaior | null;
 }
 

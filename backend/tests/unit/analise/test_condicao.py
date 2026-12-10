@@ -467,3 +467,44 @@ def test_detalhes_com_dados_faltando_dizem_sem_dados() -> None:
 
 def test_aviso_permanente() -> None:
     assert _cond(_analise()).aviso == "Leitura descritiva — não é sinal"
+
+
+# ---------------------------------------------------- dica de amplitude (só magnitude)
+def _amp(q50_5m: float, limiar: float | None = 5.0) -> e.AmplitudeProximoCandle:
+    def q(v: float) -> e.QuantisAmplitude:
+        return e.QuantisAmplitude(q10=v / 4, q25=v / 2, q50=v, q75=v * 2, q90=v * 3)
+
+    cob = e.CoberturaAmplitude(
+        amostras=0, acerto=None, acerto_faixa=None, calibrado=False, janela_dias=30,
+        minimo_amostras=300, texto="calibrando (n<300)",
+    )  # fmt: skip
+    item = e.AmplitudeTempo(
+        tempo="5m", amplitude=q(q50_5m), faixa=q(q50_5m * 2), regime="baixa",
+        percentil_volatilidade=10.0, cobertura=cob, texto="x",
+    )  # fmt: skip
+    return e.AmplitudeProximoCandle(itens=[item], limiar_empate=limiar, aviso="a")
+
+
+def test_esperar_com_movimento_esperado_pequeno_ganha_a_dica() -> None:
+    a = _baixa(
+        tendencia={"1m": 0, "5m": 1, "15m": -1, "1h": 0},
+        amplitude=_amp(8.0),
+    )
+    c = _cond(a)
+    assert c.estado == "esperar"
+    assert c.motivo.endswith("Movimento esperado pequeno — fechamento perto da entrada.")
+    assert c.motivo.startswith("Contexto 4h/1D, 15m e estrutura recente em baixa, mas 5m em alta.")
+
+
+def test_esperar_com_movimento_grande_ou_sem_amplitude_nao_ganha_a_dica() -> None:
+    contra_5m = {"1m": 0, "5m": 1, "15m": -1, "1h": 0}
+    for amplitude in (_amp(50.0), None, _amp(1.0, limiar=None)):
+        c = _cond(_baixa(tendencia=contra_5m, amplitude=amplitude))
+        assert c.estado == "esperar" and "Movimento esperado" not in c.motivo
+
+
+def test_a_dica_so_aparece_no_esperar() -> None:
+    c = _cond(_baixa(amplitude=_amp(1.0)))
+    assert c.estado == "condicao_de_baixa" and "Movimento esperado" not in c.motivo
+    sem = _cond(_baixa(contexto_maior=None, amplitude=_amp(1.0)))
+    assert sem.estado == "sem_condicao" and "Movimento esperado" not in sem.motivo

@@ -44,6 +44,11 @@ Cada nível traz a distância ao preço (em preço e em ATR 1m), os toques e, s�
 BOS/CHoCH, há quantos minutos foi rompido. A API não guarda o instante do último toque de
 regiões e Fibonacci: esse campo é null e o painel mostra "sem dados".
 
+**Dica de amplitude (só no ESPERAR):** se a amplitude mediana esperada do próximo candle de 5m
+(``analise.amplitude``) é de até 2× o empate próximo do ativo (US$ 5 no BTC, US$ 0,50 no ETH), o
+motivo ganha "Movimento esperado pequeno — fechamento perto da entrada." (limiar de exibição, não
+validado; só magnitude, nunca direção).
+
 A linha de expiração de 5–15 min repete o estado (sem regra própria). A barra de preço usa a
 resistência e o suporte de ``Analise.regioes`` (a faixa de consolidação quando existe).
 """
@@ -53,6 +58,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
+from sinais.analise.amplitude import movimento_pequeno
 from sinais.analise.leitura import (
     _EVENTO_TEXTO,
     AVISO,
@@ -82,6 +88,7 @@ VOLUME_ACIMA_DA_MEDIA = 1.0
 FOLGA_BARRA = 0.3  # folga de cada lado da barra, em fração da largura suporte–resistência
 PRESSAO_MINIMA = 0.1  # igual à da leitura: abaixo disso a agressão é "equilibrada"
 SEM_DADOS = "sem dados"
+DICA_MOVIMENTO_PEQUENO = "Movimento esperado pequeno — fechamento perto da entrada."
 _TEMPOS_MENORES: tuple[Literal["1m", "5m", "15m", "1h"], ...] = ("1m", "5m", "15m", "1h")
 
 ROTULO: dict[Estado, str] = {
@@ -574,13 +581,16 @@ def derivar_condicao(a: Analise, leitura: Leitura, casas: int = 2) -> Condicao:
         for i in itens
         if i.ok is not True
     ]
+    motivo = _motivo(
+        estado, d_ref, votos, faltam_dados, contra_maior and all(i.ok is True for i in itens)
+    )
+    if estado == "esperar" and movimento_pequeno(a.amplitude):
+        motivo = f"{motivo} {DICA_MOVIMENTO_PEQUENO}"
     return Condicao(
         estado=estado,
         rotulo=ROTULO[estado],
         subtitulo=SUBTITULO[estado],
-        motivo=_motivo(
-            estado, d_ref, votos, faltam_dados, contra_maior and all(i.ok is True for i in itens)
-        ),
+        motivo=motivo,
         o_que_esperar=_o_que_esperar(a, estado),
         faixa_preco=_faixa_preco(a),
         regua=_regua(a),

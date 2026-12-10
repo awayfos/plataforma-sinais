@@ -126,6 +126,23 @@ export const leituraTeste = {
   },
 };
 
+/** SIMULAÇÃO: amplitude esperada do próximo candle (só magnitude), ainda calibrando. */
+const coberturaTeste = { amostras: 120, acerto: null, acerto_faixa: null, calibrado: false, janela_dias: 30, minimo_amostras: 300, texto: "calibrando (n<300)" };
+const quantisTeste = (m: number) => ({ q10: m * 0.3, q25: m * 0.6, q50: m, q75: m * 1.6, q90: m * 2.2 });
+const amplitudeTeste = {
+  itens: (["1m", "5m", "15m"] as const).map((tempo, i) => ({
+    tempo,
+    amplitude: quantisTeste([18, 38, 66][i]!),
+    faixa: quantisTeste([30, 70, 120][i]!),
+    regime: "baixa",
+    percentil_volatilidade: 12,
+    cobertura: coberturaTeste,
+    texto: `Próximo candle (${tempo}): amplitude esperada ±US$ ${[18, 38, 66][i]} · volatilidade baixa · calibrando (n<300)`,
+  })),
+  limiar_empate: 5,
+  aviso: "Só a magnitude esperada do movimento — não é previsão de sentido nem de resultado",
+};
+
 export const analiseTeste = {
   simbolo: "BTCUSDT",
   t: Date.now() - 60_000,
@@ -144,6 +161,7 @@ export const analiseTeste = {
   camadas: camadasTeste(),
   leitura: leituraTeste,
   sinal_validado: { aprovada: false, estrategias: [] },
+  amplitude: amplitudeTeste,
 };
 
 export const usuariosAdmin = [

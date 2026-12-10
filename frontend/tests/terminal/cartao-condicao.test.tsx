@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Secao } from "@/components/hud/Secao";
 import { CartaoCondicao, DetalhesLeitura, LeituraIA, SinalValidadoBloco } from "@/components/terminal/LeituraSemaforo";
 import type { Analise, EstadoCondicao } from "@/lib/api/tipos";
-import { analiseTeste, condicaoTeste, leituraTeste } from "../apoio/dados";
+import { amplitudeTeste, analiseTeste, condicaoTeste, leituraTeste } from "../apoio/dados";
 
 const comEstado = (estado: EstadoCondicao, preco = 48802.35): Analise => ({
   ...analiseTeste,
@@ -243,5 +243,45 @@ describe("Detalhes", () => {
     );
     expect(screen.getByRole("button", { name: /Detalhes/ })).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByTestId("detalhes-leitura")).not.toBeVisible();
+  });
+});
+
+describe("Próximo candle (amplitude, só magnitude)", () => {
+  it("calibrando: mostra a magnitude e 'calibrando (n<300)'", () => {
+    render(<CartaoCondicao analise={{ ...comEstado("esperar"), amplitude: amplitudeTeste(false) }} />);
+    const cinco = screen.getByTestId("amplitude-5m");
+    expect(cinco).toHaveAttribute("data-calibrado", "false");
+    expect(cinco).toHaveTextContent("Próximo candle (5m): amplitude esperada ±US$ 38 · volatilidade baixa · calibrando (n<300)");
+    expect(screen.getByTestId("amplitude-1m")).toBeInTheDocument();
+    expect(screen.getByTestId("amplitude-15m")).toBeInTheDocument();
+    expect(screen.getByTestId("amplitude-aviso")).toHaveTextContent("Só a magnitude");
+  });
+
+  it("calibrado: mostra a cobertura dos últimos 30 dias", () => {
+    render(<CartaoCondicao analise={{ ...comEstado("esperar"), amplitude: amplitudeTeste(true) }} />);
+    const cinco = screen.getByTestId("amplitude-5m");
+    expect(cinco).toHaveAttribute("data-calibrado", "true");
+    expect(cinco).toHaveTextContent("intervalo de 80% acertou 79% (30d)");
+    expect(cinco).not.toHaveTextContent("calibrando");
+    expect(cinco).toHaveTextContent("Intervalo de 50%: US$ 23–61");
+    expect(cinco).toHaveTextContent("de 80%: US$ 11–84");
+  });
+
+  it("sem amplitude na API: 'sem dados', nunca um valor inventado", () => {
+    render(<CartaoCondicao analise={{ ...comEstado("esperar"), amplitude: null }} />);
+    expect(screen.getByTestId("amplitude-sem-dados")).toHaveTextContent("sem dados");
+    expect(screen.queryByTestId("amplitude-5m")).toBeNull();
+  });
+
+  it("só magnitude: sem direção, probabilidade ou chance no bloco", () => {
+    render(<CartaoCondicao analise={{ ...comEstado("esperar"), amplitude: amplitudeTeste(true) }} />);
+    const bloco = screen.getByTestId("amplitude-proximo-candle").textContent ?? "";
+    expect(bloco).not.toMatch(/probabilidade|chance|compra|venda|sobe|cai|alta de|baixa de/i);
+  });
+
+  it("a dica de movimento pequeno chega no motivo do ESPERAR (texto da API)", () => {
+    const c = condicaoTeste("esperar", { motivo: "Sem direção clara nos tempos gráficos. Movimento esperado pequeno — fechamento perto da entrada." });
+    render(<CartaoCondicao analise={{ ...analiseTeste, leitura: leituraTeste(c) }} />);
+    expect(screen.getByTestId("condicao-motivo")).toHaveTextContent("Movimento esperado pequeno — fechamento perto da entrada.");
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import type { Analise, Condicao, EstadoCondicao, ItemChecklist, Leitura, NivelReferencia, SinalValidado, TempoRegua } from "@/lib/api/tipos";
+import type { AmplitudeProximoCandle, AmplitudeTempo, Analise, Condicao, EstadoCondicao, ItemChecklist, Leitura, NivelReferencia, SinalValidado, TempoRegua } from "@/lib/api/tipos";
 import { formatarHora, formatarNumero, formatarPreco } from "@/lib/formato";
 import { Icone } from "@/components/hud/Icone";
 
@@ -194,6 +194,49 @@ function Item({ item }: { item: ItemChecklist }) {
   );
 }
 
+function usd(v: number): string {
+  return formatarNumero(v, v >= 10 ? 0 : v >= 1 ? 1 : 2);
+}
+
+function LinhaAmplitude({ item }: { item: AmplitudeTempo }) {
+  const c = item.cobertura;
+  return (
+    <li data-testid={`amplitude-${item.tempo}`} data-calibrado={String(c.calibrado)} data-regime={item.regime} className="flex flex-col gap-0.5 border-t border-borda py-1.5 first:border-t-0">
+      <p className="text-[12px] leading-snug font-semibold text-texto">{item.texto}</p>
+      <p className="text-[10px] text-apagado">
+        Intervalo de 50%: US$ <span className="num text-suave">{usd(item.amplitude.q25)}–{usd(item.amplitude.q75)}</span> · de 80%: US${" "}
+        <span className="num text-suave">{usd(item.amplitude.q10)}–{usd(item.amplitude.q90)}</span> · faixa máx−mín esperada: US${" "}
+        <span className="num text-suave">{usd(item.faixa.q50)}</span>
+      </p>
+    </li>
+  );
+}
+
+/** Amplitude esperada do próximo candle (só magnitude): texto, intervalos e calibração vêm da API. */
+function ProximoCandle({ amplitude }: { amplitude: AmplitudeProximoCandle | null | undefined }) {
+  return (
+    <div className="rounded-md border border-borda bg-painel-2 px-2.5 py-2" data-testid="amplitude-proximo-candle">
+      <p className="text-[10px] font-semibold text-apagado">Próximo candle · só a magnitude</p>
+      {!amplitude || amplitude.itens.length === 0 ? (
+        <p className="mt-1 text-[12px] text-apagado" data-testid="amplitude-sem-dados">
+          {SEM_DADOS}
+        </p>
+      ) : (
+        <>
+          <ul className="mt-1">
+            {amplitude.itens.map((i) => (
+              <LinhaAmplitude key={i.tempo} item={i} />
+            ))}
+          </ul>
+          <p className="mt-1 text-[10px] text-apagado" data-testid="amplitude-aviso">
+            {amplitude.aviso}
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
 /** Cartão fixo no topo do painel direito. */
 export function CartaoCondicao({ analise }: { analise: Analise }) {
   const condicao = analise.leitura?.condicao ?? null;
@@ -256,6 +299,7 @@ export function CartaoCondicao({ analise }: { analise: Analise }) {
 
         <BarraPreco condicao={condicao} preco={analise.preco} />
         <NiveisDeReferencia condicao={condicao} />
+        <ProximoCandle amplitude={analise.amplitude} />
         <Regua regua={condicao.regua} />
 
         <div className="flex items-center justify-between border-t border-borda pt-2 text-[11px]" data-testid="condicao-expiracao">

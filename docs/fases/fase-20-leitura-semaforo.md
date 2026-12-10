@@ -47,6 +47,23 @@ valor da última leitura REST.
 "recuo perto de N%" só a menos de 5 pontos percentuais do nível de Fibonacci; senão "recuo raso (X%),
 abaixo de 23,6%", "recuo de X%, entre A% e B%" ou "recuo fundo (X%), acima de 78,6%".
 
+### Amplitude do próximo candle (só magnitude)
+
+`backend/src/sinais/analise/amplitude.py`: para 1m, 5m e 15m, intervalos (50% e 80%) de |fechamento −
+abertura| e de máxima − mínima, em preço. Modelo causal e determinístico sobre os 1m fechados: fator de
+sazonalidade por hora UTC (estimado só no treino, com encolhimento), EWMA (λ = 0,94) dos retornos
+dessazonalizados e quantis dos resíduos padronizados do histórico. Regime baixa/normal/alta por
+percentil (≤ 25 / ≥ 75). Sem 2 dias de histórico: "sem dados".
+
+Calibração: `persistencia/cobertura_amplitude.py` guarda cada previsão (Redis) e, quando o candle fecha,
+se a amplitude caiu no intervalo de 80%; o painel mostra a taxa dos últimos 30 dias, ou "calibrando
+(n<300)" com menos de 300 amostras. Offline: `cobertura_walk_forward` (treina na 1ª metade, mede na
+2ª) roda em `tests/unit/analise/test_amplitude.py` sobre série SINTÉTICA (faixa aceita 74%–86%). Não há
+histórico real no CI; a cobertura real só aparece ao vivo.
+
+Limitação: a previsão exibida vale para "os próximos k minutos" a cada minuto; a cobertura mede só as
+previsões emitidas na abertura alinhada de cada candle. Sem direção, sem probabilidade.
+
 ## Frontend
 
 Cartão fixo (`sticky`), A favor / Contra com contagem, Situação agora, bloco "Sinal validado",

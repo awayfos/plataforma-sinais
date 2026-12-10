@@ -172,6 +172,50 @@ class PriceAction(_Saida):
     fase: str | None = None
 
 
+class QuantisAmplitude(_Saida):
+    """Quantis (10, 25, 50, 75 e 90%) de uma magnitude, em preço. Intervalo de 50% = [q25, q75];
+    de 80% = [q10, q90]; ``q50`` é a amplitude esperada."""
+
+    q10: float
+    q25: float
+    q50: float
+    q75: float
+    q90: float
+
+
+class CoberturaAmplitude(_Saida):
+    """Calibração ao vivo: fração dos candles dos últimos 30 dias cuja amplitude caiu no
+    intervalo de 80% previsto. Com poucas amostras, ``calibrado = false`` e ``texto`` diz
+    "calibrando (n<300)"."""
+
+    amostras: int
+    acerto: float | None  # 0..1; null sem amostras
+    acerto_faixa: float | None  # idem para máxima − mínima
+    calibrado: bool
+    janela_dias: int
+    minimo_amostras: int
+    texto: str
+
+
+class AmplitudeTempo(_Saida):
+    tempo: Literal["1m", "5m", "15m"]
+    amplitude: QuantisAmplitude  # |fechamento − abertura| esperado
+    faixa: QuantisAmplitude  # máxima − mínima esperada
+    regime: Literal["baixa", "normal", "alta"]
+    percentil_volatilidade: float
+    cobertura: CoberturaAmplitude
+    texto: str
+
+
+class AmplitudeProximoCandle(_Saida):
+    """Magnitude esperada do próximo candle (``analise.amplitude``). **Só magnitude**: sem direção
+    nem probabilidade de acerto de operação."""
+
+    itens: list[AmplitudeTempo]
+    limiar_empate: float | None  # empate próximo em US$ (BTC 5, ETH 0,50); null em outros ativos
+    aviso: str
+
+
 class FaixaPreco(_Saida):
     """Preço dentro da faixa suporte–resistência, em % da largura da barra (0 a 100). Só geometria
     de exibição: a barra tem uma folga em volta dos níveis e se estende para conter o preço."""
@@ -407,6 +451,8 @@ class Analise(_Saida):
     leitura: Leitura | None = None
     # Aprovação real das estratégias; preenchido por GET /api/analise (null = sem dados).
     sinal_validado: SinalValidado | None = None
+    # Amplitude esperada do próximo candle (só magnitude); null sem 2 dias de histórico.
+    amplitude: AmplitudeProximoCandle | None = None
     contexto_maior: ContextoMaior | None = None
     pullbacks: list[PullbackAnalise] = Field(default_factory=list)
 

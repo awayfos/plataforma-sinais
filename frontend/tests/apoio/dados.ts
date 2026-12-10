@@ -1,5 +1,5 @@
 // Dados FICTÍCIOS só para testes automatizados (rotulados; nunca exibidos na aplicação).
-import type { Analise, Condicao, EstadoCondicao, Leitura, Sinal, Usuario } from "@/lib/api/tipos";
+import type { AmplitudeProximoCandle, Analise, Condicao, EstadoCondicao, Leitura, Sinal, Usuario } from "@/lib/api/tipos";
 
 export const usuarioTeste: Usuario = {
   id: 1,
@@ -156,6 +156,28 @@ export function condicaoTeste(estado: EstadoCondicao, sobre: Partial<Condicao> =
   return { ...casos[estado], ...sobre };
 }
 
+/** Amplitude FICTÍCIA do próximo candle; `calibrado` troca o texto de cobertura. */
+export function amplitudeTeste(calibrado: boolean): AmplitudeProximoCandle {
+  const cobertura = calibrado
+    ? { amostras: 1200, acerto: 0.79, acerto_faixa: 0.74, calibrado: true, janela_dias: 30, minimo_amostras: 300, texto: "intervalo de 80% acertou 79% (30d)" }
+    : { amostras: 120, acerto: null, acerto_faixa: null, calibrado: false, janela_dias: 30, minimo_amostras: 300, texto: "calibrando (n<300)" };
+  const q = (m: number) => ({ q10: m * 0.3, q25: m * 0.6, q50: m, q75: m * 1.6, q90: m * 2.2 });
+  const item = (tempo: "1m" | "5m" | "15m", m: number) => ({
+    tempo,
+    amplitude: q(m),
+    faixa: q(m * 1.8),
+    regime: "baixa" as const,
+    percentil_volatilidade: 12,
+    cobertura,
+    texto: `Próximo candle (${tempo}): amplitude esperada ±US$ ${m} · volatilidade baixa · ${cobertura.texto}`,
+  });
+  return {
+    itens: [item("1m", 18), item("5m", 38), item("15m", 66)],
+    limiar_empate: 5,
+    aviso: "Só a magnitude esperada do movimento — não é previsão de sentido nem de resultado",
+  };
+}
+
 export function leituraTeste(condicao: Condicao | null = condicaoTeste("esperar")): Leitura {
   return {
     vies: "vendedor",
@@ -190,6 +212,7 @@ export const analiseTeste: Analise = {
   resumo: ["Tendência de alta em 1m e 5m", "Preço a 0,4 ATR de uma resistência tocada 5 vezes"],
   leitura: leituraTeste(),
   sinal_validado: { aprovada: false, estrategias: [] },
+  amplitude: amplitudeTeste(false),
 };
 
 export function aguardar(expiracao: Sinal["expiracao"]): Sinal {
