@@ -73,3 +73,47 @@ def test_serie_curta_devolve_camadas_vazias() -> None:
     lista = velas(H, 120)[:5]
     cam = montar_camadas_tempo(lista, lista[-1].abertura + H)
     assert not (cam.pivos or cam.eventos or cam.zonas or cam.regimes)
+
+
+def test_janela_das_camadas_cobre_o_mesmo_tempo_que_o_1m() -> None:
+    from sinais.api.rotas.mercado import LIMITE_CANDLES, PERIODOS_CAMADAS, periodos_camadas
+    from sinais.core.dominio import TempoGrafico
+
+    # 15m: 300 períodos (3 dias) deixavam o gráfico sem zonas; agora cobre os ~12,5 dias do 1m
+    assert periodos_camadas(TempoGrafico("15m")) >= 1000
+    assert periodos_camadas(TempoGrafico("5m")) > periodos_camadas(TempoGrafico("15m"))
+    for tg in TempoGrafico:
+        assert PERIODOS_CAMADAS <= periodos_camadas(tg) <= LIMITE_CANDLES
+
+
+def test_janela_longa_acha_zonas_que_a_curta_nao_ve() -> None:
+    m15 = 900_000
+    faixa = [100 + 4 * math.sin(2 * math.pi * j / 10) for j in range(900)]  # lateral: níveis tocados várias vezes
+    subida = [faixa[-1] + 0.8 * j + 4 * math.sin(2 * math.pi * j / 10) for j in range(1, 301)]
+    todas = velas_de(faixa + subida, m15)
+    agora = todas[-1].abertura + m15
+    assert [z for z in montar_camadas_tempo(todas, agora).zonas if z.toques >= 2]
+    assert not montar_camadas_tempo(todas[-300:], agora).zonas
+
+
+def velas_de(fechamentos: list[float], intervalo: int) -> list[Candle]:
+    saida = []
+    for i, fech in enumerate(fechamentos):
+        ab = fechamentos[i - 1] if i else fech
+        saida.append(
+            Candle(
+                simbolo="BTCUSDT",
+                intervalo_ms=intervalo,
+                abertura=T0 + i * intervalo,
+                abertura_preco=Decimal(str(round(ab, 2))),
+                maxima=Decimal(str(round(max(ab, fech) + 0.3, 2))),
+                minima=Decimal(str(round(min(ab, fech) - 0.3, 2))),
+                fechamento=Decimal(str(round(fech, 2))),
+                volume=Decimal(10),
+                volume_cotacao=Decimal(1000),
+                negocios=10,
+                volume_compra_agressora=Decimal(5),
+                fonte="agregado",
+            )
+        )
+    return saida
