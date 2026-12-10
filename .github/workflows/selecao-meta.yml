@@ -4,9 +4,6 @@ name: Selecao Meta
 # H-META (meta-rotulagem). Disparo manual. A confirmatória é recusada pelo código antes de
 # 2027-07-15. Um job por ativo grava as operações; o job final avalia a família.
 on:
-  push:  # temporário: dispara a exploratória a partir do branch (o arquivo ainda não está em main)
-    branches: [pesquisa-seletividade]
-    paths: [".github/workflows/selecao-meta.yml"]
   workflow_dispatch:
     inputs:
       etapa:
@@ -14,7 +11,7 @@ on:
         default: "exploratoria"
 
 env:
-  ETAPA: ${{ inputs.etapa || 'exploratoria' }}
+  ETAPA: ${{ inputs.etapa }}
 
 jobs:
   ativo:
