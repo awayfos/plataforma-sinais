@@ -1,0 +1,97 @@
+name: Pesquisa lead-lag e fluxo
+
+# Pré-registro B (docs/pesquisa/preregistro-leadlag-fluxo.md): H-LL, H-FLUXO e H-SESSAO.
+# Etapa exploratória: leitura descritiva, nada aqui aprova ou liga sinal. A confirmatória é
+# recusada pelo código antes de 2027-07-15. Um job por (fonte, mês) reduz os aggTrades diários
+# da Binance a barras de 1 s; o job final roda o walk-forward e escreve o relatório.
+on:
+  workflow_dispatch:
+    inputs:
+      etapa:
+        description: "exploratoria, validacao ou confirmatoria"
+        default: "exploratoria"
+  push:
+    branches: [pesquisa-leadlag-fluxo]
+    paths: [".github/workflows/pesquisa-leadlag-fluxo.yml"]
+
+env:
+  ETAPA: ${{ inputs.etapa || 'exploratoria' }}
+
+jobs:
+  sonda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - run: uv sync
+      - name: Disponibilidade dos arquivos e da API de futuros
+        run: uv run python -m sinais.vantagem.leadlag_exec sonda --saida sonda
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sonda
+          path: backend/sonda/
+          retention-days: 30
+
+  barras:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        fonte: [BTCspot, ETHspot, BTCfut, ETHfut]
+        mes: ["2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04"]
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - run: uv sync
+      - name: Barras de 1 s
+        run: |
+          uv run python -m sinais.vantagem.leadlag_exec barras --fonte "${{ matrix.fonte }}" \
+            --mes "${{ matrix.mes }}" --etapa "$ETAPA" --saida barras
+      - uses: actions/upload-artifact@v4
+        with:
+          name: barras-${{ matrix.fonte }}-${{ matrix.mes }}
+          path: backend/barras/
+          retention-days: 7
+
+  avaliar:
+    needs: barras
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - run: uv sync
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: barras-*
+          path: backend/entradas
+      - name: Walk-forward e relatório
+        run: |
+          uv run python -m sinais.vantagem.leadlag_exec avaliar --entrada entradas \
+            --etapa "$ETAPA" --saida relatorio 2>&1 | tee relatorio.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: leadlag-relatorio
+          path: backend/relatorio/
+          retention-days: 30
