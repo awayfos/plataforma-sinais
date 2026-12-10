@@ -397,11 +397,11 @@ def test_falha_no_calculo_depois_de_ler_o_banco_nao_pula_a_nova_tentativa() -> N
         original = motor.calcular
         chamadas = {"n": 0}
 
-        def calcular_instavel(simbolo, velas_=None):  # type: ignore[no-untyped-def]
+        def calcular_instavel(simbolo, velas_=None, agregados=None, cobertura=None):  # type: ignore[no-untyped-def]
             chamadas["n"] += 1
             if chamadas["n"] == 1:
                 raise RuntimeError("falha passageira")
-            return original(simbolo, velas_)
+            return original(simbolo, velas_, agregados, cobertura)
 
         motor.calcular = calcular_instavel  # type: ignore[method-assign,assignment]
         ev = evento_candle_fechado(velas[400])

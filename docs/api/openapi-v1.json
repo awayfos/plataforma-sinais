@@ -198,8 +198,102 @@
         "title": "AlertaSaida",
         "type": "object"
       },
+      "AmplitudeProximoCandle": {
+        "description": "Magnitude esperada do próximo candle (``analise.amplitude``). **Só magnitude**: sem direção\nnem probabilidade de acerto de operação.",
+        "properties": {
+          "aviso": {
+            "title": "Aviso",
+            "type": "string"
+          },
+          "itens": {
+            "items": {
+              "$ref": "#/components/schemas/AmplitudeTempo"
+            },
+            "title": "Itens",
+            "type": "array"
+          },
+          "limiar_empate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limiar Empate"
+          }
+        },
+        "required": [
+          "itens",
+          "limiar_empate",
+          "aviso"
+        ],
+        "title": "AmplitudeProximoCandle",
+        "type": "object"
+      },
+      "AmplitudeTempo": {
+        "properties": {
+          "amplitude": {
+            "$ref": "#/components/schemas/QuantisAmplitude"
+          },
+          "cobertura": {
+            "$ref": "#/components/schemas/CoberturaAmplitude"
+          },
+          "faixa": {
+            "$ref": "#/components/schemas/QuantisAmplitude"
+          },
+          "percentil_volatilidade": {
+            "title": "Percentil Volatilidade",
+            "type": "number"
+          },
+          "regime": {
+            "enum": [
+              "baixa",
+              "normal",
+              "alta"
+            ],
+            "title": "Regime",
+            "type": "string"
+          },
+          "tempo": {
+            "enum": [
+              "1m",
+              "5m",
+              "15m"
+            ],
+            "title": "Tempo",
+            "type": "string"
+          },
+          "texto": {
+            "title": "Texto",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tempo",
+          "amplitude",
+          "faixa",
+          "regime",
+          "percentil_volatilidade",
+          "cobertura",
+          "texto"
+        ],
+        "title": "AmplitudeTempo",
+        "type": "object"
+      },
       "Analise": {
         "properties": {
+          "amplitude": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AmplitudeProximoCandle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "camadas": {
             "anyOf": [
               {
@@ -278,6 +372,16 @@
           "simbolo": {
             "title": "Simbolo",
             "type": "string"
+          },
+          "sinal_validado": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SinalValidado"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "t": {
             "title": "T",
@@ -863,6 +967,161 @@
         "title": "CheckoutEntrada",
         "type": "object"
       },
+      "CoberturaAmplitude": {
+        "description": "Calibração ao vivo: fração dos candles dos últimos 30 dias cuja amplitude caiu no\nintervalo de 80% previsto. Com poucas amostras, ``calibrado = false`` e ``texto`` diz\n\"calibrando (n<300)\".",
+        "properties": {
+          "acerto": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acerto"
+          },
+          "acerto_faixa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acerto Faixa"
+          },
+          "amostras": {
+            "title": "Amostras",
+            "type": "integer"
+          },
+          "calibrado": {
+            "title": "Calibrado",
+            "type": "boolean"
+          },
+          "janela_dias": {
+            "title": "Janela Dias",
+            "type": "integer"
+          },
+          "minimo_amostras": {
+            "title": "Minimo Amostras",
+            "type": "integer"
+          },
+          "texto": {
+            "title": "Texto",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amostras",
+          "acerto",
+          "acerto_faixa",
+          "calibrado",
+          "janela_dias",
+          "minimo_amostras",
+          "texto"
+        ],
+        "title": "CoberturaAmplitude",
+        "type": "object"
+      },
+      "Condicao": {
+        "description": "Semáforo de condição (``sinais.analise.condicao``). Descritivo: não é sinal, não traz\nprobabilidade nem taxa de acerto. ESPERAR é um resultado válido.",
+        "properties": {
+          "aviso": {
+            "title": "Aviso",
+            "type": "string"
+          },
+          "checklist": {
+            "items": {
+              "$ref": "#/components/schemas/ItemChecklist"
+            },
+            "title": "Checklist",
+            "type": "array"
+          },
+          "detalhes": {
+            "$ref": "#/components/schemas/DetalhesLeitura"
+          },
+          "estado": {
+            "enum": [
+              "condicao_de_alta",
+              "condicao_de_baixa",
+              "esperar",
+              "sem_condicao"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "expiracao": {
+            "$ref": "#/components/schemas/ExpiracaoCondicao"
+          },
+          "faixa_preco": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FaixaPreco"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "falta": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Falta",
+            "type": "array"
+          },
+          "motivo": {
+            "title": "Motivo",
+            "type": "string"
+          },
+          "niveis": {
+            "$ref": "#/components/schemas/NiveisReferencia"
+          },
+          "nota": {
+            "title": "Nota",
+            "type": "string"
+          },
+          "o_que_esperar": {
+            "title": "O Que Esperar",
+            "type": "string"
+          },
+          "regua": {
+            "items": {
+              "$ref": "#/components/schemas/TempoRegua"
+            },
+            "title": "Regua",
+            "type": "array"
+          },
+          "rotulo": {
+            "title": "Rotulo",
+            "type": "string"
+          },
+          "subtitulo": {
+            "title": "Subtitulo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "estado",
+          "rotulo",
+          "subtitulo",
+          "motivo",
+          "o_que_esperar",
+          "faixa_preco",
+          "regua",
+          "expiracao",
+          "checklist",
+          "falta",
+          "niveis",
+          "nota",
+          "detalhes",
+          "aviso"
+        ],
+        "title": "Condicao",
+        "type": "object"
+      },
       "ConfigPublica": {
         "properties": {
           "cadastro": {
@@ -1271,6 +1530,34 @@
           "aviso"
         ],
         "title": "DerivativosFuturos",
+        "type": "object"
+      },
+      "DetalhesLeitura": {
+        "properties": {
+          "estrutura": {
+            "title": "Estrutura",
+            "type": "string"
+          },
+          "pullback": {
+            "title": "Pullback",
+            "type": "string"
+          },
+          "regioes": {
+            "title": "Regioes",
+            "type": "string"
+          },
+          "volume_fluxo": {
+            "title": "Volume Fluxo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "regioes",
+          "estrutura",
+          "volume_fluxo",
+          "pullback"
+        ],
+        "title": "DetalhesLeitura",
         "type": "object"
       },
       "DirecaoOperacao": {
@@ -1956,6 +2243,35 @@
         "title": "EventoQualidade",
         "type": "object"
       },
+      "ExpiracaoCondicao": {
+        "properties": {
+          "estado": {
+            "enum": [
+              "condicao_de_alta",
+              "condicao_de_baixa",
+              "esperar",
+              "sem_condicao"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "faixa": {
+            "title": "Faixa",
+            "type": "string"
+          },
+          "texto": {
+            "title": "Texto",
+            "type": "string"
+          }
+        },
+        "required": [
+          "faixa",
+          "estado",
+          "texto"
+        ],
+        "title": "ExpiracaoCondicao",
+        "type": "object"
+      },
       "ExpiracaoRotulo": {
         "enum": [
           "1m",
@@ -2006,6 +2322,103 @@
           "toques_superior"
         ],
         "title": "FaixaConsolidacao",
+        "type": "object"
+      },
+      "FaixaPreco": {
+        "description": "Preço dentro da faixa suporte–resistência, em % da largura da barra (0 a 100). Só geometria\nde exibição: a barra tem uma folga em volta dos níveis e se estende para conter o preço.",
+        "properties": {
+          "preco_pct": {
+            "title": "Preco Pct",
+            "type": "number"
+          },
+          "resistencia": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resistencia"
+          },
+          "resistencia_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resistencia Pct"
+          },
+          "resistencia_toques": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resistencia Toques"
+          },
+          "situacao": {
+            "enum": [
+              "dentro",
+              "acima",
+              "abaixo",
+              "sem_regioes"
+            ],
+            "title": "Situacao",
+            "type": "string"
+          },
+          "suporte": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suporte"
+          },
+          "suporte_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suporte Pct"
+          },
+          "suporte_toques": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suporte Toques"
+          }
+        },
+        "required": [
+          "suporte",
+          "resistencia",
+          "suporte_toques",
+          "resistencia_toques",
+          "preco_pct",
+          "suporte_pct",
+          "resistencia_pct",
+          "situacao"
+        ],
+        "title": "FaixaPreco",
         "type": "object"
       },
       "FonteSaida": {
@@ -2378,6 +2791,43 @@
         "title": "Indicadores",
         "type": "object"
       },
+      "ItemChecklist": {
+        "properties": {
+          "id": {
+            "enum": [
+              "contexto_maior",
+              "tendencia_15m",
+              "rompimento",
+              "volume",
+              "cinco_alinhado"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ok"
+          },
+          "rotulo": {
+            "title": "Rotulo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "rotulo",
+          "ok"
+        ],
+        "title": "ItemChecklist",
+        "type": "object"
+      },
       "Leitura": {
         "description": "Síntese descritiva da ``Analise`` (``sinais.analise.leitura``). Não é sinal nem\nprobabilidade: o nível de confiança mede só a concordância dos sinais da própria leitura.",
         "properties": {
@@ -2400,6 +2850,16 @@
           "aviso": {
             "title": "Aviso",
             "type": "string"
+          },
+          "condicao": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Condicao"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "contexto": {
             "enum": [
@@ -3093,6 +3553,32 @@
         "title": "MetricasNegocio",
         "type": "object"
       },
+      "NiveisReferencia": {
+        "properties": {
+          "aviso": {
+            "title": "Aviso",
+            "type": "string"
+          },
+          "itens": {
+            "items": {
+              "$ref": "#/components/schemas/NivelReferencia"
+            },
+            "title": "Itens",
+            "type": "array"
+          },
+          "sem_dados": {
+            "title": "Sem Dados",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "itens",
+          "sem_dados",
+          "aviso"
+        ],
+        "title": "NiveisReferencia",
+        "type": "object"
+      },
       "Nivel": {
         "enum": [
           "iniciante",
@@ -3100,6 +3586,97 @@
           "avancado"
         ],
         "type": "string"
+      },
+      "NivelReferencia": {
+        "description": "Nível de estrutura (região, caixa, BOS, Fibonacci do pullback) arredondado ao tick do ativo.\nDescritivo: não é sinal nem garantia. Faixa de preços quando ``ate`` não é null.",
+        "properties": {
+          "ate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ate"
+          },
+          "de": {
+            "title": "De",
+            "type": "number"
+          },
+          "distancia": {
+            "title": "Distancia",
+            "type": "number"
+          },
+          "distancia_atr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distancia Atr"
+          },
+          "origem": {
+            "title": "Origem",
+            "type": "string"
+          },
+          "papel": {
+            "enum": [
+              "zona",
+              "confirmacao",
+              "invalidacao",
+              "acima",
+              "abaixo"
+            ],
+            "title": "Papel",
+            "type": "string"
+          },
+          "rompido_ha_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rompido Ha Min"
+          },
+          "rotulo": {
+            "title": "Rotulo",
+            "type": "string"
+          },
+          "texto": {
+            "title": "Texto",
+            "type": "string"
+          },
+          "toques": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Toques"
+          }
+        },
+        "required": [
+          "papel",
+          "rotulo",
+          "de",
+          "origem",
+          "texto",
+          "distancia",
+          "distancia_atr"
+        ],
+        "title": "NivelReferencia",
+        "type": "object"
       },
       "NovaRodadaEntrada": {
         "additionalProperties": false,
@@ -5025,6 +5602,40 @@
         "title": "PullbackAnalise",
         "type": "object"
       },
+      "QuantisAmplitude": {
+        "description": "Quantis (10, 25, 50, 75 e 90%) de uma magnitude, em preço. Intervalo de 50% = [q25, q75];\nde 80% = [q10, q90]; ``q50`` é a amplitude esperada.",
+        "properties": {
+          "q10": {
+            "title": "Q10",
+            "type": "number"
+          },
+          "q25": {
+            "title": "Q25",
+            "type": "number"
+          },
+          "q50": {
+            "title": "Q50",
+            "type": "number"
+          },
+          "q75": {
+            "title": "Q75",
+            "type": "number"
+          },
+          "q90": {
+            "title": "Q90",
+            "type": "number"
+          }
+        },
+        "required": [
+          "q10",
+          "q25",
+          "q50",
+          "q75",
+          "q90"
+        ],
+        "title": "QuantisAmplitude",
+        "type": "object"
+      },
       "RazaoIA": {
         "properties": {
           "contribuicao": {
@@ -6303,6 +6914,28 @@
         "title": "SinalHistorico",
         "type": "object"
       },
+      "SinalValidado": {
+        "description": "Estado real de aprovação das estratégias (registro de modelos), preenchido por\n``GET /api/analise``. ``aprovada = false`` até existir um campeão aprovado.",
+        "properties": {
+          "aprovada": {
+            "title": "Aprovada",
+            "type": "boolean"
+          },
+          "estrategias": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Estrategias",
+            "type": "array"
+          }
+        },
+        "required": [
+          "aprovada",
+          "estrategias"
+        ],
+        "title": "SinalValidado",
+        "type": "object"
+      },
       "SituacaoAtiva": {
         "properties": {
           "aponta_para": {
@@ -6492,6 +7125,47 @@
           "admin_configurado"
         ],
         "title": "StatusTelegramAdmin",
+        "type": "object"
+      },
+      "TempoRegua": {
+        "properties": {
+          "direcao": {
+            "enum": [
+              "alta",
+              "baixa",
+              "lateral",
+              "sem_dados"
+            ],
+            "title": "Direcao",
+            "type": "string"
+          },
+          "peso": {
+            "enum": [
+              "maior",
+              "menor"
+            ],
+            "title": "Peso",
+            "type": "string"
+          },
+          "tempo": {
+            "enum": [
+              "1m",
+              "5m",
+              "15m",
+              "1h",
+              "4h",
+              "1D"
+            ],
+            "title": "Tempo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tempo",
+          "direcao",
+          "peso"
+        ],
+        "title": "TempoRegua",
         "type": "object"
       },
       "TempoTendencia": {
