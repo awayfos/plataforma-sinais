@@ -1,0 +1,73 @@
+name: Selecao Meta
+
+# Pesquisa pré-registrada (docs/pesquisa/preregistro-selecao-meta.md): H-SEL (seletividade extrema) e
+# H-META (meta-rotulagem). Disparo manual. A confirmatória é recusada pelo código antes de
+# 2027-07-15. Um job por ativo grava as operações; o job final avalia a família.
+on:
+  workflow_dispatch:
+    inputs:
+      etapa:
+        description: "exploratoria, validacao ou confirmatoria"
+        default: "exploratoria"
+
+env:
+  ETAPA: ${{ inputs.etapa }}
+
+jobs:
+  ativo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        ativo: [BTCUSDT, ETHUSDT]
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - run: uv sync
+      - name: Eventos e simulação do ativo
+        env:
+          ATIVO: ${{ matrix.ativo }}
+        run: |
+          uv run python -m sinais.vantagem.selecao_exec ativo --ativo "$ATIVO" \
+            --etapa "$ETAPA" --saida "saida-$ATIVO" 2>&1 | tee "execucao-$ATIVO.log"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: selecao-${{ matrix.ativo }}
+          path: backend/saida-${{ matrix.ativo }}/
+          retention-days: 7
+
+  consolidar:
+    needs: ativo
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - run: uv sync
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: selecao-*
+          path: backend/entradas
+      - name: Relatório
+        run: |
+          uv run python -m sinais.vantagem.selecao_exec consolidar \
+            --entrada entradas/selecao-BTCUSDT entradas/selecao-ETHUSDT \
+            --etapa "$ETAPA" --saida relatorio 2>&1 | tee relatorio.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: selecao-relatorio
+          path: backend/relatorio/
+          retention-days: 30
