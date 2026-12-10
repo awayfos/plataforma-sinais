@@ -403,7 +403,7 @@ def test_falha_no_calculo_depois_de_ler_o_banco_nao_pula_a_nova_tentativa() -> N
                 raise RuntimeError("falha passageira")
             return original(simbolo, velas_, agregados, cobertura)
 
-        motor.calcular = calcular_instavel  # type: ignore[method-assign,assignment]
+        motor.calcular = calcular_instavel  # type: ignore[method-assign]
         ev = evento_candle_fechado(velas[400])
         r = await motor.processar_entradas([("1-0", ev)])
         assert (r.publicadas, r.falhas) == (0, ["1-0"])
