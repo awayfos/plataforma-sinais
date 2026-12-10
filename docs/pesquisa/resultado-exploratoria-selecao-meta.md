@@ -53,11 +53,11 @@ parece apontar para o lado errado (o inverso não é hipótese pré-registrada n
   regra pessimista, a taxa cai para 52,9% e 51,0%. Estimativa pontual ~55% é compatível com o
   tamanho de efeito pequeno já visto na Fase 6d, mas **aqui não é distinguível de zero**.
 - **Calibração fora da amostra:** o secundário é bem calibrado, porém quase sem poder de
-  discriminação: Brier 0,2498 a 0,2500 contra 0,2500 da taxa-base nas situações (0,2490 e 0,2492 na
-  proxy da Leitura, onde também ganha pouco). Por faixa de p (todas as H-META juntas), o acerto
+  discriminação: Brier 0,2498 a 0,2500 contra 0,2500 da taxa-base nas situações (0,2490 contra 0,2489 e 0,2492 contra
+  0,2494 na proxy da Leitura: nenhum ganho material). Por faixa de p (todas as H-META juntas), o acerto
   observado fica um pouco abaixo do previsto nas faixas altas (p 0,56–0,60: previsto 57,3%, observado
   53,4%; p > 0,60: previsto 62,5%, observado 56,0%, n = 141), ou seja, **há excesso de confiança nas
-  caudas**. Só ~6.900 de ~280.000 candidatos passam de p = 0,53.
+  caudas**. Só ~6.900 de ~217.000 candidatos com previsão passam de p = 0,53.
 - **Proxy da Leitura (`leit`)** ficou abaixo do equilíbrio e com n pequeno (0,4 a 3,6 operações por
   semana): o limiar escolhido na calibração quase nunca foi atingido no teste, e o que foi operado
   perdeu. Lembrete: é um proxy offline, não a Leitura de produção.
