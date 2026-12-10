@@ -1,8 +1,9 @@
 """Histórico diário da Binance (``candles_diarios``) para o 1D e o 1W do gráfico.
 
-O 1D/1W do gráfico eram derivados só de ``candles_1m``; com poucos dias de 1m guardados (demonstração:
-7 dias) só apareciam algumas barras. O coletor baixa os candles diários direto da Binance (1 requisição
-cobre 1000 dias) e o gráfico mescla com o que vem dos 1m (barra completa dos 1m ganha do diário).
+O 1D/1W do gráfico eram derivados só de ``candles_1m``; com poucos dias de 1m guardados
+(demonstração: 7 dias) só apareciam algumas barras. O coletor baixa os candles diários direto da
+Binance (1 requisição cobre 1000 dias) e o gráfico mescla com o que vem dos 1m (barra completa dos
+1m ganha do diário).
 
 Revision ID: 0012
 Revises: 0011

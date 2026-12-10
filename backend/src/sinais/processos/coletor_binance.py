@@ -85,8 +85,8 @@ class Coletor:
             await self._sincronizar_diarios(simbolo, referencia)
 
     async def _sincronizar_diarios(self, simbolo: str, referencia: int) -> None:
-        """Histórico diário (só dias encerrados, 00:00 UTC) direto da Binance: o 1D/1W do gráfico não
-        dependem de quantos dias de 1m foram baixados. Retoma do último dia gravado."""
+        """Histórico diário (só dias encerrados, 00:00 UTC) direto da Binance: o 1D/1W do gráfico
+        não dependem de quantos dias de 1m foram baixados. Retoma do último dia gravado."""
         if self._historico_1d_ms <= 0:
             return
         dia = IntervaloColeta.D1

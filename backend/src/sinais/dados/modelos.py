@@ -14,7 +14,7 @@ class IntervaloColeta(StrEnum):
 
     S1 = "1s"
     M1 = "1m"
-    #: Só histórico: candles diários da Binance para o 1D/1W ir além dos 1m guardados (não é coletado ao vivo).
+    #: Só histórico: diários da Binance (1D/1W além dos 1m guardados); não é coletado ao vivo.
     D1 = "1d"
 
     @property

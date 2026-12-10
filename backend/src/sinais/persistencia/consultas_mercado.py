@@ -104,8 +104,8 @@ def mesclar_diarios(
 ) -> list[VelaGrafico]:
     """1D/1W: junta as barras vindas dos 1m com o histórico diário da Binance (``candles_diarios``).
 
-    Barra completa dos 1m ganha do diário (é a mesma conta, só mais recente); barra parcial dos 1m (início
-    da série, lacuna) cede ao diário completo. Em 1W, o histórico diário vira semanas completas (7 dias).
+    Barra completa dos 1m ganha do diário (mesma conta, só mais recente); barra parcial dos 1m
+    (início da série, lacuna) cede ao diário completo. Em 1W, o diário vira semanas de 7 dias.
     Devolve em ordem crescente, sem repetição, com abertura ``< ate``, no máximo ``limite``.
     """
     if tg not in (TempoGrafico.D1, TempoGrafico.W1) or not diarios:
@@ -192,7 +192,7 @@ class ConsultasMercadoPg:  # pragma: no cover - testado na integração
                 )
             )
         if ultima is None:
-            # Sem nenhum 1m antes de `ate` (página além do início dos 1m): o histórico diário continua.
+            # Sem 1m antes de `ate` (página além do início dos 1m): o histórico diário continua.
             return await self._so_diarios(simbolo, tg, ate, limite, agora) if diario else []
         fim = abertura_candle(de_datetime(ultima), tg) + tg.duracao_ms
         inicio = max(0, fim - limite * tg.duracao_ms)
@@ -250,7 +250,7 @@ class ConsultasMercadoPg:  # pragma: no cover - testado na integração
     async def _diarios(
         self, simbolo: str, tg: TempoGrafico, ate: InstanteMs, limite: int, agora: InstanteMs
     ) -> list[Candle]:
-        """Os candles diários mais recentes antes de `ate` (e só dias encerrados), em ordem crescente."""
+        """Candles diários mais recentes antes de `ate` (só dias encerrados), em ordem crescente."""
         from sqlalchemy import select
 
         from sinais.persistencia.repositorio_pg import _candle

@@ -41,10 +41,10 @@ PERIODOS_CAMADAS = 300
 
 
 def periodos_camadas(tg: TempoGrafico) -> int:
-    """Períodos usados nas camadas de ``tg``: a mesma janela de tempo que a análise de 1m (``JANELA_AO_VIVO_1M``).
+    """Períodos usados nas camadas de ``tg``: a mesma janela de tempo que a análise de 1m.
 
-    Com 300 períodos fixos, o 15m olhava só ~3 dias (contra ~12 do 1m) e quase nunca juntava os 2 toques
-    mínimos de uma zona; os tempos maiores mantêm o piso de 300 e nenhum passa do limite da API.
+    Com 300 períodos fixos, o 15m olhava só ~3 dias (contra ~12 do 1m) e quase nunca juntava os 2
+    toques mínimos de uma zona; os maiores mantêm o piso de 300 e nenhum passa do limite da API.
     """
     minutos = max(1, tg.duracao_ms // 60_000)
     return max(PERIODOS_CAMADAS, min(LIMITE_CANDLES, JANELA_AO_VIVO_1M // minutos))

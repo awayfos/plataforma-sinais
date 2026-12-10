@@ -88,7 +88,8 @@ def test_janela_das_camadas_cobre_o_mesmo_tempo_que_o_1m() -> None:
 
 def test_janela_longa_acha_zonas_que_a_curta_nao_ve() -> None:
     m15 = 900_000
-    faixa = [100 + 4 * math.sin(2 * math.pi * j / 10) for j in range(900)]  # lateral: níveis tocados várias vezes
+    # lateral: os níveis são tocados muitas vezes
+    faixa = [100 + 4 * math.sin(2 * math.pi * j / 10) for j in range(900)]
     subida = [faixa[-1] + 0.8 * j + 4 * math.sin(2 * math.pi * j / 10) for j in range(1, 301)]
     todas = velas_de(faixa + subida, m15)
     agora = todas[-1].abertura + m15
