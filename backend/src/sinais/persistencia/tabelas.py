@@ -40,6 +40,8 @@ def _tabela_candles(nome: str) -> Table:
 
 candles_1m = _tabela_candles("candles_1m")
 candles_1s = _tabela_candles("candles_1s")
+# Histórico diário baixado direto da Binance (o 1D/1W vão além dos 1m guardados); o gráfico mescla com candles_1d.
+candles_diarios = _tabela_candles("candles_diarios")
 
 eventos_qualidade = Table(
     "eventos_qualidade",

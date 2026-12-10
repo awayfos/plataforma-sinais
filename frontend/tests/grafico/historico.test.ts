@@ -53,3 +53,21 @@ describe("histórico infinito (B6)", () => {
     expect(c.geracao).not.toBe(g);
   });
 });
+
+describe("1D: junção de páginas de histórico", () => {
+  const D = 86_400_000;
+  const dia = (n: number) => ({ t: n * D, o: "1", h: "2", l: "0.5", c: "1.5", v: "10" });
+
+  it("página fora de ordem e com a barra de emenda repetida entra uma vez, em ordem", () => {
+    const atuais = [dia(10), dia(11)];
+    const antigas = [dia(9), dia(7), dia(10), dia(8), dia(8)];
+    const { lista, inseridas } = prefixar(atuais, antigas);
+    expect(inseridas).toBe(3);
+    expect(lista.map((k) => k.t / D)).toEqual([7, 8, 9, 10, 11]);
+  });
+
+  it("a barra diária em formação (mesmo t da última) nunca vira barra antiga nem duplica", () => {
+    const atuais = [dia(10), dia(11)];
+    expect(prefixar(atuais, [dia(11), dia(12)]).lista).toBe(atuais);
+  });
+});

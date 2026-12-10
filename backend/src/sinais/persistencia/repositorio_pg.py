@@ -13,11 +13,12 @@ from sinais.core.tempo import InstanteMs, de_datetime, para_datetime
 from sinais.dados.modelos import Candle, IntervaloColeta
 from sinais.dados.qualidade import Lacuna
 from sinais.persistencia.repositorio import EventoQualidade
-from sinais.persistencia.tabelas import candles_1m, candles_1s, eventos_qualidade
+from sinais.persistencia.tabelas import candles_1m, candles_1s, candles_diarios, eventos_qualidade
 
 _TABELAS: dict[int, Table] = {
     IntervaloColeta.M1.duracao_ms: candles_1m,
     IntervaloColeta.S1.duracao_ms: candles_1s,
+    IntervaloColeta.D1.duracao_ms: candles_diarios,
 }
 _LOTE = 1000
 _CAMPOS = (
