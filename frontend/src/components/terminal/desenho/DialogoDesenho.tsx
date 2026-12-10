@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Desenho, EstiloLinha } from "@/lib/api/tipos";
-import { MAX_TEXTO, estiloEfetivo, nomeFerramenta } from "@/lib/grafico/desenhos";
+import { MAX_TEXTO, estiloEfetivo, limitarTexto, nomeFerramenta, textoFinal } from "@/lib/grafico/desenhos";
 import { ESPESSURAS, PALETA, aceitaExtensao, aceitaLinha } from "./paleta";
 
 const COR_HEX = /^#[0-9a-f]{6}$/i;
@@ -22,7 +22,7 @@ export function DialogoDesenho({ d, aoSalvar, aoFechar }: { d: Desenho; aoSalvar
   const salvar = () => {
     const estilo = { ...d.estilo, cor: COR_HEX.test(cor) ? cor.toLowerCase() : e0.cor, espessura, linha, estenderEsq: esq, estenderDir: dir };
     const base = { ...d, estilo } as Desenho;
-    aoSalvar(base.tipo === "texto" ? { ...base, texto: texto.slice(0, MAX_TEXTO) || "Texto" } : base);
+    aoSalvar(base.tipo === "texto" ? { ...base, texto: textoFinal(texto, d.tipo === "texto" ? d.texto : "") } : base);
     aoFechar();
   };
 
@@ -42,7 +42,11 @@ export function DialogoDesenho({ d, aoSalvar, aoFechar }: { d: Desenho; aoSalvar
           {d.tipo === "texto" && (
             <label className="flex flex-col text-[11px] text-suave">
               Texto
-              <input ref={primeiro} aria-label="Texto" maxLength={MAX_TEXTO} value={texto} onChange={(ev) => setTexto(ev.target.value)} className="rounded border border-borda bg-painel-2 px-2 py-1 text-[12px] text-texto" />
+              <input ref={primeiro} aria-label="Texto" value={texto} onChange={(ev) => setTexto(limitarTexto(ev.target.value))} className="rounded border border-borda bg-painel-2 px-2 py-1 text-[12px] text-texto" />
+              <span data-testid="contador-texto" className="mt-0.5 self-end text-apagado">
+                {Array.from(texto).length}/{MAX_TEXTO}
+                {Array.from(texto).length >= MAX_TEXTO ? " (limite)" : ""}
+              </span>
             </label>
           )}
           <fieldset className="flex flex-col gap-1">
