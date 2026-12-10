@@ -49,6 +49,7 @@ def periodos_camadas(tg: TempoGrafico) -> int:
     minutos = max(1, tg.duracao_ms // 60_000)
     return max(PERIODOS_CAMADAS, min(LIMITE_CANDLES, JANELA_AO_VIVO_1M // minutos))
 
+
 Simbolo = Annotated[str, Query(min_length=1, max_length=32)]
 
 
