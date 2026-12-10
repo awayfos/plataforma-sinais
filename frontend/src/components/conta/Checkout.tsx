@@ -91,6 +91,8 @@ function Pix({ pagamento, aoMudar }: { pagamento: Pagamento; aoMudar: (p: Pagame
 export function Checkout({ planoId }: { planoId: number }) {
   const conta = useConta(`/checkout/${planoId}`);
   const planos = useDados("planos", (s) => negocio.planos(s));
+  // Se a config falhar, segue como se os pagamentos estivessem ligados: o servidor continua sendo a palavra final.
+  const config = useDados("config:checkout", (s) => negocio.config(s));
   const [pagamento, setPagamento] = useState<Pagamento | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [gerando, setGerando] = useState(false);
@@ -150,6 +152,12 @@ export function Checkout({ planoId }: { planoId: number }) {
     );
   } else if (pagamento && pagamento.status === "pendente") {
     corpo = <Pix pagamento={pagamento} aoMudar={setPagamento} />;
+  } else if (config.dados && !config.dados.pagamentos) {
+    corpo = (
+      <p role="status" className="text-sm text-suave">
+        Pagamentos indisponíveis no momento. Fale com o suporte para assinar ou renovar.
+      </p>
+    );
   } else {
     corpo = (
       <div>

@@ -71,4 +71,18 @@ describe("Checkout", () => {
     expect(await screen.findByText("Confirme seu e-mail para assinar")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Pagar/ })).toBeNull();
   });
+
+  it("com pagamentos desligados no servidor não oferece o botão de pagar", async () => {
+    simularFetch((c) => {
+      const p = caminho(c.url);
+      if (p === "/api/eu") return { corpo: USUARIO };
+      if (p === "/api/cadastro/situacao") return { corpo: { email_verificado: true } };
+      if (p === "/api/publico/planos") return { corpo: [PLANO] };
+      if (p === "/api/publico/config") return { corpo: { cadastro: true, pagamentos: false, pagamentos_teste: false } };
+      return undefined;
+    });
+    render(<Checkout planoId={3} />);
+    expect(await screen.findByText(/Pagamentos indisponíveis no momento/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Pagar/ })).toBeNull();
+  });
 });
