@@ -26,6 +26,7 @@ from typing import Any
 import pandas as pd
 
 from sinais.analise.camadas import montar_camadas
+from sinais.analise.condicao import derivar_condicao
 from sinais.analise.consolidacao import ConsolidacaoDet, detectar_consolidacao
 from sinais.analise.leitura import faixa_de, fase_price_action, ler
 from sinais.analise.mtf import ContextoMaiorDet, ViesTempo, alinhamento_de, contexto_maior
@@ -214,7 +215,11 @@ def montar_analise(
     )
     sem_dados = [rotulo for rotulo, col in _TENDENCIAS if not math.isfinite(campo(col))]
     resumida = analise.model_copy(update={"resumo": montar_resumo(analise, sem_dados)})
-    return resumida.model_copy(update={"leitura": ler(resumida)})
+    leitura = ler(resumida)
+    leitura = leitura.model_copy(
+        update={"condicao": derivar_condicao(resumida, leitura, casas_preco)}
+    )
+    return resumida.model_copy(update={"leitura": leitura})
 
 
 # --------------------------------------------- contexto maior, pullback e consolidação (API)

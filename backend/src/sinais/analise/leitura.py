@@ -43,7 +43,7 @@ from sinais.analise.mtf import alinhamento_de
 from sinais.api.esquemas import FaixaConsolidacao, Leitura
 
 if TYPE_CHECKING:
-    from sinais.api.esquemas import Analise, PriceAction, Regioes
+    from sinais.api.esquemas import Analise, PriceAction, PullbackAnalise, Regioes
 
 AVISO = "Leitura descritiva — não é sinal"
 
@@ -62,6 +62,8 @@ ADX_FORTE, ADX_FRACO = 25.0, 20.0
 RSI_ALTO, RSI_BAIXO = 70.0, 30.0
 PRESSAO_MINIMA = 0.1
 FRESCO_MIN, VENCIDO_MIN = 15, 120
+NIVEIS_FIBONACCI = (0.236, 0.382, 0.5, 0.618, 0.786)  # os mesmos de ``analise.pullback``
+FIB_PERTO = 0.05  # "perto" de um nível de Fibonacci: a menos de 5 pontos percentuais de recuo
 
 _EVENTO_TEXTO = {
     "BOS_ALTA": ("BOS de alta", 1),
@@ -336,6 +338,21 @@ def ler(a: Analise) -> Leitura:
     )
 
 
+def descricao_recuo(pb: PullbackAnalise) -> str:
+    """Recuo medido em palavras. Só diz "perto de" um nível de Fibonacci quando está mesmo perto
+    (a menos de ``FIB_PERTO``); recuo raso, entre níveis ou fundo é dito como tal."""
+    pct = _decimal(pb.retracao * 100, 0)
+    if abs(pb.fib_distancia) <= FIB_PERTO:
+        return f"recuo perto de {_fmt(pb.fib_proxima * 100)}% de Fibonacci"
+    if pb.retracao < NIVEIS_FIBONACCI[0]:
+        return f"recuo raso ({pct}%), abaixo de {_fmt(NIVEIS_FIBONACCI[0] * 100)}%"
+    if pb.retracao > NIVEIS_FIBONACCI[-1]:
+        return f"recuo fundo ({pct}%), acima de {_fmt(NIVEIS_FIBONACCI[-1] * 100)}%"
+    abaixo = max(f for f in NIVEIS_FIBONACCI if f <= pb.retracao)
+    acima = min(f for f in NIVEIS_FIBONACCI if f > pb.retracao)
+    return f"recuo de {pct}%, entre {_fmt(abaixo * 100)}% e {_fmt(acima * 100)}%"
+
+
 def _nota_pullback(a: Analise, d: int) -> tuple[bool, str] | None:
     """Frase descritiva do pullback mais relevante (15m, depois 5m, depois 1m): (a favor?, texto).
     Sem probabilidade: só o recuo medido, o nível de Fibonacci mais perto e o estado."""
@@ -344,10 +361,7 @@ def _nota_pullback(a: Analise, d: int) -> tuple[bool, str] | None:
             if pb.tempo != tempo or pb.estado not in ("em_pullback", "gatilho"):
                 continue
             lado = 1 if pb.direcao == "alta" else -1
-            texto = (
-                f"{pb.rotulo[0].upper()}{pb.rotulo[1:]} no {pb.tempo}: recuo perto de "
-                f"{_fmt(pb.fib_proxima * 100)}% de Fibonacci"
-            )
+            texto = f"{pb.rotulo[0].upper()}{pb.rotulo[1:]} no {pb.tempo}: {descricao_recuo(pb)}"
             if pb.estado == "gatilho":
                 texto += "; retomada do impulso acabou de romper a microestrutura"
             else:

@@ -63,7 +63,7 @@ describe("camadas do gráfico por tempo gráfico", () => {
 
   it("em 1m usa as camadas da análise e não chama /api/camadas", async () => {
     montar("1m");
-    await screen.findByText(analiseTeste.resumo[0]!);
+    await screen.findByTestId("cartao-condicao");
     await vi.waitFor(() => expect(propsGrafico.camadas).toEqual(camadas1m));
     expect(pedidosCamadas()).toHaveLength(0);
   });

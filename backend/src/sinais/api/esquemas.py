@@ -172,6 +172,98 @@ class PriceAction(_Saida):
     fase: str | None = None
 
 
+class FaixaPreco(_Saida):
+    """Preço dentro da faixa suporte–resistência, em % da largura da barra (0 a 100). Só geometria
+    de exibição: a barra tem uma folga em volta dos níveis e se estende para conter o preço."""
+
+    suporte: float | None
+    resistencia: float | None
+    suporte_toques: int | None
+    resistencia_toques: int | None
+    preco_pct: float
+    suporte_pct: float | None
+    resistencia_pct: float | None
+    situacao: Literal["dentro", "acima", "abaixo", "sem_regioes"]
+
+
+class TempoRegua(_Saida):
+    tempo: Literal["1m", "5m", "15m", "1h", "4h", "1D"]
+    direcao: Literal["alta", "baixa", "lateral", "sem_dados"]
+    peso: Literal["maior", "menor"]  # 4h e 1D são o contexto maior: pesam mais na leitura
+
+
+class ItemChecklist(_Saida):
+    id: Literal["contexto_maior", "tendencia_15m", "rompimento", "volume", "cinco_alinhado"]
+    rotulo: str
+    # True = ✓; False = ✗; None = "sem dados" (nunca vira ✓ nem ✗ inventado).
+    ok: bool | None
+
+
+class ExpiracaoCondicao(_Saida):
+    faixa: str  # "5–15 min"
+    estado: Literal["condicao_de_alta", "condicao_de_baixa", "esperar", "sem_condicao"]
+    texto: str
+
+
+class DetalhesLeitura(_Saida):
+    regioes: str
+    estrutura: str
+    volume_fluxo: str
+    pullback: str
+
+
+class NivelReferencia(_Saida):
+    """Nível de estrutura (região, caixa, BOS, Fibonacci do pullback) arredondado ao tick do ativo.
+    Descritivo: não é sinal nem garantia. Faixa de preços quando ``ate`` não é null."""
+
+    papel: Literal["zona", "confirmacao", "invalidacao", "acima", "abaixo"]
+    rotulo: str
+    de: float
+    ate: float | None = None
+    origem: str
+    texto: str
+    distancia: float  # do preço atual à borda mais próxima, em preço
+    distancia_atr: float | None  # em ATR(1m); null sem ATR
+    toques: int | None = None
+    # Minutos desde o BOS/CHoCH que rompeu este nível; null quando a API não tem o instante do
+    # último toque (regiões e Fibonacci): o painel mostra "sem dados".
+    rompido_ha_min: int | None = None
+
+
+class NiveisReferencia(_Saida):
+    itens: list[NivelReferencia]  # nível ausente é omitido, nunca inventado
+    sem_dados: bool  # True = nenhum nível disponível
+    aviso: str  # "Níveis de estrutura — não são sinal nem garantia"
+
+
+class Condicao(_Saida):
+    """Semáforo de condição (``sinais.analise.condicao``). Descritivo: não é sinal, não traz
+    probabilidade nem taxa de acerto. ESPERAR é um resultado válido."""
+
+    estado: Literal["condicao_de_alta", "condicao_de_baixa", "esperar", "sem_condicao"]
+    rotulo: str  # "CONDIÇÃO DE ALTA" | "CONDIÇÃO DE BAIXA" | "ESPERAR" | "SEM CONDIÇÃO"
+    subtitulo: str
+    motivo: str  # uma linha
+    o_que_esperar: str
+    faixa_preco: FaixaPreco | None  # null = sem dados de regiões
+    regua: list[TempoRegua]
+    expiracao: ExpiracaoCondicao
+    checklist: list[ItemChecklist]
+    falta: list[str]  # rótulos dos itens que não estão ✓ (vazio = nada falta)
+    niveis: NiveisReferencia
+    nota: str
+    detalhes: DetalhesLeitura
+    aviso: str
+
+
+class SinalValidado(_Saida):
+    """Estado real de aprovação das estratégias (registro de modelos), preenchido por
+    ``GET /api/analise``. ``aprovada = false`` até existir um campeão aprovado."""
+
+    aprovada: bool
+    estrategias: list[str]
+
+
 class Leitura(_Saida):
     """Síntese descritiva da ``Analise`` (``sinais.analise.leitura``). Não é sinal nem
     probabilidade: o nível de confiança mede só a concordância dos sinais da própria leitura."""
@@ -191,6 +283,8 @@ class Leitura(_Saida):
     alinhamento: Literal["a_favor", "contra", "neutro"] | None = None
     # True quando a leitura aponta contra o 4h/1D: a pontuação foi reduzida (peso menor).
     contra_tendencia_maior: bool = False
+    # Semáforo de condição (``analise.condicao``); null só em análises antigas em cache.
+    condicao: Condicao | None = None
 
 
 class PivoCamada(_Saida):
@@ -311,6 +405,8 @@ class Analise(_Saida):
     resumo: list[str]
     camadas: Camadas | None = None
     leitura: Leitura | None = None
+    # Aprovação real das estratégias; preenchido por GET /api/analise (null = sem dados).
+    sinal_validado: SinalValidado | None = None
     contexto_maior: ContextoMaior | None = None
     pullbacks: list[PullbackAnalise] = Field(default_factory=list)
 

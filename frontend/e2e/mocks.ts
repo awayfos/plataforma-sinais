@@ -68,6 +68,64 @@ export function camadasTeste(n = 120) {
   };
 }
 
+/** SIMULAÇÃO: semáforo de condição (a API real calcula no backend). */
+export const leituraTeste = {
+  vies: "neutro",
+  forca: "fraco",
+  contexto: "lateral",
+  pontuacao: 0.05,
+  pontos_a_favor: ["Tendência de alta em 1m e 5m (teste)"],
+  pontos_contra: ["Tendência de baixa em 1h (teste)"],
+  o_que_esperar: "Sinais em conflito: aguardar alinhamento entre os tempos gráficos",
+  nivel_de_confianca_da_leitura: "baixa",
+  sinais_concordantes: 1,
+  sinais_considerados: 2,
+  aviso: "Leitura descritiva — não é sinal",
+  alinhamento: null,
+  contra_tendencia_maior: false,
+  condicao: {
+    estado: "esperar",
+    rotulo: "ESPERAR",
+    subtitulo: "Sem direção clara — melhor esperar",
+    motivo: "Sem direção clara nos tempos gráficos (teste).",
+    o_que_esperar: "Rompimento de 43.400,00 com volume — ou perda de 43.010,00 com volume",
+    faixa_preco: { suporte: 43_010, resistencia: 43_400, suporte_toques: 2, resistencia_toques: 5, preco_pct: 50, suporte_pct: 20, resistencia_pct: 80, situacao: "dentro" },
+    regua: [
+      { tempo: "1m", direcao: "alta", peso: "menor" },
+      { tempo: "5m", direcao: "alta", peso: "menor" },
+      { tempo: "15m", direcao: "lateral", peso: "menor" },
+      { tempo: "1h", direcao: "baixa", peso: "menor" },
+      { tempo: "4h", direcao: "sem_dados", peso: "maior" },
+      { tempo: "1D", direcao: "sem_dados", peso: "maior" },
+    ],
+    expiracao: { faixa: "5–15 min", estado: "esperar", texto: "ESPERAR" },
+    checklist: [
+      { id: "contexto_maior", rotulo: "4h/1D com direção", ok: null },
+      { id: "tendencia_15m", rotulo: "Tendência 15m", ok: false },
+      { id: "rompimento", rotulo: "Rompimento confirmado", ok: false },
+      { id: "volume", rotulo: "Volume", ok: true },
+      { id: "cinco_alinhado", rotulo: "5m alinhado ao 15m", ok: false },
+    ],
+    falta: ["4h/1D com direção (sem dados)", "Tendência 15m", "Rompimento confirmado", "5m alinhado ao 15m"],
+    niveis: {
+      itens: [
+        { papel: "acima", rotulo: "Acima", de: 43_400, ate: null, origem: "resistência", texto: "acima de 43.400,00: condição de alta", distancia: 279.5, distancia_atr: 7.26, toques: 5, rompido_ha_min: null },
+        { papel: "abaixo", rotulo: "Abaixo", de: 43_010, ate: null, origem: "suporte", texto: "abaixo de 43.010,00: condição de baixa", distancia: 110.5, distancia_atr: 2.87, toques: 2, rompido_ha_min: null },
+      ],
+      sem_dados: false,
+      aviso: "Níveis de estrutura — não são sinal nem garantia",
+    },
+    nota: "Esperar agora é uma boa decisão: sem direção clara, ficar de fora também é uma escolha válida.",
+    detalhes: {
+      regioes: "regiões — resistência 43.400,00 (5 toques); suporte 43.010,00 (2 toques).",
+      estrutura: "BOS de alta.",
+      volume_fluxo: "agressão compradora predominante; volume acima da média.",
+      pullback: "sem pullback em andamento.",
+    },
+    aviso: "Leitura descritiva — não é sinal",
+  },
+};
+
 export const analiseTeste = {
   simbolo: "BTCUSDT",
   t: Date.now() - 60_000,
@@ -84,6 +142,8 @@ export const analiseTeste = {
   price_action: { impulso: 0.7, desaceleracao: 0.2, lateral: false },
   resumo: ["Tendência de alta em 1m e 5m (teste)", "Preço a 0,4 ATR de uma resistência tocada 5 vezes (teste)"],
   camadas: camadasTeste(),
+  leitura: leituraTeste,
+  sinal_validado: { aprovada: false, estrategias: [] },
 };
 
 export const usuariosAdmin = [

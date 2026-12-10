@@ -5,7 +5,7 @@ export type TemaHud = "escuro" | "claro";
 export type AbaDoca = "mente" | "livro" | "negocios" | "funding" | "liquidacoes" | "oi" | "longshort" | "diario" | "alertas";
 export type TipoGrafico = "velas" | "vazadas";
 export const ABAS_DOCA: readonly AbaDoca[] = ["mente", "livro", "negocios", "funding", "liquidacoes", "oi", "longshort", "diario", "alertas"];
-export const SECOES_PAINEL = ["favoritos", "ativo", "leitura", "situacao", "sinais", "analise"] as const;
+export const SECOES_PAINEL = ["favoritos", "ativo", "leitura", "situacao", "sinais", "analise", "detalhes"] as const;
 export type SecaoPainel = (typeof SECOES_PAINEL)[number];
 
 /** Estado do HUD que o usuário controla; vai dentro de `layout.hud` (salvo no servidor e no navegador). */
@@ -24,7 +24,8 @@ export interface LayoutHud {
 
 export const LAYOUT_HUD_PADRAO: LayoutHud = {
   camadas: VISIBILIDADE_PADRAO,
-  secoes: { favoritos: true, ativo: true, leitura: true, situacao: true, sinais: true, analise: true },
+  // Leitura em semáforo: Detalhes, Ativo, Favoritos e Análise completa começam recolhidos.
+  secoes: { favoritos: false, ativo: false, leitura: true, situacao: true, sinais: true, analise: false, detalhes: false },
   doca: "mente",
   docaAberta: true,
   painelDireito: true,

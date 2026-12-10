@@ -81,7 +81,7 @@ beforeEach(() => {
 const quantas = (p: string) => chamadas.filter((c) => caminho(c.url) === p).length;
 
 async function conectar() {
-  await screen.findByText(analiseTeste.resumo[0]!);
+  await screen.findByTestId("cartao-condicao");
   await vi.waitFor(() => expect(sockets.length).toBeGreaterThan(0));
   act(() => sockets[0]!.abrir());
 }
@@ -208,5 +208,28 @@ describe("Terminal: desenhos", () => {
     expect(salvos().length).toBe(antes);
     fireEvent.click(screen.getByRole("button", { name: "5m" }));
     await vi.waitFor(() => expect(salvos().length).toBe(antes + 1));
+  });
+});
+
+describe("Terminal: painel da Leitura em semáforo", () => {
+  it("cartão no topo, bloco trancado e Detalhes, Ativo e Favoritos recolhidos no fim", async () => {
+    await screen.findByTestId("cartao-condicao");
+    const cartao = screen.getByTestId("cartao-condicao");
+    expect(cartao.className).toMatch(/\bsticky\b/);
+    expect(cartao).toHaveTextContent("ESPERAR");
+    const favoritos = screen.getByRole("button", { name: /^Favoritos/ });
+    const ativo = screen.getByRole("button", { name: /^Ativo$/ });
+    const detalhes = screen.getByRole("button", { name: /^Detalhes/ });
+    for (const botao of [favoritos, ativo, detalhes]) {
+      expect(botao).toHaveAttribute("aria-expanded", "false");
+      expect(cartao.compareDocumentPosition(botao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    // Ativo e Favoritos ficam depois de Detalhes
+    expect(detalhes.compareDocumentPosition(ativo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(detalhes.compareDocumentPosition(favoritos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId("sinal-validado-texto")).toHaveTextContent("Nenhuma estratégia aprovada ainda");
+    expect(screen.getByTestId("leitura-a-favor-contagem")).toHaveTextContent("2");
+    // a lista de frases duplicada do topo saiu
+    expect(screen.queryByText(analiseTeste.resumo[0]!)).toBeNull();
   });
 });
