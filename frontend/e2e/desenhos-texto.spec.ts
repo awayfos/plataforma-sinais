@@ -23,7 +23,7 @@ test("texto: acentos, emoji, limite de 200, cancelar e salvar vazio mantém o te
     await page.getByRole("button", { name: "Objetos", exact: true }).click();
     await page.getByTestId("painel-objetos").getByRole("button", { name: /^Texto:/ }).click();
     await page.getByRole("button", { name: "Fechar objetos" }).click();
-    await page.getByRole("button", { name: "Configurações", exact: true }).click();
+    await page.getByRole("toolbar", { name: "Edição do desenho" }).getByRole("button", { name: "Configurações", exact: true }).click();
   };
   const campo = dialogo.getByLabel("Texto", { exact: true });
   await expect(campo).toBeFocused();
