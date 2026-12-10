@@ -16,7 +16,7 @@ test("QA desenhos: cada ferramenta por clique e arraste, Esc, desfazer, recarga"
   const area = (await page.getByRole("img", { name: /Gráfico de candles/ }).boundingBox())!;
   const nav = page.getByRole("navigation", { name: "Ferramentas de desenho" });
   const objetos = async () => {
-    const b = page.getByRole("button", { name: "Objetos" });
+    const b = page.getByRole("button", { name: "Objetos", exact: true });
     if ((await b.getAttribute("aria-pressed")) !== "true") await b.click();
     return (await page.getByTestId("painel-objetos").locator("li").allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
   };

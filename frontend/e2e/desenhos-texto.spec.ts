@@ -18,6 +18,10 @@ test("texto: acentos, emoji, limite de 200, cancelar e salvar vazio mantém o te
   await page.getByRole("navigation", { name: "Ferramentas de desenho" }).getByRole("button", { name: "Texto", exact: true }).click();
   await page.mouse.click(area.x + area.width * 0.5, area.y + area.height * 0.4);
   const dialogo = page.getByRole("dialog");
+  const sobreTexto = async () => {
+    const [x1, y1, x2, y2] = (await grafico.getAttribute("data-caixa-sel"))!.split(",").map(Number) as [number, number, number, number];
+    return { x: area.x + x1 + 10, y: area.y + (y1 + y2) / 2 - 8 };
+  };
   const campo = dialogo.getByLabel("Texto", { exact: true });
   await expect(campo).toBeFocused();
 
@@ -29,7 +33,8 @@ test("texto: acentos, emoji, limite de 200, cancelar e salvar vazio mantém o te
   await page.getByRole("button", { name: "Fechar objetos" }).click();
 
   // Texto vazio ao salvar não apaga o conteúdo anterior; o limite é 200 caracteres.
-  await page.mouse.dblclick(area.x + area.width * 0.5 + 8, area.y + area.height * 0.4 - 6);
+  const p1 = await sobreTexto();
+  await page.mouse.dblclick(p1.x, p1.y);
   await expect(dialogo).toBeVisible();
   await campo.fill("");
   await dialogo.getByRole("button", { name: "Salvar" }).click();
@@ -37,7 +42,7 @@ test("texto: acentos, emoji, limite de 200, cancelar e salvar vazio mantém o te
   await expect(page.getByTestId("painel-objetos")).toContainText("Texto: Ação 😀");
   await page.getByRole("button", { name: "Fechar objetos" }).click();
 
-  await page.mouse.dblclick(area.x + area.width * 0.5 + 8, area.y + area.height * 0.4 - 6);
+  await page.mouse.dblclick(p1.x, p1.y);
   await campo.fill("😀".repeat(260));
   await expect(dialogo.getByTestId("contador-texto")).toContainText("200/200");
   await dialogo.getByRole("button", { name: "Cancelar" }).click();
