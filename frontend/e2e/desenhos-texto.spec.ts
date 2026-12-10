@@ -40,7 +40,8 @@ test("texto: acentos, emoji, limite de 200, vazio vira o padrão, XSS inerte", a
   await page.getByRole("button", { name: "Objetos", exact: true }).click();
   const painel = page.getByTestId("painel-objetos");
   await expect(painel).toContainText("Texto: Ação 😀 <img src=x onerror=alert(1)>");
-  await expect(painel.getByRole("button", { name: "Texto: Texto", exact: true })).toBeVisible();
+  // Em branco e Cancelar mantêm o texto padrão (nunca uma anotação vazia nem o texto colado de 260 emojis).
+  await expect(painel.getByRole("button", { name: "Texto: Texto", exact: true })).toHaveCount(2);
   await expect(painel.locator("img")).toHaveCount(0);
   expect(erros).toEqual([]);
 });
