@@ -393,11 +393,11 @@ def pontuacao(df_1m: pd.DataFrame, tf: str, ctx: Contextos | None = None) -> pd.
         p_ = np.where(ok, ev["direcao"].to_numpy(dtype="float64")[np.clip(i, 0, None)], 0.0)
     adx = c(m15, "ind_adx")
     g_ = 0.5 + 0.5 * np.clip(adx / ADX_REFERENCIA, 0.0, 1.0)
-    bruto = (
-        PESOS["T"] * t_ + PESOS["E"] * e_ + PESOS["M"] * m_ + PESOS["F"] * f_ + PESOS["P"] * p_
-    )
-    valido = np.isfinite(c(h1, "ind_ema50_dist")) & np.isfinite(adx) & np.isfinite(
-        c(m5, "ind_ema50_dist")
+    bruto = PESOS["T"] * t_ + PESOS["E"] * e_ + PESOS["M"] * m_ + PESOS["F"] * f_ + PESOS["P"] * p_
+    valido = (
+        np.isfinite(c(h1, "ind_ema50_dist"))
+        & np.isfinite(adx)
+        & np.isfinite(c(m5, "ind_ema50_dist"))
     )
     s = np.where(valido, bruto * g_, np.nan)
     saida = pd.DataFrame(
@@ -657,8 +657,12 @@ def rodar_meta(
                 ops_saida.append(
                     _saida(todas[escolhido], ativo, "META", config, tf, mes, p_all[escolhido])
                 )
-    prev = pd.concat(previsoes, ignore_index=True) if previsoes else pd.DataFrame(
-        columns=["ativo", "config", "mes", "decisao", "direcao", "p", "y", "limiar"]
+    prev = (
+        pd.concat(previsoes, ignore_index=True)
+        if previsoes
+        else pd.DataFrame(
+            columns=["ativo", "config", "mes", "decisao", "direcao", "p", "y", "limiar"]
+        )
     )
     return _juntar(ops_saida), prev
 
@@ -679,9 +683,7 @@ def resultado_pessimista(ops: pd.DataFrame) -> pd.Series:
 
 
 # ------------------------------------------------------------------ inferência e decisão
-def bootstrap_blocos(
-    w: np.ndarray, n: np.ndarray, rng: np.random.Generator
-) -> dict[str, float]:
+def bootstrap_blocos(w: np.ndarray, n: np.ndarray, rng: np.random.Generator) -> dict[str, float]:
     """Bootstrap por blocos circulares de ``BLOCO_DIAS`` dias corridos (``w``: vitórias e ``n``:
     operações decididas por dia, com zeros nos dias sem operação). Taxa = Σw/Σn; IC percentil 95%
     e p unilateral (H0: taxa ≤ equilíbrio) com a distribuição centrada no equilíbrio."""
@@ -719,9 +721,7 @@ def _por_dia(
     return w[:dias], n[:dias]
 
 
-def avaliar_familia(
-    ops: pd.DataFrame, dias_periodo: int, dia0: int | None = None
-) -> pd.DataFrame:
+def avaliar_familia(ops: pd.DataFrame, dias_periodo: int, dia0: int | None = None) -> pd.DataFrame:
     """Avalia a família inteira (20 testes; sem operações conta com p = 1).
 
     Para cada teste: n, dias com operação, taxa e IC por **bootstrap de blocos de dias**, o p e o
@@ -829,9 +829,7 @@ def calibracao_md(prev: pd.DataFrame) -> list[str]:
     return linhas
 
 
-def relatorio_md(
-    avaliacao: pd.DataFrame, etapa: str, extra: list[str] | None = None
-) -> str:
+def relatorio_md(avaliacao: pd.DataFrame, etapa: str, extra: list[str] | None = None) -> str:
     """Relatório honesto: mostra todos os testes e diz claramente quando nada passa."""
     aprov = avaliacao[avaliacao["aprovado"]]
     vazia = int(avaliacao["n"].sum()) == 0
@@ -858,11 +856,7 @@ def relatorio_md(
         "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for _, x in avaliacao.iterrows():
-        ic = (
-            "—"
-            if math.isnan(x["ic_inf"])
-            else f"{_pct(x['ic_inf'])}–{_pct(x['ic_sup'])}"
-        )
+        ic = "—" if math.isnan(x["ic_inf"]) else f"{_pct(x['ic_inf'])}–{_pct(x['ic_sup'])}"
         bh = "sim" if (x["bh"] and x["bh_pess"]) else "não"
         linhas.append(
             f"| {x['ativo']} | {x['config']} | {x['n']} | {x['dias']} | {x['por_semana']:.1f} "

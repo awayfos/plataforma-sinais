@@ -7,7 +7,7 @@
 - **Hash dos parâmetros:** HASH_PARAMETROS: `f8cd27f712110384de17a9d1ed67842531d04c0641a5884004d51046c868dbc7`
   (SHA-256 de `selecao_meta.parametros_congelados()`; um teste falha se o código mudar sem este
   documento mudar junto).
-- **Fontes fixadas:** SHA256_FONTES: `298120dfa8e24ddc9ea69f1f41eaeb5a063f6e72d05400987533b933499759c0`
+- **Fontes fixadas:** SHA256_FONTES: `92ad7d0e473ed5b00b6a5bf42460f26601c8e6057d374b32e39212896405f5d7`
   (SHA-256 de `vantagem/selecao_meta.py` — sem a linha do hash dos parâmetros —, `vantagem/selecao_exec.py`,
   `vantagem/pullback_mtf.py`, `analise/{pullback,consolidacao,mtf}.py`, `features/snapshot.py`,
   `situacoes/{motor,detectores,eventos,base,parametros,simulacao}.py` e `backtest/walk_forward.py`,
