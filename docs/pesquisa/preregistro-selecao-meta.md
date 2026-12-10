@@ -12,7 +12,7 @@
   `vantagem/pullback_mtf.py`, `analise/{pullback,consolidacao,mtf}.py`, `features/snapshot.py`,
   `situacoes/{motor,detectores,eventos,base,parametros,simulacao}.py` e `backtest/walk_forward.py`,
   com fim de linha LF).
-  COMMIT_CODIGO: `0000000000000000000000000000000000000000`
+  COMMIT_CODIGO: `1b7a410e334eedf49b974042334bafbea5a109ef`
   (commit que contém o código e os testes congelados; este documento é atualizado em commit
   posterior só para registrar o SHA, o que não altera as fontes fixadas). A etapa confirmatória é
   recusada pelo código (`verificar_codigo_congelado`) se as fontes mudarem sem uma emenda datada.
