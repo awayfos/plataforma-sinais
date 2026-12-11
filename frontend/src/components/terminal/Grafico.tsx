@@ -33,6 +33,7 @@ import {
   clonarDesenho,
   comAncora,
   criarDesenho,
+  tempoDoIndice,
   moverDesenho,
   type Ferramenta,
 } from "@/lib/grafico/desenhos";
@@ -464,7 +465,11 @@ export function Grafico({
     const i = Math.round(logico);
     const dur = duracaoTempo(tempoRef.current);
     // Fora das barras carregadas (à direita, no futuro): extrapola pelo período.
-    const t = i < lista.length ? lista[Math.max(0, i)]!.t : lista.at(-1)!.t + (i - lista.length + 1) * dur;
+    const t = tempoDoIndice(
+      lista.map((k) => k.t),
+      i,
+      dur,
+    );
     let valor = preco;
     const k = lista[i];
     if (k) {
