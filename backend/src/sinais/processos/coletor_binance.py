@@ -41,6 +41,7 @@ class Coletor:
         relogio: Relogio,
         historico_dias: int,
         historico_dias_1s: int,
+        historico_dias_1d: int = 0,
     ) -> None:
         self._simbolos = list(simbolos)
         self._intervalos = list(intervalos)
@@ -52,6 +53,7 @@ class Coletor:
             IntervaloColeta.M1: historico_dias * _DIA_MS,
             IntervaloColeta.S1: historico_dias_1s * _DIA_MS,
         }
+        self._historico_1d_ms = historico_dias_1d * _DIA_MS
         self._agregadores = {
             s: [AgregadorIncremental(t) for t in TEMPOS_DERIVADOS] for s in self._simbolos
         }
@@ -80,6 +82,19 @@ class Coletor:
                 nova = await self._repo.ultima_abertura(simbolo, intervalo)
                 if nova is not None:
                     self._ultimo[(simbolo, dur)] = nova
+            await self._sincronizar_diarios(simbolo, referencia)
+
+    async def _sincronizar_diarios(self, simbolo: str, referencia: int) -> None:
+        """Histórico diário (só dias encerrados, 00:00 UTC) direto da Binance: o 1D/1W do gráfico
+        não dependem de quantos dias de 1m foram baixados. Retoma do último dia gravado."""
+        if self._historico_1d_ms <= 0:
+            return
+        dia = IntervaloColeta.D1
+        fim = referencia - referencia % dia.duracao_ms
+        ultima = await self._repo.ultima_abertura(simbolo, dia)
+        inicio = ultima + dia.duracao_ms if ultima is not None else fim - self._historico_1d_ms
+        if inicio < fim:
+            await preencher(self._fonte, self._repo, simbolo, dia, inicio, fim)
 
     async def ao_reconectar(self) -> None:
         """Republica o que falhou ao publicar e preenche o que fechou sem conexão."""
@@ -214,6 +229,7 @@ async def principal() -> None:  # pragma: no cover - ligação de I/O
             relogio,
             cfg.historico_dias,
             cfg.historico_dias_1s,
+            cfg.historico_dias_1d,
         )
         _log.info("coletor.iniciando", extra={"campos": {"simbolos": simbolos}})
         await com_novas_tentativas(coletor.sincronizar)

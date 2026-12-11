@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api/endpoints";
 import type { Analise, Candle, Desenho, Sinal, TempoGrafico } from "@/lib/api/tipos";
 import { CacheLRU, useDadosEmCache } from "@/lib/grafico/cacheSeries";
-import { HistoricoDesenhos, MAX_DESENHOS_POR_ATIVO, arredondarDesenho, excedeLimite, validarDesenhos, type Ferramenta } from "@/lib/grafico/desenhos";
+import { HistoricoDesenhos, MAX_DESENHOS_POR_ATIVO, arredondarDesenho, excedeLimite, mesmaLista, validarDesenhos, type Ferramenta } from "@/lib/grafico/desenhos";
 import { casasDoTick } from "@/lib/grafico/formatoPreco";
 import { useDados } from "@/lib/useDados";
 import { useCanal, useReconexoes, useStatusTempoReal } from "@/lib/ws/ProvedorTempoReal";
@@ -243,7 +243,7 @@ export function Terminal() {
   function historicoDe(s: string): HistoricoDesenhos {
     let h = historicos.get(s);
     if (!h) historicos.set(s, (h = new HistoricoDesenhos(desenhos)));
-    if (h.lista !== desenhos && JSON.stringify(h.lista) !== JSON.stringify(desenhos)) h.reiniciar(desenhos);
+    if (h.lista !== desenhos && !mesmaLista(h.lista, desenhos)) h.reiniciar(desenhos);
     return h;
   }
   function gravarDesenhos(lista: Desenho[]) {
