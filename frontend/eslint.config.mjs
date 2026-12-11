@@ -13,5 +13,6 @@ export default defineConfig([
     "playwright-report/**",
     "playwright-report-real/**",
     "test-results/**",
+    "qa-estado/**",
   ]),
 ]);

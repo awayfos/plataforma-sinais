@@ -4,6 +4,8 @@ const porta = 3100;
 
 export default defineConfig({
   testDir: "./e2e",
+  // A suíte de QA exploratório roda só no workflow manual (playwright.qa.config.ts), contra o backend real.
+  testIgnore: "**/qa-usuario/**",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,

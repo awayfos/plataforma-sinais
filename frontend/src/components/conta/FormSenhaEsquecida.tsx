@@ -20,9 +20,12 @@ export function FormEsqueci() {
   async function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setErro(null);
+    const endereco = email.trim();
+    if (!endereco) return setErro("Informe o e-mail da conta.");
+    if (!/^\S+@\S+\.\S+$/.test(endereco)) return setErro("Esse e-mail não parece válido. Confira e tente de novo.");
     setEnviando(true);
     try {
-      setMsg((await negocio.esqueciSenha(email.trim())).mensagem);
+      setMsg((await negocio.esqueciSenha(endereco)).mensagem);
     } catch (err) {
       setErro(err instanceof ErroApi ? err.message : "Não foi possível enviar. Tente de novo.");
     } finally {
