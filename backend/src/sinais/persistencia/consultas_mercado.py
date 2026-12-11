@@ -23,6 +23,7 @@ from sinais.persistencia.memoria import RepositorioCandlesMemoria
 from sinais.persistencia.repositorio import EventoQualidade
 
 _M = 60_000
+_MIN_POR_DIA = 1440
 # Agregados contínuos (migração 0006); os demais tempos maiores que 1m são agregados na hora.
 _AGREGADOS_SQL = {
     tg: f"candles_{tg.value}"
@@ -94,6 +95,40 @@ def _somar(bloco: list[Candle], tg: TempoGrafico, abertura: InstanteMs) -> Candl
     )
 
 
+def mesclar_diarios(
+    tg: TempoGrafico,
+    agregadas: list[VelaGrafico],
+    diarios: list[Candle],
+    ate: InstanteMs,
+    limite: int,
+) -> list[VelaGrafico]:
+    """1D/1W: junta as barras vindas dos 1m com o histórico diário da Binance (``candles_diarios``).
+
+    Barra completa dos 1m ganha do diário (mesma conta, só mais recente); barra parcial dos 1m
+    (início da série, lacuna) cede ao diário completo. Em 1W, o diário vira semanas de 7 dias.
+    Devolve em ordem crescente, sem repetição, com abertura ``< ate``, no máximo ``limite``.
+    """
+    if tg not in (TempoGrafico.D1, TempoGrafico.W1) or not diarios:
+        return agregadas
+    base: dict[int, VelaGrafico] = {}
+    if tg is TempoGrafico.D1:
+        base = {c.abertura: VelaGrafico(c, _MIN_POR_DIA) for c in diarios}
+    else:
+        blocos: dict[int, list[Candle]] = {}
+        for c in diarios:
+            blocos.setdefault(abertura_candle(c.abertura, tg), []).append(c)
+        for ab, bloco in blocos.items():
+            if len(bloco) == 7:
+                bloco.sort(key=lambda c: c.abertura)
+                base[ab] = VelaGrafico(_somar(bloco, tg, ab), 7 * _MIN_POR_DIA)
+    por_abertura = dict(base)
+    for v in agregadas:
+        if v.candle.abertura not in base or not v.parcial:
+            por_abertura[v.candle.abertura] = v
+    lista = [v for _, v in sorted(por_abertura.items()) if v.candle.abertura < ate]
+    return lista[-limite:]
+
+
 class ConsultasMercadoMemoria:
     def __init__(self, repo: RepositorioCandlesMemoria) -> None:
         self._repo = repo
@@ -104,17 +139,21 @@ class ConsultasMercadoMemoria:
         # Em 1m todo candle gravado já fechou; nos maiores, só períodos com fim <= agora.
         fim_dados = ate if tg is TempoGrafico.M1 else _limite_superior(ate, tg, agora)
         anteriores = await self._repo.listar(simbolo, IntervaloColeta.M1, 0, fim_dados)
-        if not anteriores:
-            return []
-        fim = abertura_candle(anteriores[-1].abertura, tg) + tg.duracao_ms
-        inicio = max(0, fim - limite * tg.duracao_ms)
-        velas = [VelaGrafico(c, 1) for c in anteriores if c.abertura >= inicio]
-        if tg is not TempoGrafico.M1:
-            blocos: dict[int, list[Candle]] = {}
-            for v in velas:
-                blocos.setdefault(abertura_candle(v.candle.abertura, tg), []).append(v.candle)
-            velas = [VelaGrafico(_somar(b, tg, ab), len(b)) for ab, b in sorted(blocos.items())]
-        return [v for v in velas if v.candle.abertura < ate][-limite:]
+        velas: list[VelaGrafico] = []
+        if anteriores:
+            fim = abertura_candle(anteriores[-1].abertura, tg) + tg.duracao_ms
+            inicio = max(0, fim - limite * tg.duracao_ms)
+            velas = [VelaGrafico(c, 1) for c in anteriores if c.abertura >= inicio]
+            if tg is not TempoGrafico.M1:
+                blocos: dict[int, list[Candle]] = {}
+                for v in velas:
+                    blocos.setdefault(abertura_candle(v.candle.abertura, tg), []).append(v.candle)
+                velas = [VelaGrafico(_somar(b, tg, ab), len(b)) for ab, b in sorted(blocos.items())]
+        velas = [v for v in velas if v.candle.abertura < ate][-limite:]
+        if tg in (TempoGrafico.D1, TempoGrafico.W1):
+            diarios = await self._repo.listar(simbolo, IntervaloColeta.D1, 0, fim_dados)
+            return mesclar_diarios(tg, velas, diarios, ate, limite)
+        return velas
 
     async def qualidade_recentes(self, limite: int) -> list[EventoQualidade]:
         return list(reversed(self._repo.todos_eventos_qualidade()))[:limite]
@@ -144,6 +183,7 @@ class ConsultasMercadoPg:  # pragma: no cover - testado na integração
                 linhas = (await conn.execute(stmt)).all()
             return [VelaGrafico(_candle(linha, _M), 1) for linha in reversed(linhas)]
         t = candles_1m
+        diario = tg in (TempoGrafico.D1, TempoGrafico.W1)
         async with self._engine.connect() as conn:
             ultima = await conn.scalar(
                 select(func.max(t.c.abertura)).where(
@@ -152,7 +192,8 @@ class ConsultasMercadoPg:  # pragma: no cover - testado na integração
                 )
             )
         if ultima is None:
-            return []
+            # Sem 1m antes de `ate` (página além do início dos 1m): o histórico diário continua.
+            return await self._so_diarios(simbolo, tg, ate, limite, agora) if diario else []
         fim = abertura_candle(de_datetime(ultima), tg) + tg.duracao_ms
         inicio = max(0, fim - limite * tg.duracao_ms)
         colunas = (
@@ -195,11 +236,44 @@ class ConsultasMercadoPg:  # pragma: no cover - testado na integração
         }
         async with self._engine.connect() as conn:
             linhas = (await conn.execute(sql, params)).all()
-        return [
+        velas = [
             v
             for v in (VelaGrafico(_candle(x, tg.duracao_ms), x.n) for x in reversed(linhas))
             if v.candle.abertura < ate
         ]
+        if not diario:
+            return velas
+        return mesclar_diarios(
+            tg, velas, await self._diarios(simbolo, tg, ate, limite, agora), ate, limite
+        )
+
+    async def _diarios(
+        self, simbolo: str, tg: TempoGrafico, ate: InstanteMs, limite: int, agora: InstanteMs
+    ) -> list[Candle]:
+        """Candles diários mais recentes antes de `ate` (só dias encerrados), em ordem crescente."""
+        from sqlalchemy import select
+
+        from sinais.persistencia.repositorio_pg import _candle
+        from sinais.persistencia.tabelas import candles_diarios as d
+
+        corte = min(ate, abertura_candle(agora, TempoGrafico.D1))
+        n = limite * (7 if tg is TempoGrafico.W1 else 1) + 7
+        stmt = (
+            select(d)
+            .where(d.c.simbolo == simbolo, d.c.abertura < para_datetime(corte))
+            .order_by(d.c.abertura.desc())
+            .limit(n)
+        )
+        async with self._engine.connect() as conn:
+            linhas = (await conn.execute(stmt)).all()
+        return [_candle(x, TempoGrafico.D1.duracao_ms) for x in reversed(linhas)]
+
+    async def _so_diarios(
+        self, simbolo: str, tg: TempoGrafico, ate: InstanteMs, limite: int, agora: InstanteMs
+    ) -> list[VelaGrafico]:
+        return mesclar_diarios(
+            tg, [], await self._diarios(simbolo, tg, ate, limite, agora), ate, limite
+        )
 
     async def qualidade_recentes(self, limite: int) -> list[EventoQualidade]:
         from sqlalchemy import select

@@ -35,6 +35,8 @@ class Configuracao(BaseModel):
     binance_futuros_rest_url: str = "https://fapi.binance.com"
     historico_dias: int = Field(default=730, ge=1, le=3650)
     historico_dias_1s: int = Field(default=2, ge=1, le=30)
+    #: Dias de candles diários direto da Binance (1D/1W independem da profundidade do 1m).
+    historico_dias_1d: int = Field(default=730, ge=0, le=3650)
 
     @field_validator("database_url")
     @classmethod

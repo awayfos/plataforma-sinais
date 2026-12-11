@@ -14,9 +14,13 @@ class IntervaloColeta(StrEnum):
 
     S1 = "1s"
     M1 = "1m"
+    #: Só histórico: diários da Binance (1D/1W além dos 1m guardados); não é coletado ao vivo.
+    D1 = "1d"
 
     @property
     def duracao_ms(self) -> int:
+        if self is IntervaloColeta.D1:
+            return 86_400_000
         return 1000 if self is IntervaloColeta.S1 else 60_000
 
 
