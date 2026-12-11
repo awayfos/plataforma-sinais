@@ -41,6 +41,7 @@ Documento central para retomar o desenvolvimento sem perder decisões. Atualizad
 | 12 | V1.1 | Educação (cursos, progresso, modo treino) em PR: `docs/fases/fase-12-educacao.md`; demais itens não iniciados | — |
 | 13 | Produção e negócio (deploy, Pix, cadastro, site, LGPD, PWA) | Pronta em `producao-negocio` (PR aberto); vender depende do parecer jurídico | — |
 | 14b | Leitura top-down (4h/1D), pullback e consolidação | Em PR `leitura-mtf-pullback`: contexto 4h/1D, `alinhamento` na Leitura, detectores causais de pullback e consolidação (descritivos). Pesquisa pré-registrada em `docs/pesquisa/preregistro-pullback-mtf.md`; **nada validado, nenhum sinal** | — |
+| 14c | Seletividade extrema (H-SEL) e meta-rotulagem (H-META) | Em PR `pesquisa-seletividade`: pesquisa pré-registrada (`docs/pesquisa/preregistro-selecao-meta.md`), robustez a desvio da corretora (quase-empates como derrota), confirmatória bloqueada até 2027-07-15; **nada validado, nenhum sinal** | — |
 
 ## Decisões registradas
 
