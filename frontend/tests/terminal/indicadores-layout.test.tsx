@@ -62,7 +62,7 @@ beforeEach(() => {
 describe("Terminal: indicadores padrão 15m e migração", () => {
   it("usuário novo recebe o perfil 15m, sem gravar nada só por abrir", async () => {
     montar({});
-    await screen.findByText(analiseTeste.resumo[0]!);
+    await screen.findByTestId("cartao-condicao");
     expect(tipos()).toEqual(["ema", "ema", "vwap", "rsi", "bollinger"]);
     expect((propsGrafico.instancias as { oculto?: boolean }[])[4]!.oculto).toBe(true);
     expect(gravacoes()).toHaveLength(0);
@@ -70,14 +70,14 @@ describe("Terminal: indicadores padrão 15m e migração", () => {
 
   it("não sobrescreve o layout salvo do usuário", async () => {
     montar({ instanciasIndicadores: [{ id: "a", tipo: "sma", entradas: { periodo: 50 } }], indicadoresMigrados: true });
-    await screen.findByText(analiseTeste.resumo[0]!);
+    await screen.findByTestId("cartao-condicao");
     expect(tipos()).toEqual(["sma"]);
     expect(gravacoes()).toHaveLength(0);
   });
 
   it("lista vazia salva de propósito continua vazia", async () => {
     montar({ instanciasIndicadores: [], indicadoresMigrados: true });
-    await screen.findByText(analiseTeste.resumo[0]!);
+    await screen.findByTestId("cartao-condicao");
     expect(tipos()).toEqual([]);
   });
 
@@ -95,7 +95,7 @@ describe("Terminal: indicadores padrão 15m e migração", () => {
 
   it("interruptores legados salvos viram instâncias e, ao mudar, saem do layout", async () => {
     montar({ indicadores: { ema: false, bollinger: true, vwap: true, rsi: false, macd: false }, configIndicadores: { bbPeriodo: 30 } });
-    await screen.findByText(analiseTeste.resumo[0]!);
+    await screen.findByTestId("cartao-condicao");
     expect(tipos()).toEqual(["bollinger", "vwap"]);
     expect((propsGrafico.instancias as { entradas: Record<string, number> }[])[0]!.entradas.periodo).toBe(30);
     act(() => (propsGrafico.aoMudarInstancias as (l: unknown) => void)([]));

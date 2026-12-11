@@ -166,7 +166,37 @@ def test_mercado_ativos_candles_analise_sinais() -> None:
     assert r.status_code == 404 and erro_de(r)["codigo"] == "analise_indisponivel"
     analise = montar_analise("BTCUSDT", linha(), "50000.10")
     asyncio.run(app.analises.salvar("BTCUSDT", analise.model_dump_json()))
-    assert c.get("/api/analise?simbolo=BTCUSDT").json() == json.loads(analise.model_dump_json())
+    corpo_analise = c.get("/api/analise?simbolo=BTCUSDT").json()
+    esperado = json.loads(analise.model_dump_json())
+    esperado["sinal_validado"] = {"aprovada": False, "estrategias": []}
+    assert corpo_analise == esperado
+    assert corpo_analise["leitura"]["condicao"]["estado"] in {
+        "condicao_de_alta",
+        "condicao_de_baixa",
+        "esperar",
+        "sem_condicao",
+    }
+
+
+def test_analise_traz_o_estado_real_de_aprovacao_das_estrategias() -> None:
+    app = preparar(recursos=SO_BTC)
+    c = app.cliente()
+    entrar(c, "ana@exemplo.com", SENHA)
+    analise = montar_analise("BTCUSDT", linha(), "50000.10")
+    asyncio.run(app.analises.salvar("BTCUSDT", analise.model_dump_json()))
+    sem = c.get("/api/analise?simbolo=BTCUSDT").json()["sinal_validado"]
+    assert sem == {"aprovada": False, "estrategias": []}
+    app.campeoes[("BTCUSDT", "5m")] = "v7"
+    com = c.get("/api/analise?simbolo=BTCUSDT").json()["sinal_validado"]
+    assert com == {"aprovada": True, "estrategias": ["v7"]}
+    del app.campeoes[("BTCUSDT", "5m")]
+    assert c.get("/api/analise?simbolo=BTCUSDT").json()["sinal_validado"]["aprovada"] is False
+
+
+def test_mercado_sinais_aguardar_segue_sem_modelo() -> None:
+    app = preparar(recursos=SO_BTC)
+    c = app.cliente()
+    entrar(c, "ana@exemplo.com", SENHA)
     sinais = c.get("/api/sinais?simbolo=BTCUSDT").json()
     assert [s["expiracao"] for s in sinais] == ["1m", "5m"]  # o plano SO_BTC só tem 1m e 5m
     assert all(

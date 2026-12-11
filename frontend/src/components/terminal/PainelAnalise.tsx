@@ -1,8 +1,8 @@
 "use client";
 
-import type { Analise, Direcao3, EventoEstrutura, Leitura, Modo, Regiao, TempoTendencia } from "@/lib/api/tipos";
+import type { Analise, Direcao3, EventoEstrutura, Modo, Regiao, TempoTendencia } from "@/lib/api/tipos";
 import { fasePriceAction, ladoDaPressao, parcelaCompradora, ROTULO_PRESSAO } from "@/lib/analise";
-import { formatarHora, formatarNumero, formatarPercentual, formatarPreco } from "@/lib/formato";
+import { formatarNumero, formatarPercentual, formatarPreco } from "@/lib/formato";
 import type { TermoGlossario } from "@/lib/glossario";
 import { Dica } from "@/components/ui/Dica";
 import { Carregando, ErroEstado } from "@/components/ui/Estado";
@@ -82,81 +82,6 @@ function Medidor({ fracao, rotulo }: { fracao: number; rotulo: string }) {
   );
 }
 
-const ROTULO_CONTEXTO: Record<Leitura["contexto"], string> = {
-  tendencia: "Tendência",
-  lateral: "Lateral",
-  zona_de_decisao: "Zona de decisão",
-  exaustao: "Exaustão",
-};
-const ROTULO_VIES: Record<Leitura["vies"], string> = {
-  comprador: "Viés comprador",
-  vendedor: "Viés vendedor",
-  neutro: "Sem viés definido",
-};
-const ROTULO_CONFIANCA: Record<Leitura["nivel_de_confianca_da_leitura"], string> = {
-  baixa: "baixa",
-  media: "média",
-  alta: "alta",
-};
-
-const ROTULO_ALINHAMENTO: Record<NonNullable<Leitura["alinhamento"]>, string> = {
-  a_favor: "a favor",
-  contra: "contra",
-  neutro: "neutro",
-};
-
-/** Leitura da IA: síntese descritiva no topo do painel. Nunca é sinal: sem COMPRA/VENDA nem probabilidade. */
-export function LeituraIA({ leitura }: { leitura: Leitura }) {
-  return (
-    <section className="border-b border-borda px-4 pb-3" aria-label="Leitura da IA" data-testid="leitura-ia">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 pt-1">
-        <h3 className={tituloPainel}>Leitura da IA</h3>
-        <span className="text-[10px] text-apagado" data-testid="leitura-aviso">
-          {leitura.aviso} · pesos não validados
-        </span>
-      </div>
-      <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[13px] font-semibold text-texto">
-        <span data-testid="leitura-vies">
-          {ROTULO_VIES[leitura.vies]}
-          {leitura.vies !== "neutro" ? ` ${leitura.forca}` : ""}
-        </span>
-        <span className="rounded border border-borda-forte px-1.5 py-px text-[10px] font-medium text-suave" data-testid="leitura-contexto">
-          {ROTULO_CONTEXTO[leitura.contexto]}
-        </span>
-      </p>
-      {leitura.alinhamento && (
-        <p className="mt-1 text-[11px] text-apagado" data-testid="leitura-alinhamento">
-          Tendência maior (4h/1D): {ROTULO_ALINHAMENTO[leitura.alinhamento]}
-          {leitura.contra_tendencia_maior ? " — leitura contra a tendência maior" : ""}
-        </p>
-      )}
-      <p className="mt-1 text-[11px] text-apagado" data-testid="leitura-confianca">
-        Concordância dos sinais: {ROTULO_CONFIANCA[leitura.nivel_de_confianca_da_leitura]} ({leitura.sinais_concordantes} de{" "}
-        {leitura.sinais_considerados}). Não é probabilidade de acerto.
-      </p>
-      <p className="mt-2 text-[13px] leading-snug text-texto" data-testid="leitura-esperar">
-        {leitura.o_que_esperar}
-      </p>
-      {(leitura.pontos_a_favor.length > 0 || leitura.pontos_contra.length > 0) && (
-        <div className="mt-2 grid grid-cols-1 gap-2 text-[12px] sm:grid-cols-2">
-          <div>
-            <p className="text-[10px] font-semibold tracking-wide text-apagado uppercase">A favor</p>
-            <ul className="mt-0.5 space-y-0.5" data-testid="leitura-a-favor">
-              {leitura.pontos_a_favor.length === 0 ? <li className="text-apagado">—</li> : leitura.pontos_a_favor.map((p) => <li key={p}>{p}</li>)}
-            </ul>
-          </div>
-          <div>
-            <p className="text-[10px] font-semibold tracking-wide text-apagado uppercase">Contra</p>
-            <ul className="mt-0.5 space-y-0.5" data-testid="leitura-contra">
-              {leitura.pontos_contra.length === 0 ? <li className="text-apagado">—</li> : leitura.pontos_contra.map((p) => <li key={p}>{p}</li>)}
-            </ul>
-          </div>
-        </div>
-      )}
-    </section>
-  );
-}
-
 function LinhaFaixa({ faixa }: { faixa: NonNullable<Analise["regioes"]["faixa"]> }) {
   return (
     <div data-testid="regiao-faixa" className="flex items-start justify-between gap-3 py-1">
@@ -181,7 +106,6 @@ export function PainelAnalise({
   carregando = false,
   erro,
   aoTentarDeNovo,
-  semLeitura = false,
 }: {
   analise: Analise | null;
   modo: Modo;
@@ -189,8 +113,6 @@ export function PainelAnalise({
   carregando?: boolean;
   erro?: string | null;
   aoTentarDeNovo?: () => void;
-  /** A Leitura da IA é mostrada em outro lugar (seção própria do HUD). */
-  semLeitura?: boolean;
 }) {
   if (!aberto) {
     return (
@@ -210,32 +132,6 @@ export function PainelAnalise({
 
   return (
     <div>
-      <div className="flex items-baseline justify-between px-4 pt-3 pb-2">
-        <span className="num text-lg font-semibold text-texto">{formatarPreco(analise.preco)}</span>
-        <span className="text-[11px] text-apagado">
-          {/* t é a abertura do último candle de 1m fechado */}
-          Último minuto fechado ·{" "}
-          <span className="num" data-testid="minuto-analise">
-            {formatarHora(analise.t).slice(0, 5)}–{formatarHora(analise.t + 60_000).slice(0, 5)}
-          </span>
-        </span>
-      </div>
-
-      {analise.leitura && !semLeitura && <LeituraIA leitura={analise.leitura} />}
-
-      {analise.resumo.length > 0 && (
-        <section className="px-4 pb-3" aria-label="Leitura do momento">
-          <ul className="space-y-1.5">
-            {analise.resumo.map((frase) => (
-              <li key={frase} className="flex gap-2 text-[13px] leading-snug text-texto">
-                <span className="mt-[7px] size-1 shrink-0 rounded-full bg-ouro" aria-hidden="true" />
-                {frase}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
       <Secao titulo="Tendência" termo="tendencia">
         <div className="grid grid-cols-4 gap-1.5">
           {TEMPOS.map((tg) => {

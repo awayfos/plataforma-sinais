@@ -23,7 +23,8 @@ import { CartaoSinal } from "./CartaoSinal";
 import { CanalTicker, Estatisticas24h, Variacao24h } from "./Estatisticas24h";
 import { Grafico, type AcoesGrafico } from "./Grafico";
 import { PainelAlertas } from "./PainelAlertas";
-import { LeituraIA, PainelAnalise } from "./PainelAnalise";
+import { PainelAnalise } from "./PainelAnalise";
+import { CartaoCondicao, DetalhesLeitura, LeituraIA, SinalValidadoBloco } from "./LeituraSemaforo";
 import { SituacaoAgora } from "./SituacaoAgora";
 import { CanalPreco, PrecoAoVivo } from "./PrecoAoVivo";
 import { TabelaSinais } from "./TabelaSinais";
@@ -172,6 +173,8 @@ export function Terminal() {
   const [analiseVivo, setAnaliseVivo] = useState<Analise | null>(null);
   useCanal(canalAnalise, setAnaliseVivo, registrarErro(canalAnalise ?? ""));
   const analise = maisRecente(analiseQ.dados, analiseVivo?.simbolo === simbolo ? analiseVivo : null);
+  // A aprovação das estratégias só vem do REST (o canal ao vivo não a traz): vale a última resposta do ativo.
+  const sinalValidado = analiseQ.dados?.simbolo === simbolo ? (analiseQ.dados.sinal_validado ?? null) : null;
 
   const sinaisQ = useDados(simbolo && aberto ? `sinais:${simbolo}` : null, (s) => api.sinais(simbolo!, s), reconexoes);
   // A lista do WebSocket só vale para o ativo e a conexão em que chegou; depois de trocar de ativo ou
@@ -684,6 +687,41 @@ export function Terminal() {
           {mensagemCanal}
         </p>
       )}
+      {analise && (aberto || !ativo) ? (
+        <CartaoCondicao analise={analise} />
+      ) : (
+        <PainelAnalise
+          analise={analise}
+          modo={usuario?.modo ?? "essencial"}
+          aberto={aberto || !ativo}
+          erro={analiseQ.erro && !analise ? analiseQ.erro.message : null}
+          aoTentarDeNovo={analiseQ.recarregar}
+        />
+      )}
+      {analise?.leitura && <LeituraIA leitura={analise.leitura} />}
+      {simbolo && <SituacaoAgora simbolo={simbolo} aberto={aberto} />}
+      <SinalValidadoBloco sinal={sinalValidado} />
+      <Secao id="detalhes" titulo="Detalhes" nota="regiões · estrutura · volume · pullback" {...sec("detalhes")}>
+        <DetalhesLeitura condicao={analise?.leitura?.condicao} />
+      </Secao>
+      <Secao id="sinais" titulo="Sinais por expiração" {...sec("sinais")}>
+        {sinaisConteudo}
+      </Secao>
+      {areaSecao}
+      <Secao id="analise" titulo="Análise completa" {...sec("analise")}>
+        <section aria-labelledby="t-analise" className={`-mx-4 -mb-3 transition-opacity ${desatualizado ? "opacity-50" : ""}`}>
+          <h2 id="t-analise" className="sr-only">
+            Análise detalhada
+          </h2>
+          <PainelAnalise
+            analise={analise}
+            modo={usuario?.modo ?? "essencial"}
+            aberto={aberto || !ativo}
+            erro={analiseQ.erro && !analise ? analiseQ.erro.message : null}
+            aoTentarDeNovo={analiseQ.recarregar}
+          />
+        </section>
+      </Secao>
       <Secao id="favoritos" titulo="Favoritos" {...sec("favoritos")}>
         {ativosQ.carregando && ativos.length === 0 ? (
           <EsqueletoPainel />
@@ -693,27 +731,6 @@ export function Terminal() {
       </Secao>
       <Secao id="ativo" titulo="Ativo" {...sec("ativo")}>
         <CartaoAtivo ativo={ativo} />
-      </Secao>
-      {analise?.leitura && <LeituraIA leitura={analise.leitura} />}
-      {simbolo && <SituacaoAgora simbolo={simbolo} aberto={aberto} />}
-      <Secao id="sinais" titulo="Sinais por expiração" {...sec("sinais")}>
-        {sinaisConteudo}
-      </Secao>
-      {areaSecao}
-      <Secao id="analise" titulo="Análise" {...sec("analise")}>
-        <section aria-labelledby="t-analise" className={`-mx-4 -mb-3 transition-opacity ${desatualizado ? "opacity-50" : ""}`}>
-          <h2 id="t-analise" className="sr-only">
-            Análise detalhada
-          </h2>
-          <PainelAnalise
-            analise={analise}
-            semLeitura
-            modo={usuario?.modo ?? "essencial"}
-            aberto={aberto || !ativo}
-            erro={analiseQ.erro && !analise ? analiseQ.erro.message : null}
-            aoTentarDeNovo={analiseQ.recarregar}
-          />
-        </section>
       </Secao>
       {simbolo && aberto && (
         <section className="px-4 py-3" aria-labelledby="t-entrei">

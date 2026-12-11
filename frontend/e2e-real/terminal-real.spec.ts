@@ -71,9 +71,10 @@ test("admin entra com 2FA e o terminal mostra candles reais que andam tick a tic
     .toBe(true);
 
   // Painel de análise: análise real ou o estado "análise indisponível" (o motor publica no próximo 1m fechado).
-  const painel = page.locator("section[aria-labelledby='t-analise']");
   await expect(
-    painel.getByTestId("minuto-analise").or(painel.getByText("Análise ainda não disponível para este ativo.")),
+    page
+      .getByTestId("minuto-analise")
+      .or(page.getByText("Análise ainda não disponível para este ativo.").and(page.locator(":visible"))),
   ).toBeVisible({ timeout: 30_000 });
 
   // Sem laço de reconexão: a mesma conexão continua aberta.

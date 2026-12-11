@@ -4,9 +4,9 @@ import { PainelAnalise } from "@/components/terminal/PainelAnalise";
 import { analiseTeste } from "../apoio/dados";
 
 describe("PainelAnalise", () => {
-  it("mostra as frases do resumo", () => {
+  it("não repete a lista de frases do resumo (o cartão da Leitura substitui)", () => {
     render(<PainelAnalise analise={analiseTeste} modo="essencial" aberto />);
-    for (const frase of analiseTeste.resumo) expect(screen.getByText(frase)).toBeInTheDocument();
+    for (const frase of analiseTeste.resumo) expect(screen.queryByText(frase)).toBeNull();
   });
 
   it("resistência tocada 3+ vezes é difícil de romper; suporte com 2 toques não", () => {
@@ -47,11 +47,6 @@ describe("PainelAnalise", () => {
     expect(screen.queryByRole("img", { name: /Compradores/ })).toBeNull();
     expect(screen.getByText("RSI").closest("div")).toHaveTextContent("—");
     expect(screen.queryByText(/NaN/)).toBeNull();
-  });
-
-  it("t é a abertura do último candle de 1m fechado: mostra o intervalo do minuto", () => {
-    render(<PainelAnalise analise={{ ...analiseTeste, t: Date.parse("2026-11-25T13:30:00Z") }} modo="essencial" aberto />);
-    expect(screen.getByTestId("minuto-analise")).toHaveTextContent("10:30–10:31");
   });
 
   it("evento de estrutura legível", () => {
@@ -112,69 +107,5 @@ describe("PainelAnalise", () => {
     expect(screen.getByTestId("regiao-faixa")).toHaveTextContent("Faixa de consolidação");
     expect(screen.queryByTestId("regiao-resistencia")).toBeNull();
     expect(screen.queryByText("difícil de romper")).toBeNull();
-  });
-
-  it("Leitura da IA no topo: descritiva, com aviso, a favor e contra", () => {
-    const leitura = {
-      vies: "vendedor" as const,
-      forca: "moderado" as const,
-      contexto: "zona_de_decisao" as const,
-      pontuacao: -0.4,
-      pontos_a_favor: ["Tendência de baixa em 1m e 15m"],
-      pontos_contra: ["CHoCH de alta há 3 min"],
-      o_que_esperar: "Zona de decisão: aguardar rompimento com volume",
-      nivel_de_confianca_da_leitura: "media" as const,
-      sinais_concordantes: 3,
-      sinais_considerados: 4,
-      aviso: "Leitura descritiva — não é sinal",
-    };
-    render(<PainelAnalise analise={{ ...analiseTeste, leitura }} modo="essencial" aberto />);
-    expect(screen.getByTestId("leitura-aviso")).toHaveTextContent("Leitura descritiva — não é sinal");
-    expect(screen.getByTestId("leitura-vies")).toHaveTextContent("Viés vendedor moderado");
-    expect(screen.getByTestId("leitura-confianca")).toHaveTextContent("Não é probabilidade de acerto");
-    expect(screen.getByTestId("leitura-esperar")).toHaveTextContent("Zona de decisão");
-    expect(screen.getByTestId("leitura-a-favor")).toHaveTextContent("Tendência de baixa");
-    expect(screen.getByTestId("leitura-contra")).toHaveTextContent("CHoCH de alta");
-    expect(screen.queryByText(/COMPRA|VENDA/)).toBeNull();
-  });
-
-  it("mostra o alinhamento com o 4h/1D e a marca de contra a tendência maior", () => {
-    const leitura = {
-      vies: "comprador" as const,
-      forca: "fraco" as const,
-      contexto: "tendencia" as const,
-      pontuacao: 0.2,
-      pontos_a_favor: [],
-      pontos_contra: ["Leitura contra a tendência maior (4h/1D em baixa)"],
-      o_que_esperar: "Viés comprador em tendência",
-      nivel_de_confianca_da_leitura: "baixa" as const,
-      sinais_concordantes: 2,
-      sinais_considerados: 3,
-      aviso: "Leitura descritiva — não é sinal",
-      alinhamento: "contra" as const,
-      contra_tendencia_maior: true,
-    };
-    render(<PainelAnalise analise={{ ...analiseTeste, leitura }} modo="essencial" aberto />);
-    expect(screen.getByTestId("leitura-alinhamento")).toHaveTextContent("Tendência maior (4h/1D): contra");
-    expect(screen.getByTestId("leitura-alinhamento")).toHaveTextContent("leitura contra a tendência maior");
-  });
-
-  it("sem alinhamento (servidor antigo ou sem 4h/1D) não mostra a linha", () => {
-    const leitura = {
-      vies: "neutro" as const,
-      forca: "fraco" as const,
-      contexto: "lateral" as const,
-      pontuacao: 0,
-      pontos_a_favor: [],
-      pontos_contra: [],
-      o_que_esperar: "Sinais em conflito",
-      nivel_de_confianca_da_leitura: "baixa" as const,
-      sinais_concordantes: 0,
-      sinais_considerados: 0,
-      aviso: "Leitura descritiva — não é sinal",
-      alinhamento: null,
-    };
-    render(<PainelAnalise analise={{ ...analiseTeste, leitura }} modo="essencial" aberto />);
-    expect(screen.queryByTestId("leitura-alinhamento")).toBeNull();
   });
 });

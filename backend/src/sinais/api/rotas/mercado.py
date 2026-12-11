@@ -117,7 +117,22 @@ async def analise(ctx: Assinante, s: Svc, simbolo: Simbolo) -> e.Analise:
         raise ErroConta(
             404, "analise_indisponivel", "Análise ainda não disponível para este ativo."
         )
-    return e.Analise.model_validate(json.loads(texto))
+    saida = e.Analise.model_validate(json.loads(texto))
+    return saida.model_copy(update={"sinal_validado": sinal_validado(ctx, s, simbolo)})
+
+
+def sinal_validado(ctx: Contexto, s: Servicos, simbolo: str) -> e.SinalValidado:
+    """Aprovação **real** das estratégias: há campeão aprovado no registro para alguma expiração
+    do plano? Sem campeão, ``aprovada = false`` (o painel mostra "Nenhuma estratégia aprovada
+    ainda"). Nunca um valor fixo."""
+    versoes = sorted(
+        {
+            v
+            for exp in expiracoes_permitidas(ctx, EXPIRACOES)
+            if (v := s.campeao(simbolo, exp)) is not None
+        }
+    )
+    return e.SinalValidado(aprovada=bool(versoes), estrategias=versoes)
 
 
 @rotas.get("/camadas", response_model=e.Camadas)

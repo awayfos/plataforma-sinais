@@ -285,3 +285,34 @@ def test_pullback_aparece_como_ponto_descritivo_sem_probabilidade() -> None:
     textos = " ".join(r.pontos_a_favor + r.pontos_contra)
     assert "pullback 38% de alta" in textos.lower() and "15m" in textos
     assert "%" not in textos.replace("38%", "").replace("38,2%", "")
+
+
+def _pb(retracao: float, fib_proxima: float, estado: str = "em_pullback") -> e.PullbackAnalise:
+    return e.PullbackAnalise(
+        tempo="15m", direcao="alta", t_inicio=1, t_fim=2, preco_inicio=1.0, preco_fim=2.0,
+        tamanho_atr=4.0, retracao=retracao, retracao_max=retracao, fib_proxima=fib_proxima,
+        fib_distancia=round(retracao - fib_proxima, 4), estado=estado,  # type: ignore[arg-type]
+        rotulo=f"pullback {round(retracao * 100)}% de alta", alinhamento="a_favor",
+    )  # fmt: skip
+
+
+def _textos_pullback(pb: e.PullbackAnalise) -> str:
+    r = ler(_alta_forte(contexto_maior=_ctx("alta", 1.0), pullbacks=[pb]))
+    return " ".join(r.pontos_a_favor + r.pontos_contra)
+
+
+def test_pullback_raso_longe_de_23_6_nao_diz_perto() -> None:
+    textos = _textos_pullback(_pb(0.05, 0.236))
+    assert "recuo raso (5%), abaixo de 23,6%" in textos
+    assert "perto de" not in textos
+
+
+def test_pullback_perto_de_um_nivel_de_fibonacci_diz_perto() -> None:
+    textos = _textos_pullback(_pb(0.37, 0.382))
+    assert "recuo perto de 38,2% de Fibonacci" in textos
+
+
+def test_pullback_entre_dois_niveis_longe_do_mais_proximo_nao_diz_perto() -> None:
+    textos = _textos_pullback(_pb(0.31, 0.236))  # 7,4 pontos acima de 23,6%
+    assert "perto de" not in textos
+    assert "recuo de 31%, entre 23,6% e 38,2%" in textos

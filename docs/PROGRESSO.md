@@ -65,6 +65,7 @@ Documento central para retomar o desenvolvimento sem perder decisões. Atualizad
 - Plataforma: `docs/fases/fase-07-08-10-backend.md` (backend), `docs/fases/fase-09-frontend.md` (frontend), contrato `docs/api/contrato-v1.md`
 - Como rodar localmente: `docs/COMO-RODAR-LOCAL.md`
 - Telegram (Fase 19): guia do cliente `docs/TELEGRAM.md`, registro `docs/fases/fase-19-telegram.md`
+- Leitura em semáforo de condição (Fase 20): `docs/fases/fase-20-leitura-semaforo.md`
 - Modo sombra, diário e risco: plano `docs/superpowers/plans/2026-11-29-sombra-diario-risco.md`, registro `docs/fases/fase-11-sombra-diario.md`
 
 ## Pendências

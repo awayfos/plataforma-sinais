@@ -11,7 +11,8 @@ test("terminal mostra AGUARDAR nas 5 expirações, a análise e o candle ao vivo
   await expect(tabela.getByText("AGUARDAR")).toHaveCount(5);
   await expect(tabela.getByText("Nenhum modelo validado para esta expiração").first()).toBeVisible();
 
-  await expect(page.getByText("Tendência de alta em 1m e 5m (teste)")).toBeVisible();
+  await expect(page.getByTestId("cartao-condicao")).toContainText("ESPERAR");
+  await page.getByRole("button", { name: /^Análise completa/ }).click();
   await expect(page.getByTestId("regiao-resistencia")).toContainText("difícil de romper");
   await expect(page.getByLabel("Aviso de risco")).toBeVisible();
 
@@ -29,7 +30,8 @@ test("modo Avançado é salvo nas preferências e mostra os indicadores", async 
     },
   });
   await page.goto("/terminal");
-  await expect(page.getByText("Tendência de alta em 1m e 5m (teste)")).toBeVisible();
+  await expect(page.getByTestId("cartao-condicao")).toBeVisible();
+  await page.getByRole("button", { name: /^Análise completa/ }).click();
   await expect(page.getByText("RSI", { exact: true })).toHaveCount(0);
 
   await page.getByText("Avançado", { exact: true }).click();

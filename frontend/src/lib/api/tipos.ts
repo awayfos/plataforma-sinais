@@ -169,6 +169,119 @@ export interface FaixaConsolidacao {
   toques_superior: number;
 }
 
+export type EstadoCondicao = "condicao_de_alta" | "condicao_de_baixa" | "esperar" | "sem_condicao";
+
+/** Preço dentro da faixa suporte–resistência, em % da largura da barra (geometria de exibição). */
+export interface FaixaPreco {
+  suporte: number | null;
+  resistencia: number | null;
+  suporte_toques: number | null;
+  resistencia_toques: number | null;
+  preco_pct: number;
+  suporte_pct: number | null;
+  resistencia_pct: number | null;
+  situacao: "dentro" | "acima" | "abaixo" | "sem_regioes";
+}
+
+export interface TempoRegua {
+  tempo: "1m" | "5m" | "15m" | "1h" | "4h" | "1D";
+  direcao: "alta" | "baixa" | "lateral" | "sem_dados";
+  /** 4h e 1D são o contexto maior: pesam mais. */
+  peso: "maior" | "menor";
+}
+
+export interface ItemChecklist {
+  id: "contexto_maior" | "tendencia_15m" | "rompimento" | "volume" | "cinco_alinhado";
+  rotulo: string;
+  /** `null` = sem dados (nunca ✓ nem ✗). */
+  ok: boolean | null;
+}
+
+/** Nível de estrutura (descritivo; não é sinal nem garantia). Faixa de preços quando há `ate`. */
+export interface NivelReferencia {
+  papel: "zona" | "confirmacao" | "invalidacao" | "acima" | "abaixo";
+  rotulo: string;
+  de: number;
+  ate: number | null;
+  origem: string;
+  texto: string;
+  distancia: number;
+  distancia_atr: number | null;
+  toques: number | null;
+  /** Minutos desde o BOS/CHoCH que rompeu o nível; `null` = sem dados do último toque. */
+  rompido_ha_min: number | null;
+}
+
+export interface NiveisReferencia {
+  itens: NivelReferencia[];
+  sem_dados: boolean;
+  aviso: string;
+}
+
+/** Semáforo de condição calculado no backend (`analise/condicao.py`). O painel só o exibe. */
+export interface Condicao {
+  estado: EstadoCondicao;
+  rotulo: string;
+  subtitulo: string;
+  motivo: string;
+  o_que_esperar: string;
+  faixa_preco: FaixaPreco | null;
+  regua: TempoRegua[];
+  expiracao: { faixa: string; estado: EstadoCondicao; texto: string };
+  checklist: ItemChecklist[];
+  falta: string[];
+  niveis: NiveisReferencia;
+  nota: string;
+  detalhes: { regioes: string; estrutura: string; volume_fluxo: string; pullback: string };
+  aviso: string;
+}
+
+/** Quantis (10, 25, 50, 75 e 90%) de uma magnitude, em preço. `q50` é a amplitude esperada. */
+export interface QuantisAmplitude {
+  q10: number;
+  q25: number;
+  q50: number;
+  q75: number;
+  q90: number;
+}
+
+export interface CoberturaAmplitude {
+  amostras: number;
+  /** Fração (0..1) de acertos do intervalo de 80% nos últimos 30 dias; `null` sem amostras. */
+  acerto: number | null;
+  acerto_faixa: number | null;
+  /** `false` com poucas amostras ("calibrando (n<300)"). */
+  calibrado: boolean;
+  janela_dias: number;
+  minimo_amostras: number;
+  texto: string;
+}
+
+export interface AmplitudeTempo {
+  tempo: "1m" | "5m" | "15m";
+  /** |fechamento − abertura| esperado. */
+  amplitude: QuantisAmplitude;
+  /** máxima − mínima esperada. */
+  faixa: QuantisAmplitude;
+  regime: "baixa" | "normal" | "alta";
+  percentil_volatilidade: number;
+  cobertura: CoberturaAmplitude;
+  texto: string;
+}
+
+/** Magnitude esperada do próximo candle. Só magnitude: nunca direção nem probabilidade. */
+export interface AmplitudeProximoCandle {
+  itens: AmplitudeTempo[];
+  limiar_empate: number | null;
+  aviso: string;
+}
+
+/** Estado real de aprovação das estratégias (só em GET /api/analise). */
+export interface SinalValidado {
+  aprovada: boolean;
+  estrategias: string[];
+}
+
 /** Síntese descritiva da análise. Não é sinal nem probabilidade de acerto. */
 export interface Leitura {
   vies: "comprador" | "vendedor" | "neutro";
@@ -186,6 +299,8 @@ export interface Leitura {
   alinhamento?: "a_favor" | "contra" | "neutro" | null;
   /** A leitura aponta contra o 4h/1D: a pontuação foi reduzida. */
   contra_tendencia_maior?: boolean;
+  /** Semáforo de condição; ausente em servidores antigos. */
+  condicao?: Condicao | null;
 }
 
 /** Viés descritivo do 4h/1D. Não é probabilidade nem sinal. */
@@ -229,6 +344,10 @@ export interface Analise {
   /** Camadas do gráfico (HUD): pivôs, BOS/CHoCH, zonas e regimes. Ausente em servidores antigos. */
   camadas?: import("@/lib/hud/camadas").CamadasAnalise | null;
   leitura?: Leitura | null;
+  /** Aprovação real das estratégias; ausente = sem dados. */
+  sinal_validado?: SinalValidado | null;
+  /** Amplitude esperada do próximo candle; ausente/`null` = sem dados. */
+  amplitude?: AmplitudeProximoCandle | null;
   contexto_maior?: ContextoMaior | null;
 }
 

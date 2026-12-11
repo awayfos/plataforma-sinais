@@ -109,6 +109,7 @@ test("ícone aprenda do terminal leva à aula do termo", async ({ page, context 
   await simularBackend(page);
   await simularEducacao(page);
   await page.goto("/terminal");
+  await page.getByRole("button", { name: /^Análise completa/ }).click({ timeout: 15_000 });
   await page.getByRole("button", { name: "Aprenda: Resistência" }).first().click({ timeout: 15_000 });
   await expect(page.getByRole("link", { name: /Ver aula completa/ })).toHaveAttribute("href", "/aprender/suporte-e-resistencia");
 });

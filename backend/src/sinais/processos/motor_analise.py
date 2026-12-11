@@ -25,13 +25,16 @@ from typing import Any
 
 import pandas as pd
 
+from sinais.analise.amplitude import construir_amplitude
 from sinais.analise.camadas import montar_camadas
+from sinais.analise.condicao import derivar_condicao
 from sinais.analise.consolidacao import ConsolidacaoDet, detectar_consolidacao
 from sinais.analise.leitura import faixa_de, fase_price_action, ler
 from sinais.analise.mtf import ContextoMaiorDet, ViesTempo, alinhamento_de, contexto_maior
 from sinais.analise.pullback import PullbackDet, detectar_pullback
 from sinais.analise.quadro import para_quadro
 from sinais.api.esquemas import (
+    AmplitudeProximoCandle,
     Analise,
     Camadas,
     ConsolidacaoCamada,
@@ -59,6 +62,10 @@ from sinais.eventos.contratos import (
 from sinais.features.snapshot import JANELA_AO_VIVO_1M, agregar_quadro, montar_snapshot
 from sinais.logs import obter_logger
 from sinais.persistencia.analises import CHAVE_SITUACOES, ArmazemAnalises
+from sinais.persistencia.cobertura_amplitude import (
+    ArmazemCoberturaMemoria,
+    RastreadorAmplitude,
+)
 from sinais.persistencia.repositorio import RepositorioCandles
 from sinais.situacoes.ao_vivo import situacoes_agora
 
@@ -127,6 +134,7 @@ def montar_analise(
     camadas: Camadas | None = None,
     contexto_maior: ContextoMaior | None = None,
     pullbacks: Sequence[PullbackAnalise] = (),
+    amplitude: AmplitudeProximoCandle | None = None,
 ) -> Analise:
     """``Analise`` do contrato a partir da última linha do snapshot fs-1.
 
@@ -204,6 +212,7 @@ def montar_analise(
         camadas=camadas,
         contexto_maior=contexto_maior,
         pullbacks=list(pullbacks),
+        amplitude=amplitude,
     )
     analise = analise.model_copy(
         update={
@@ -214,7 +223,11 @@ def montar_analise(
     )
     sem_dados = [rotulo for rotulo, col in _TENDENCIAS if not math.isfinite(campo(col))]
     resumida = analise.model_copy(update={"resumo": montar_resumo(analise, sem_dados)})
-    return resumida.model_copy(update={"leitura": ler(resumida)})
+    leitura = ler(resumida)
+    leitura = leitura.model_copy(
+        update={"condicao": derivar_condicao(resumida, leitura, casas_preco)}
+    )
+    return resumida.model_copy(update={"leitura": leitura})
 
 
 # --------------------------------------------- contexto maior, pullback e consolidação (API)
@@ -502,7 +515,9 @@ class MotorAnalise:
         situacoes: ArmazemAnalises | None = None,
         detectar: Callable[[pd.DataFrame], pd.DataFrame] | None = None,
         maiores: Callable[[str, int], Awaitable[Mapping[str, pd.DataFrame]]] | None = None,
+        cobertura: RastreadorAmplitude | None = None,
     ) -> None:
+        self._cobertura = cobertura or RastreadorAmplitude(ArmazemCoberturaMemoria())
         self._maiores = maiores
         self._situacoes = situacoes
         self._detectar = detectar
@@ -595,8 +610,9 @@ class MotorAnalise:
             return 0
         janela = self._janelas[simbolo]
         velas = [*janela, *novos][-self._janela_min :]
+        cobertura = await self._ler_cobertura(simbolo, velas)
         if self._maiores is None:
-            analise = await asyncio.to_thread(self.calcular, simbolo, velas)
+            analise = await asyncio.to_thread(self.calcular, simbolo, velas, None, cobertura)
         else:
             agora = novos[-1].fechamento_ms
             try:
@@ -607,11 +623,38 @@ class MotorAnalise:
                     "motor_analise.agregados_falhou",
                     extra={"campos": {"simbolo": simbolo, "erro": type(erro).__name__}},
                 )
-            analise = await asyncio.to_thread(self.calcular, simbolo, velas, agregados)
+            analise = await asyncio.to_thread(self.calcular, simbolo, velas, agregados, cobertura)
         if analise is not None:
+            await self._avancar_cobertura(simbolo, velas, analise)
             await self.publicar_analise(simbolo, analise, velas)
         janela.extend(novos)
         return 0 if analise is None else 1
+
+    async def _ler_cobertura(
+        self, simbolo: str, velas: Sequence[Candle]
+    ) -> dict[str, tuple[int, int]] | None:
+        """Cobertura (30 dias) da previsão de amplitude; falha do armazém só tira o extra."""
+        if not velas:
+            return None
+        try:
+            return await self._cobertura.cobertura(simbolo, velas[-1].abertura + _M)
+        except Exception as erro:
+            _log.error(
+                "motor_analise.cobertura_falhou",
+                extra={"campos": {"simbolo": simbolo, "erro": type(erro).__name__}},
+            )
+            return None
+
+    async def _avancar_cobertura(
+        self, simbolo: str, velas: Sequence[Candle], analise: Analise
+    ) -> None:
+        try:
+            await self._cobertura.avancar(simbolo, velas, analise.amplitude)
+        except Exception as erro:
+            _log.error(
+                "motor_analise.cobertura_falhou",
+                extra={"campos": {"simbolo": simbolo, "erro": type(erro).__name__}},
+            )
 
     async def publicar_analise(
         self, simbolo: str, analise: Analise, velas: Sequence[Candle] | None = None
@@ -658,6 +701,7 @@ class MotorAnalise:
         simbolo: str,
         velas: Sequence[Candle] | None = None,
         agregados: Mapping[str, pd.DataFrame] | None = None,
+        cobertura: Mapping[str, tuple[int, int]] | None = None,
     ) -> Analise | None:
         """Análise da janela de ``simbolo`` (ou de ``velas``, quando informadas).
 
@@ -677,6 +721,14 @@ class MotorAnalise:
             )
         pullbacks, caixas = estruturas_menores(quadro, ctx.vies)
         camadas = montar_camadas(quadro).model_copy(update={"consolidacoes": caixas})
+        try:
+            amplitude = construir_amplitude(quadro, simbolo, cobertura=cobertura)
+        except Exception as erro:  # a amplitude é um extra: nunca derruba a análise
+            amplitude = None
+            _log.error(
+                "motor_analise.amplitude_falhou",
+                extra={"campos": {"simbolo": simbolo, "erro": type(erro).__name__}},
+            )
         return montar_analise(
             simbolo,
             snapshot,
@@ -684,6 +736,7 @@ class MotorAnalise:
             camadas=camadas,
             contexto_maior=contexto_api(ctx),
             pullbacks=pullbacks,
+            amplitude=amplitude,
         )
 
 
@@ -698,6 +751,7 @@ async def principal() -> None:  # pragma: no cover - ligação de I/O
     from sinais.eventos.redis_streams import PublicadorRedis
     from sinais.logs import configurar_logs
     from sinais.persistencia.analises import ArmazemAnalisesRedis
+    from sinais.persistencia.cobertura_amplitude import ArmazemCoberturaRedis
     from sinais.persistencia.consultas_mercado import ConsultasMercadoPg
     from sinais.persistencia.repositorio_pg import RepositorioCandlesPg
     from sinais.persistencia.url import url_async
@@ -723,6 +777,7 @@ async def principal() -> None:  # pragma: no cover - ligação de I/O
         PublicadorRedis(redis),
         situacoes=ArmazemAnalisesRedis(redis, CHAVE_SITUACOES),
         maiores=provedor_agregados(ConsultasMercadoPg(engine)),
+        cobertura=RastreadorAmplitude(ArmazemCoberturaRedis(redis)),
     )
     await motor.carregar(RelogioSistema().agora_ms())
     for simbolo in (a.simbolo for a in ATIVOS_V1):

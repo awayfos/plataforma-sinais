@@ -397,13 +397,13 @@ def test_falha_no_calculo_depois_de_ler_o_banco_nao_pula_a_nova_tentativa() -> N
         original = motor.calcular
         chamadas = {"n": 0}
 
-        def calcular_instavel(simbolo, velas_=None):  # type: ignore[no-untyped-def]
+        def calcular_instavel(simbolo, velas_=None, agregados=None, cobertura=None):  # type: ignore[no-untyped-def]
             chamadas["n"] += 1
             if chamadas["n"] == 1:
                 raise RuntimeError("falha passageira")
-            return original(simbolo, velas_)
+            return original(simbolo, velas_, agregados, cobertura)
 
-        motor.calcular = calcular_instavel  # type: ignore[method-assign,assignment]
+        motor.calcular = calcular_instavel  # type: ignore[method-assign]
         ev = evento_candle_fechado(velas[400])
         r = await motor.processar_entradas([("1-0", ev)])
         assert (r.publicadas, r.falhas) == (0, ["1-0"])
@@ -639,3 +639,47 @@ def test_estruturas_menores_fatiam_o_1m_antes_de_agregar(
     monkeypatch.setattr(ma, "agregar_quadro", espia)
     ma.estruturas_menores(quadro((1000 + np.arange(18_000) * 0.01).tolist()), "neutro")
     assert chamadas and max(chamadas) <= 4_600  # 15m: 300 candles; nunca as 18 mil linhas
+
+
+# --------------------------------------------- amplitude do próximo candle (só magnitude)
+def test_motor_calcula_a_amplitude_e_rastreia_a_cobertura() -> None:
+    async def caso() -> None:
+        repo, velas, _ = await preparar(3000)
+        await repo.inserir(velas[3000:3002])
+        pub, armazem = PublicadorMemoria(), ArmazemAnalisesMemoria()
+        motor = MotorAnalise(["BTCUSDT"], repo, armazem, pub, janela_min=3000)
+        await motor.carregar(velas[2999].fechamento_ms)
+        n = await motor.processar_lote([evento_candle_fechado(velas[3000])])
+        assert n == 1
+        guardada = json.loads(str(await armazem.obter("BTCUSDT")))
+        amp = guardada["amplitude"]
+        assert [i["tempo"] for i in amp["itens"]] == ["1m", "5m", "15m"]
+        assert amp["itens"][0]["cobertura"]["texto"] == "calibrando (n<300)"
+        assert "direcao" not in json.dumps(amp)
+        assert guardada["leitura"]["condicao"]["estado"] in {
+            "condicao_de_alta",
+            "condicao_de_baixa",
+            "esperar",
+            "sem_condicao",
+        }
+        # cada minuto fechado emite uma previsão de 1m, resolvida quando o candle fecha
+        rastreio = motor._cobertura
+        pend = await rastreio._arm.pendente("BTCUSDT", "1m")
+        assert pend is not None and pend["t_abre"] == velas[3000].abertura + M
+        assert (await rastreio.cobertura("BTCUSDT", velas[3000].fechamento_ms))["1m:abs"] == (0, 0)
+        n = await motor.processar_lote([evento_candle_fechado(velas[3001])])
+        assert n == 1
+        cob = await rastreio.cobertura("BTCUSDT", velas[3001].fechamento_ms)
+        assert cob["1m:abs"][0] == 1 and cob["1m:rng"][0] == 1
+
+    asyncio.run(caso())
+
+
+def test_calcular_sem_historico_suficiente_deixa_a_amplitude_nula() -> None:
+    async def caso() -> None:
+        repo, velas, _ = await preparar(400)
+        motor = MotorAnalise(["BTCUSDT"], repo, ArmazemAnalisesMemoria(), PublicadorMemoria())
+        a = motor.calcular("BTCUSDT", velas[:400])
+        assert a is not None and a.amplitude is None  # < 2 dias: "sem dados", nada inventado
+
+    asyncio.run(caso())
