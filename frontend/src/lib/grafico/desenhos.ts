@@ -32,6 +32,36 @@ export const MAX_PASSOS_DESFAZER = 100;
 export const LIMITE_LAYOUT_BYTES = 56 * 1024;
 export const COR_PADRAO = "#d6ad5c";
 export const MAX_TEXTO = 200;
+export const TEXTO_PADRAO = "Texto";
+
+/**
+ * Texto de anotação saneado: quebras e tabulações viram espaço (a anotação é uma linha só), o limite conta
+ * pontos de código (nunca corta um emoji ao meio, o que deixaria um surrogate solto no JSON do layout).
+ */
+export function limitarTexto(bruto: string): string {
+  return Array.from(bruto.replace(/[\r\n\t\u2028\u2029]+/g, " "))
+    .slice(0, MAX_TEXTO)
+    .join("");
+}
+
+/** Texto a gravar ao salvar o diálogo: vazio (ou só espaços) mantém o texto anterior, nunca grava uma anotação em branco. */
+export function textoFinal(novo: string, anterior: string): string {
+  const t = limitarTexto(novo).trim();
+  return t !== "" ? t : anterior.trim() !== "" ? anterior : TEXTO_PADRAO;
+}
+
+/** Instante de abertura da barra de índice lógico `i`, também à esquerda do histórico (i < 0) e à direita da última barra. */
+export function tempoDoIndice(tempos: readonly number[], i: number, duracao: number): number {
+  const n = tempos.length;
+  if (i < 0) return tempos[0]! + i * duracao;
+  if (i < n) return tempos[i]!;
+  return tempos[n - 1]! + (i - n + 1) * duracao;
+}
+
+/** A lista do histórico equivale à do layout? Compara a forma normalizada (o layout descarta `oculto: false` etc.). */
+export function mesmaLista(a: Desenho[], b: Desenho[]): boolean {
+  return JSON.stringify(validarDesenhos(a)) === JSON.stringify(validarDesenhos(b));
+}
 
 /** Tamanho (bytes UTF-8) do layout serializado, como o servidor o mede. */
 export function tamanhoLayout(layout: unknown): number {
@@ -311,7 +341,7 @@ export function validarDesenhos(entrada: unknown): Desenho[] {
         if (ancora(d.a)) nucleo = { tipo: d.tipo, a: d.a };
         break;
       case "texto":
-        if (ancora(d.a) && typeof d.texto === "string") nucleo = { tipo: d.tipo, a: d.a, texto: d.texto.slice(0, MAX_TEXTO) };
+        if (ancora(d.a) && typeof d.texto === "string") nucleo = { tipo: d.tipo, a: d.a, texto: textoFinal(d.texto, "") };
         break;
       case "tendencia":
       case "raio":

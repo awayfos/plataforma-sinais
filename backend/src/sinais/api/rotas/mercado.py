@@ -30,6 +30,7 @@ from sinais.contas.contexto import Contexto
 from sinais.contas.servico import ErroConta
 from sinais.core.calendario import calendario_para
 from sinais.core.dominio import ROTULOS_EXPIRACAO, TempoGrafico
+from sinais.features.snapshot import JANELA_AO_VIVO_1M
 from sinais.operacoes.modelos import PUBLICO
 from sinais.situacoes.ao_vivo import AVISO as AVISO_SITUACOES
 
@@ -37,6 +38,17 @@ rotas = APIRouter(prefix="/api", tags=["mercado"], responses=RESPOSTAS_ERRO)
 LIMITE_CANDLES = 1500
 #: Períodos do tempo gráfico usados para calcular as camadas (janela da análise por tempo).
 PERIODOS_CAMADAS = 300
+
+
+def periodos_camadas(tg: TempoGrafico) -> int:
+    """Períodos usados nas camadas de ``tg``: a mesma janela de tempo que a análise de 1m.
+
+    Com 300 períodos fixos, o 15m olhava só ~3 dias (contra ~12 do 1m) e quase nunca juntava os 2
+    toques mínimos de uma zona; os maiores mantêm o piso de 300 e nenhum passa do limite da API.
+    """
+    minutos = max(1, tg.duracao_ms // 60_000)
+    return max(PERIODOS_CAMADAS, min(LIMITE_CANDLES, JANELA_AO_VIVO_1M // minutos))
+
 
 Simbolo = Annotated[str, Query(min_length=1, max_length=32)]
 
@@ -119,7 +131,7 @@ async def camadas(
     """
     exigir_ativo(ctx, s, simbolo)
     lista = await s.mercado.candles(
-        simbolo, TempoGrafico(tg), ctx.agora, PERIODOS_CAMADAS, ctx.agora
+        simbolo, TempoGrafico(tg), ctx.agora, periodos_camadas(TempoGrafico(tg)), ctx.agora
     )
     casas = next((a.precisao_preco for a in s.ativos if a.simbolo == simbolo), 2)
     return montar_camadas_tempo([v.candle for v in lista], ctx.agora, casas)
