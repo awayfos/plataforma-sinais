@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { lerEstado, nota, Observador, proximoCodigoTotp } from "./ajuda";
+import { alerta, lerEstado, nota, Observador, proximoCodigoTotp, sair } from "./ajuda";
 
 // Cadastro, login (senha errada, 2FA do admin, bloqueio), esqueci a senha, token inválido e logout, como visitante.
 async function preencherCadastro(page: Page, v: { nome?: string; email?: string; senha?: string; aceite?: boolean }) {
@@ -15,25 +15,26 @@ async function preencherCadastro(page: Page, v: { nome?: string; email?: string;
 test("cadastro: validações, conta nova e e-mail duplicado", async ({ page }, info) => {
   const est = lerEstado();
   const obs = new Observador(page, info, "/cadastro");
+  obs.tolerar4xx = true; // entradas inválidas de propósito: 422 esperado
   await obs.visitar("/cadastro");
-  const alerta = page.getByRole("alert");
+  const erros = alerta(page);
   const sufixo = `${info.project.name}.${Date.now().toString(36)}`;
 
   await obs.passo("enviar formulário vazio", 'erro de senha curta ("pelo menos 10 caracteres")', async () => {
     await preencherCadastro(page, {});
-    await expect(alerta).toContainText(/10 caracteres/);
+    await expect(erros).toContainText(/10 caracteres/);
   });
   await obs.passo("senha fraca (123)", "recusa com mensagem clara", async () => {
     await preencherCadastro(page, { nome: "QA", email: `fraca.${sufixo}@example.com`, senha: "123", aceite: true });
-    await expect(alerta).toContainText(/10 caracteres/);
+    await expect(erros).toContainText(/10 caracteres/);
   });
   await obs.passo("sem aceitar os termos", "pede o aceite dos Termos", async () => {
     await preencherCadastro(page, { nome: "QA", email: `semaceite.${sufixo}@example.com`, senha: "SenhaForte-12345", aceite: false });
-    await expect(alerta).toContainText(/aceite|Termos/);
+    await expect(erros).toContainText(/aceite|Termos/);
   });
   await obs.passo("e-mail inválido", 'mensagem "E-mail inválido"', async () => {
     await preencherCadastro(page, { nome: "QA", email: "isso-nao-e-email", senha: "SenhaForte-12345", aceite: true });
-    await expect(alerta).toContainText(/e-?mail/i);
+    await expect(erros).toContainText(/e-?mail/i);
   });
   await obs.checar("cadastro com erros visíveis");
 
@@ -64,9 +65,10 @@ test("cadastro: validações, conta nova e e-mail duplicado", async ({ page }, i
 test("cadastro: links de termos/privacidade/aviso abrem páginas existentes", async ({ page, context }, info) => {
   const obs = new Observador(page, info, "/cadastro (links legais)");
   await obs.visitar("/cadastro");
+  const form = page.locator("form");
   for (const nome of ["Termos de Uso", "Política de Privacidade", "Aviso de Risco"]) {
     await obs.passo(`link ${nome}`, "abre em nova aba com o texto legal", async () => {
-      const [aba] = await Promise.all([context.waitForEvent("page"), page.getByRole("link", { name: nome }).click()]);
+      const [aba] = await Promise.all([context.waitForEvent("page"), form.getByRole("link", { name: nome }).click()]);
       await aba.waitForLoadState("domcontentloaded");
       await expect(aba.getByRole("heading").first()).toBeVisible();
       await aba.close();
@@ -78,6 +80,7 @@ test("login: senha errada, e-mail inexistente, redirecionamento seguro, entrar e
   const est = lerEstado();
   const c = est.clientes.login;
   const obs = new Observador(page, info, "/login");
+  obs.tolerar4xx = true; // 401 esperado nas senhas erradas
   await obs.visitar("/login");
   let msgErrada = "";
   let msgInexistente = "";
@@ -85,16 +88,16 @@ test("login: senha errada, e-mail inexistente, redirecionamento seguro, entrar e
     await page.getByLabel("E-mail").fill(c.email);
     await page.getByLabel("Senha").fill("senha-errada-qa-1");
     await page.getByRole("button", { name: "Entrar" }).click();
-    await expect(page.getByRole("alert")).toBeVisible();
-    msgErrada = (await page.getByRole("alert").innerText()).trim();
+    await expect(alerta(page)).toBeVisible();
+    msgErrada = (await alerta(page).innerText()).trim();
     await expect(page).toHaveURL(/\/login/);
   });
   await obs.passo("e-mail inexistente", "mesma mensagem da senha errada (sem revelar contas)", async () => {
     await page.getByLabel("E-mail").fill(`naoexiste.${Date.now()}@example.com`);
     await page.getByLabel("Senha").fill("senha-errada-qa-1");
     await page.getByRole("button", { name: "Entrar" }).click();
-    await expect(page.getByRole("alert")).toBeVisible();
-    msgInexistente = (await page.getByRole("alert").innerText()).trim();
+    await expect(alerta(page)).toBeVisible();
+    msgInexistente = (await alerta(page).innerText()).trim();
     expect(msgInexistente).toBe(msgErrada);
   });
   await obs.checar("login com erro");
@@ -114,8 +117,7 @@ test("login: senha errada, e-mail inexistente, redirecionamento seguro, entrar e
   await obs.checar("diário após login");
 
   await obs.passo("logout", "sai e volta a exigir login", async () => {
-    await page.getByRole("button", { name: "Menu do usuário" }).click();
-    await page.getByRole("menuitem", { name: /sair/i }).click();
+    await sair(page);
     await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
     await page.goto("/terminal");
     await expect(page).toHaveURL(/\/login/);
@@ -128,8 +130,7 @@ test("login: senha errada, e-mail inexistente, redirecionamento seguro, entrar e
     await page.getByRole("button", { name: "Entrar" }).click();
     await expect(page).toHaveURL(/\/terminal/, { timeout: 20_000 });
     expect(new URL(page.url()).hostname).toBe("localhost");
-    await page.getByRole("button", { name: "Menu do usuário" }).click();
-    await page.getByRole("menuitem", { name: /sair/i }).click();
+    await sair(page);
     await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
   });
 });
@@ -138,15 +139,16 @@ test("login: bloqueio progressivo após 5 senhas erradas (só desktop)", async (
   test.skip(info.project.name !== "desktop", "o bloqueio vale por e-mail+IP: roda uma vez");
   const c = lerEstado().clientes.bloqueio;
   const obs = new Observador(page, info, "/login (bloqueio)");
+  obs.tolerar4xx = true;
   await obs.visitar("/login");
   let ultima = "";
   for (let i = 1; i <= 6; i++) {
     await page.getByLabel("E-mail").fill(c.email);
     await page.getByLabel("Senha").fill(`errada-${i}-qa`);
     await page.getByRole("button", { name: /entrar/i }).click();
-    await expect(page.getByRole("alert")).toBeVisible();
-    ultima = (await page.getByRole("alert").innerText()).trim();
-    await page.waitForTimeout(250);
+    await expect(alerta(page)).toBeVisible();
+    await page.waitForTimeout(400);
+    ultima = (await alerta(page).innerText()).trim();
   }
   nota(`mensagem após 6 tentativas erradas: "${ultima}"`);
   await obs.passo("bloqueio após várias falhas", "mensagem de bloqueio/espera (não a mesma de senha errada)", async () => {
@@ -166,6 +168,7 @@ test("login do admin: 2FA com código errado e certo, depois sai", async ({ page
   test.skip(!est.admin2, "defina SINAIS_E2E_EMAIL2/SENHA2/TOTP2 (segundo admin) para testar o 2FA sem derrubar a sessão do admin principal");
   const a2 = est.admin2!;
   const obs = new Observador(page, info, "/login (2FA)");
+  obs.tolerar4xx = true;
   await obs.visitar("/login");
   await page.getByLabel("E-mail").fill(a2.email);
   await page.getByLabel("Senha").fill(a2.senha);
@@ -177,7 +180,7 @@ test("login do admin: 2FA com código errado e certo, depois sai", async ({ page
   await obs.passo("código errado", "mostra erro e permanece em /login", async () => {
     await campo.fill("000000");
     await page.getByRole("button", { name: "Verificar" }).click();
-    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(alerta(page)).toBeVisible();
     await expect(page).toHaveURL(/\/login/);
   });
   await obs.passo("botão Voltar", "volta para e-mail/senha", async () => {
@@ -195,8 +198,7 @@ test("login do admin: 2FA com código errado e certo, depois sai", async ({ page
   });
   await obs.checar("admin 2 no terminal");
   await obs.passo("sair", "logout volta ao login", async () => {
-    await page.getByRole("button", { name: "Menu do usuário" }).click();
-    await page.getByRole("menuitem", { name: /sair/i }).click();
+    await sair(page);
     await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
   });
 });
@@ -204,10 +206,16 @@ test("login do admin: 2FA com código errado e certo, depois sai", async ({ page
 test("esqueci a senha, redefinição e verificação com token inválido", async ({ page }, info) => {
   const est = lerEstado();
   const obs = new Observador(page, info, "/esqueci-senha");
+  obs.tolerar4xx = true;
   await obs.visitar("/esqueci-senha");
-  await obs.passo("enviar vazio", "validação ou erro (sem 5xx)", async () => {
+  await obs.passo("enviar vazio", "pede o e-mail, sem chamar a API", async () => {
     await page.getByRole("button", { name: "Enviar link" }).click();
-    await expect(page.getByRole("alert").or(page.getByRole("status"))).toBeVisible();
+    await expect(alerta(page)).toContainText(/e-?mail/i);
+  });
+  await obs.passo("e-mail malformado", "recusa antes de enviar", async () => {
+    await page.getByLabel("E-mail da conta").fill("sem-arroba");
+    await page.getByRole("button", { name: "Enviar link" }).click();
+    await expect(alerta(page)).toContainText(/e-?mail/i);
   });
   let msgExiste = "";
   await obs.passo("e-mail existente", "mensagem neutra de envio", async () => {
@@ -229,13 +237,13 @@ test("esqueci a senha, redefinição e verificação com token inválido", async
     await page.getByLabel(/^Nova senha/).fill("NovaSenhaForte-123");
     await page.getByLabel("Repita a nova senha").fill("NovaSenhaForte-123");
     await page.getByRole("button", { name: "Salvar nova senha" }).click();
-    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(alerta(page)).toBeVisible();
   });
   await obs.passo("redefinir com senhas diferentes", "recusa antes de enviar", async () => {
     await page.getByLabel(/^Nova senha/).fill("NovaSenhaForte-123");
     await page.getByLabel("Repita a nova senha").fill("OutraSenhaForte-456");
     await page.getByRole("button", { name: "Salvar nova senha" }).click();
-    await expect(page.getByRole("alert")).toContainText(/n[ãa]o (conferem|coincidem|s[ãa]o iguais)|diferen/i);
+    await expect(alerta(page)).toContainText(/n[ãa]o (conferem|coincidem|s[ãa]o iguais)|diferen/i);
   });
   await obs.visitar("/verificar-email#token=token-invalido-qa");
   await obs.passo("verificar e-mail com token inválido", "mensagem de link inválido/expirado", async () => {

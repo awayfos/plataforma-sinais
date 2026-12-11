@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { api, arquivoSessao, entrarPelaTela, lerEstado, nota, Observador } from "./ajuda";
+import { alerta, api, arquivoSessao, entrarPelaTela, lerEstado, nota, Observador } from "./ajuda";
 
 // Cliente C (plano completo): Aprender, Treino, Diário, Risco, Histórico, Perfil, assinatura e checkout.
 test.use({ storageState: arquivoSessao("c") });
@@ -83,6 +83,7 @@ test("Treino: uma rodada completa, não operar e estatísticas", async ({ page }
 
 test("Diário: lançar, corrigir, apagar, importar, estatísticas, preferências e CSV", async ({ page }, info) => {
   const obs = new Observador(page, info, "/diario");
+  obs.tolerar4xx = true; // lançamentos inválidos de propósito
   await obs.visitar("/diario");
   const linhas = page.locator("[data-testid^='operacao-']");
   const antes = await linhas.count();
@@ -99,7 +100,7 @@ test("Diário: lançar, corrigir, apagar, importar, estatísticas, preferências
     await form.getByLabel(/Entrada \(horário/).fill(brasilia(-2 * 3_600_000));
     await form.getByLabel("Valor (R$)").fill("abc");
     await form.getByRole("button", { name: "Salvar operação" }).click();
-    await expect(form.getByRole("alert")).toBeVisible();
+    await expect(alerta(form)).toBeVisible();
   });
   await obs.passo("valor negativo", "recusa (não grava operação negativa)", async () => {
     const form = page.getByRole("form", { name: "Nova operação manual" });
@@ -135,7 +136,7 @@ test("Diário: lançar, corrigir, apagar, importar, estatísticas, preferências
     await page.getByRole("tab", { name: "Importar histórico" }).click();
     await page.getByLabel("Tabela copiada da corretora").fill("isto não é uma tabela");
     await page.getByRole("button", { name: "Pré-visualizar" }).click();
-    await expect(page.getByRole("alert").or(page.getByTestId("resumo-previa"))).toBeVisible();
+    await expect(alerta(page).or(page.getByTestId("resumo-previa"))).toBeVisible();
   });
   await obs.passo("importar: tabela válida", "prévia com 1 válida e importação confirmada", async () => {
     await page.getByLabel("Tabela copiada da corretora").fill(`Data\tAtivo\tDireção\tValor\n${new Date(Date.now() - 4 * 3_600_000).toLocaleDateString("pt-BR")} 10:00\tBTC\tCompra\t10`);
@@ -189,6 +190,7 @@ test("Risco e Histórico carregam e calculam", async ({ page }, info) => {
 test("Perfil: dados, modo, senha (validações), contato com LGPD e Telegram", async ({ page }, info) => {
   const est = lerEstado();
   const obs = new Observador(page, info, "/perfil");
+  obs.tolerar4xx = true; // senhas e telefones inválidos de propósito
   await obs.visitar("/perfil");
   await obs.passo("dados da conta", "mostra nome e e-mail do usuário", async () => {
     await expect(page.getByText(est.clientes.c.email)).toBeVisible();
@@ -202,22 +204,22 @@ test("Perfil: dados, modo, senha (validações), contato com LGPD e Telegram", a
   });
   await obs.passo("trocar senha: atual errada", "alerta", async () => {
     await page.getByLabel("Senha atual").fill("errada-qa-123");
-    await page.getByLabel("Nova senha").fill("NovaSenhaQa-12345");
+    await page.getByLabel("Nova senha", { exact: true }).fill("NovaSenhaQa-12345");
     await page.getByLabel("Confirme a nova senha").fill("NovaSenhaQa-12345");
-    await page.getByRole("button", { name: /Trocar senha|Salvar|Alterar/ }).first().click();
-    await expect(page.getByRole("alert").first()).toBeVisible();
+    await page.getByRole("button", { name: "Alterar senha" }).click();
+    await expect(alerta(page)).toBeVisible();
   });
   await obs.passo("trocar senha: confirmação diferente", "alerta", async () => {
     await page.getByLabel("Senha atual").fill(est.clientes.c.senha);
     await page.getByLabel("Confirme a nova senha").fill("Diferente-12345");
-    await page.getByRole("button", { name: /Trocar senha|Salvar|Alterar/ }).first().click();
-    await expect(page.getByRole("alert").first()).toContainText(/conferem|iguais|coincid|diferen/i);
+    await page.getByRole("button", { name: "Alterar senha" }).click();
+    await expect(alerta(page)).toContainText(/conferem|iguais|coincid|diferen/i);
   });
   await obs.passo("trocar senha: nova curta", "alerta de mínimo de caracteres", async () => {
-    await page.getByLabel("Nova senha").fill("curta");
+    await page.getByLabel("Nova senha", { exact: true }).fill("curta");
     await page.getByLabel("Confirme a nova senha").fill("curta");
-    await page.getByRole("button", { name: /Trocar senha|Salvar|Alterar/ }).first().click();
-    await expect(page.getByRole("alert").first()).toContainText(/10|m[ií]nimo|curta/i);
+    await page.getByRole("button", { name: "Alterar senha" }).click();
+    await expect(alerta(page)).toContainText(/10|m[ií]nimo|curta/i);
   });
   await obs.checar("perfil: erros de senha");
 
@@ -226,7 +228,7 @@ test("Perfil: dados, modo, senha (validações), contato com LGPD e Telegram", a
     await page.getByLabel("Telefone com DDD (opcional)").fill("11987654321");
     await page.getByRole("checkbox", { name: /Autorizo/ }).uncheck();
     await page.getByRole("button", { name: "Salvar contato" }).click();
-    await expect(page.getByRole("alert").or(page.getByRole("status")).first()).toBeVisible();
+    await expect(page.getByText(/Contato salvo|Consentimento retirado/).or(alerta(page))).toBeVisible();
     const r = await api(page, "GET", "/api/eu/contato");
     expect((r.json as { telefone: string | null }).telefone ?? null, "telefone gravado sem consentimento").toBeNull();
   });
@@ -234,12 +236,12 @@ test("Perfil: dados, modo, senha (validações), contato com LGPD e Telegram", a
     await page.getByLabel("Telefone com DDD (opcional)").fill("123");
     await page.getByRole("checkbox", { name: /Autorizo/ }).check();
     await page.getByRole("button", { name: "Salvar contato" }).click();
-    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(alerta(page)).toBeVisible();
   });
   await obs.passo("telefone válido com consentimento (LGPD)", "salva e mostra data do consentimento", async () => {
     await page.getByLabel("Telefone com DDD (opcional)").fill("(11) 98765-4321");
     await page.getByRole("button", { name: "Salvar contato" }).click();
-    await expect(page.getByRole("status").filter({ hasText: /salv|ok|atualiz/i }).first()).toBeVisible();
+    await expect(page.getByText("Contato salvo.")).toBeVisible();
     await expect(page.getByText(/Consentimento dado em/)).toBeVisible();
   });
   await obs.passo("retirar consentimento", "telefone é apagado", async () => {
@@ -254,7 +256,7 @@ test("Perfil: dados, modo, senha (validações), contato com LGPD e Telegram", a
     if (await botao.count()) {
       await botao.click();
       await page.waitForTimeout(1_000);
-      await expect(page.getByRole("link", { name: "Abrir o bot no Telegram" }).or(page.getByRole("alert"))).toBeVisible();
+      await expect(page.getByRole("link", { name: "Abrir o bot no Telegram" }).or(alerta(page))).toBeVisible();
     } else {
       await expect(page.getByText(/indispon[ií]vel/)).toBeVisible();
     }
@@ -276,10 +278,10 @@ test("Perfil: troca de senha completa (desktop) e volta à senha original", asyn
     const nova = "OutraSenhaQa-98765";
     const trocar = async (atual: string, proxima: string) => {
       await page.getByLabel("Senha atual").fill(atual);
-      await page.getByLabel("Nova senha").fill(proxima);
+      await page.getByLabel("Nova senha", { exact: true }).fill(proxima);
       await page.getByLabel("Confirme a nova senha").fill(proxima);
-      await page.getByRole("button", { name: /Trocar senha|Salvar|Alterar/ }).first().click();
-      await expect(page.getByRole("status").filter({ hasText: /senha/i })).toBeVisible({ timeout: 15_000 });
+      await page.getByRole("button", { name: "Alterar senha" }).click();
+      await expect(page.getByText(/Senha alterada/)).toBeVisible({ timeout: 15_000 });
     };
     await obs.passo("trocar a senha", "mensagem de sucesso e sessão segue válida", async () => {
       await trocar(c.senha, nova);
@@ -293,7 +295,7 @@ test("Perfil: troca de senha completa (desktop) e volta à senha original", asyn
       await p2.getByLabel("E-mail").fill(c.email);
       await p2.getByLabel("Senha").fill(c.senha);
       await p2.getByRole("button", { name: "Entrar" }).click();
-      await expect(p2.getByRole("alert")).toBeVisible();
+      await expect(alerta(p2)).toBeVisible();
       await ctx2.close();
     });
     await obs.passo("voltar à senha original", "troca de volta", async () => {
@@ -328,7 +330,7 @@ test("Minha assinatura, checkout e Assinatura", async ({ page }, info) => {
       await page.waitForTimeout(2_000);
       await obs.resumo("checkout após gerar Pix");
     } else {
-      await expect(page.getByText(/verific|confirm|indispon[ií]vel|n[ãa]o est[áa] [àa] venda/i).first()).toBeVisible();
+      await expect(page.getByText(/verific|confirm|indispon[ií]ve(l|is)|n[ãa]o est[áa] [àa] venda/i).first()).toBeVisible();
     }
   });
   await obs.checar("checkout");
@@ -338,7 +340,23 @@ test("Minha assinatura, checkout e Assinatura", async ({ page }, info) => {
     await expect(page.getByText(/n[ãa]o est[áa] [àa] venda|verific/i).first()).toBeVisible();
   });
   obs.pagina = "/checkout/abc";
-  await obs.visitar("/checkout/abc");
+  obs.tolerar4xx = true;
+  await obs.visitar("/checkout/abc", { esperado: 404 });
+  obs.tolerar4xx = false;
   obs.pagina = "/assinatura";
   await obs.visitar("/assinatura");
+});
+
+test("404: rota inexistente, logado, mostra a página própria em português", async ({ page }, info) => {
+  const obs = new Observador(page, info, "/rota-que-nao-existe-qa (logado)");
+  obs.tolerar4xx = true;
+  await obs.visitar("/rota-que-nao-existe-qa", { esperado: 404, auditar: true });
+  await obs.passo("texto da página 404", "mensagem em português e caminho de volta", async () => {
+    await expect(page.getByRole("heading", { level: 1, name: /não encontrada/i })).toBeVisible();
+    await expect(page.getByRole("link", { name: /in[ií]cio/i })).toBeVisible();
+  });
+  await obs.passo("404 sem detalhes técnicos", "sem stack trace nem texto em inglês", async () => {
+    const t = await page.locator("body").innerText();
+    expect(t).not.toMatch(/at \w+ \(|\.tsx?:\d+|could not be found/i);
+  });
 });

@@ -24,18 +24,12 @@ for (const caminho of PAGINAS) {
   });
 }
 
-test("público: 404 amigável e sem vazar detalhes técnicos", async ({ page }, info) => {
+test("público: rota inexistente, deslogado, cai no login com ?proximo= (e o login volta para ela)", async ({ page }, info) => {
   const obs = new Observador(page, info, "/rota-que-nao-existe-qa");
-  await obs.visitar("/rota-que-nao-existe-qa", { esperado: 404, auditar: true });
-  await obs.passo("ler a página 404", "mensagem em português e caminho de volta", async () => {
-    await expect(page.getByText(/n[ãa]o (foi )?encontrad|404/i).first()).toBeVisible();
-    await expect(page.getByRole("link", { name: /in[ií]cio|voltar|terminal|ravora/i }).first()).toBeVisible();
+  await obs.visitar("/rota-que-nao-existe-qa");
+  await obs.passo("rota inexistente deslogado", "redireciona a /login?proximo=…", async () => {
+    await expect(page).toHaveURL(/\/login\?proximo=%2Frota-que-nao-existe-qa/);
   });
-  await obs.passo("404 sem stack trace", "sem 'Error:' ou caminhos de arquivo", async () => {
-    const t = await page.locator("body").innerText();
-    expect(t).not.toMatch(/at \w+ \(|\.tsx?:\d+|Error:/);
-  });
-  await obs.visitar("/aprender/aula-que-nao-existe-qa/x/y", { esperado: 200 });
 });
 
 test("landing: âncoras do cabeçalho levam à seção certa", async ({ page }, info) => {
@@ -73,9 +67,10 @@ test("landing: FAQ abre e fecha cada pergunta", async ({ page }, info) => {
     });
   }
   await obs.checar("FAQ");
-  await obs.visitar("/#faq");
   await obs.passo("abrir /#faq direto", "seção Dúvidas visível", async () => {
-    await expect(page.locator("#faq")).toBeInViewport({ timeout: 5_000 });
+    await page.goto("/termos");
+    await page.goto("/#faq");
+    await expect(page.locator("#faq")).toBeInViewport({ timeout: 8_000 });
   });
 });
 

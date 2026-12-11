@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { api, arquivoSessao, lerEstado, nota, Observador } from "./ajuda";
+import { alerta, api, arquivoSessao, lerEstado, nota, Observador } from "./ajuda";
 
 // Admin (com 2FA já feito no preparo): todas as páginas abrem limpas e os formulários validam.
 test.use({ storageState: arquivoSessao("admin") });
@@ -53,6 +53,7 @@ test("admin: navegação lateral percorre todas as seções", async ({ page }, i
 test("admin usuários: validações do formulário, busca e filtros", async ({ page }, info) => {
   const est = lerEstado();
   const obs = new Observador(page, info, "/admin/usuarios (formulário)");
+  obs.tolerar4xx = true; // validações e duplicidade de propósito
   await obs.visitar("/admin/usuarios");
   await obs.passo("lista mostra as contas semeadas", "cliente A aparece na busca", async () => {
     await page.getByLabel("Buscar usuários").fill(est.clientes.a.email);
@@ -65,32 +66,35 @@ test("admin usuários: validações do formulário, busca e filtros", async ({ p
     await page.waitForTimeout(800);
     expect(await page.locator("main").innerText()).not.toMatch(/undefined|NaN|null/);
   });
-  await page.getByLabel("Buscar usuários").fill("");
-  await page.getByRole("button", { name: "Buscar" }).click();
-  await page.getByRole("button", { name: "Novo usuário" }).click();
+  await obs.passo("abrir o formulário de novo usuário", "formulário aparece", async () => {
+    await page.getByLabel("Buscar usuários").fill("");
+    await page.getByRole("button", { name: "Buscar" }).click();
+    await page.getByRole("button", { name: "Novo usuário" }).click();
+    await expect(page.getByRole("form", { name: "Novo usuário" })).toBeVisible();
+  });
   const form = page.getByRole("form", { name: "Novo usuário" });
   await obs.passo("criar usuário vazio", "erro de validação", async () => {
     await form.getByRole("button", { name: "Criar usuário" }).click();
-    await expect(form.getByRole("alert")).toBeVisible();
+    await expect(alerta(form)).toBeVisible();
   });
   await obs.passo("e-mail inválido", "erro", async () => {
     await form.getByLabel("E-mail").fill("sem-arroba");
     await form.getByLabel("Nome").fill("QA Admin Form");
     await form.getByLabel("Senha temporária").fill("SenhaTemp-12345");
     await form.getByRole("button", { name: "Criar usuário" }).click();
-    await expect(form.getByRole("alert")).toBeVisible();
+    await expect(alerta(form)).toBeVisible();
   });
   await obs.passo("senha temporária curta", "erro", async () => {
     await form.getByLabel("E-mail").fill(`qa.form.${Date.now()}@example.com`);
     await form.getByLabel("Senha temporária").fill("curta");
     await form.getByRole("button", { name: "Criar usuário" }).click();
-    await expect(form.getByRole("alert")).toBeVisible();
+    await expect(alerta(form)).toBeVisible();
   });
   await obs.passo("e-mail já existente", "erro de duplicidade (409)", async () => {
     await form.getByLabel("E-mail").fill(est.clientes.a.email);
     await form.getByLabel("Senha temporária").fill("SenhaTemp-12345");
     await form.getByRole("button", { name: "Criar usuário" }).click();
-    await expect(form.getByRole("alert")).toContainText(/j[aá] existe|em uso|duplic/i);
+    await expect(alerta(form)).toContainText(/j[aá] existe|em uso|duplic/i);
   });
   await obs.passo("criar usuário válido", "usuário aparece na lista", async () => {
     const email = `qa.form.ok.${Date.now()}@example.com`;
@@ -106,26 +110,30 @@ test("admin usuários: validações do formulário, busca e filtros", async ({ p
 
 test("admin planos, assinaturas, payout, LGPD e Telegram: formulários validam", async ({ page }, info) => {
   const obs = new Observador(page, info, "/admin/planos (formulário)");
+  obs.tolerar4xx = true;
   await obs.visitar("/admin/planos");
-  await page.getByRole("button", { name: "Novo plano" }).click();
+  await obs.passo("abrir o formulário de novo plano", "formulário aparece", async () => {
+    await page.getByRole("button", { name: "Novo plano" }).click();
+    await expect(page.getByRole("form", { name: "Novo plano" })).toBeVisible();
+  });
   const form = page.getByRole("form", { name: "Novo plano" });
   await obs.passo("plano vazio", "erro", async () => {
     await form.getByRole("button", { name: "Salvar plano" }).click();
-    await expect(form.getByRole("alert")).toBeVisible();
+    await expect(alerta(form)).toBeVisible();
   });
   await obs.passo("plano com duração 0 e preço negativo", "erro", async () => {
     await form.getByLabel("Nome").fill("QA inválido");
     await form.getByLabel("Duração (dias)").fill("0");
     await form.getByLabel("Preço (R$)").fill("-5");
     await form.getByRole("button", { name: "Salvar plano" }).click();
-    await expect(form.getByRole("alert")).toBeVisible();
+    await expect(alerta(form)).toBeVisible();
   });
   obs.pagina = "/admin/assinaturas (formulário)";
   await obs.visitar("/admin/assinaturas");
   await obs.passo("assinatura vazia", "erro ou botão bloqueado", async () => {
     const form2 = page.getByRole("form", { name: "Criar ou renovar assinatura" });
     await form2.getByRole("button", { name: "Salvar assinatura" }).click();
-    await expect(form2.getByRole("alert")).toBeVisible();
+    await expect(alerta(form2)).toBeVisible();
   });
   obs.pagina = "/admin/payout (formulário)";
   await obs.visitar("/admin/payout");
@@ -142,7 +150,7 @@ test("admin planos, assinaturas, payout, LGPD e Telegram: formulários validam",
     const original = await campo.inputValue();
     await campo.fill("250");
     await page.getByRole("button", { name: /Salvar/ }).last().click();
-    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(alerta(page)).toBeVisible();
     await campo.fill(original);
   });
   obs.pagina = "/admin/lgpd (formulário)";
@@ -156,9 +164,9 @@ test("admin planos, assinaturas, payout, LGPD e Telegram: formulários validam",
   obs.pagina = "/admin/telegram (formulário)";
   await obs.visitar("/admin/telegram");
   await obs.passo("Telegram: compor post", "botões desabilitados sem texto; prévia com texto", async () => {
-    await expect(page.getByRole("button", { name: /prévia|ver/i }).first()).toBeDisabled();
-    await page.getByLabel(/texto/i).first().fill("Post de teste do QA");
-    await expect(page.getByRole("button", { name: /prévia|ver/i }).first()).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Pré-visualizar" })).toBeDisabled();
+    await page.getByLabel(/^Texto/).fill("Post de teste do QA");
+    await expect(page.getByRole("button", { name: "Pré-visualizar" })).toBeEnabled();
   });
   await obs.checar("admin telegram");
 });

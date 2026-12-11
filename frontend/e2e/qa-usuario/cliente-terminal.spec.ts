@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { arquivoSessao, nota, Observador } from "./ajuda";
+import { alerta, arquivoSessao, nota, Observador } from "./ajuda";
 
 // Cliente A (plano completo) no terminal: modos Simples e Completo, ativos, tempos gráficos, períodos, dock,
 // indicadores, favoritos, alertas e Leitura da IA. Cada passo que falha vira um achado e a exploração continua.
@@ -10,6 +10,10 @@ const ABAS = ["Livro de ofertas", "Negócios", "Funding", "Liquidações", "Open
 
 async function escolherVersao(page: Page, versao: "Simples" | "Completo") {
   await page.getByRole("radio", { name: versao }).first().check({ force: true });
+}
+
+async function ultimoFechamento(page: Page): Promise<number> {
+  return Number((await page.getByTestId("grafico").getAttribute("data-ultimo-fechamento").catch(() => "0")) ?? 0);
 }
 
 async function barras(page: Page): Promise<number> {
@@ -46,7 +50,8 @@ test("terminal Completo: carrega, ativo BTC/ETH, tempos gráficos e períodos", 
   await obs.passo("candles do banco", "gráfico com mais de 10 barras", async () => {
     await expect.poll(() => barras(page), { timeout: 45_000 }).toBeGreaterThan(10);
   });
-  await obs.passo("estado do tempo real", 'status "Ao vivo" (ou ao menos sem erro)', async () => {
+  await obs.passo("estado do tempo real", 'status "Ao vivo" (no mobile o indicador fica oculto)', async () => {
+    if (info.project.name === "mobile") return;
     const estado = page.locator("header").getByRole("status").first();
     await expect(estado).toBeVisible();
     const texto = (await estado.innerText()).trim();
@@ -84,10 +89,10 @@ test("terminal Completo: carrega, ativo BTC/ETH, tempos gráficos e períodos", 
     await page.getByRole("button", { name: "Buscar ativo" }).first().click();
     const dialogo = page.getByRole("dialog", { name: "Buscar ativo" });
     await expect(dialogo).toBeVisible();
-    const pedido = page.waitForRequest((r) => /candles/.test(r.url()) && /ETHUSDT/.test(r.url()), { timeout: 15_000 });
     await dialogo.getByRole("button", { name: /^ETHUSDT/ }).click();
-    await pedido;
     await expect(dialogo).toBeHidden();
+    // ETH negocia na casa dos milhares; BTC, na dos dezenas de milhares.
+    await expect.poll(() => ultimoFechamento(page), { timeout: 30_000, message: "preço de ETH no gráfico" }).toBeLessThan(20_000);
     await expect.poll(() => barras(page), { timeout: 30_000 }).toBeGreaterThan(0);
   });
   await obs.checar("ETH");
@@ -95,9 +100,8 @@ test("terminal Completo: carrega, ativo BTC/ETH, tempos gráficos e períodos", 
     await page.keyboard.press("/");
     const dialogo = page.getByRole("dialog", { name: "Buscar ativo" });
     await expect(dialogo).toBeVisible();
-    const pedido = page.waitForRequest((r) => /candles/.test(r.url()) && /BTCUSDT/.test(r.url()), { timeout: 15_000 });
     await dialogo.getByRole("button", { name: /^BTCUSDT/ }).click();
-    await pedido;
+    await expect.poll(() => ultimoFechamento(page), { timeout: 30_000, message: "preço de BTC no gráfico" }).toBeGreaterThan(20_000);
   });
   await obs.passo("busca de ativo sem resultado", 'mostra "Nenhum ativo encontrado"', async () => {
     await page.getByRole("button", { name: "Buscar ativo" }).first().click();
@@ -199,12 +203,15 @@ test("terminal Completo: dock inferior, indicadores, favoritos, alertas e Leitur
     await painel.getByRole("button", { name: /Remover alerta/ }).first().click();
     await expect(painel.getByText(/Nenhum alerta/)).toBeVisible();
   });
+  obs.tolerar4xx = true;
   await obs.passo("alerta de preço inválido", "recusa nível vazio/ruim com mensagem", async () => {
     const painel = page.getByTestId("painel-alertas");
     await painel.getByLabel("Nível de preço").fill("abc");
     await painel.getByRole("button", { name: /Criar alerta em/ }).click();
-    await expect(painel.getByRole("alert")).toBeVisible();
+    await expect(alerta(painel)).toBeVisible();
   });
+  await obs.checar("alerta inválido");
+  obs.tolerar4xx = false;
 
   await obs.passo("Leitura da IA", "seção visível, sem 'undefined/NaN'", async () => {
     if (info.project.name === "mobile") await page.getByRole("navigation", { name: "Seções" }).getByRole("button", { name: "Análise", exact: true }).click();

@@ -1,6 +1,6 @@
 // QA exploratório "como usuário": utilitários compartilhados (achados, observador de página, auditoria de
 // links e botões). Nada aqui simula o backend: a suíte roda contra a pilha real (ver .github/workflows/qa-usuario.yml).
-import { expect, type Page, type TestInfo } from "@playwright/test";
+import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { codigoTotp } from "../../e2e-real/totp";
@@ -95,6 +95,19 @@ export async function api(
   return { status: r.status(), json, texto };
 }
 
+/** Alertas com texto (o Next injeta um role="alert" vazio, o anunciador de rotas, que atrapalha getByRole("alert")). */
+export function alerta(onde: Page | Locator): Locator {
+  return onde.getByRole("alert").filter({ hasText: /\S/ });
+}
+
+/** Sai da conta como o usuário: botão "Sair" do cabeçalho, ou o menu do usuário no terminal. */
+export async function sair(page: Page): Promise<void> {
+  const direto = page.getByRole("button", { name: "Sair", exact: true });
+  if (await direto.isVisible().catch(() => false)) return direto.click();
+  await page.getByRole("button", { name: "Menu do usuário" }).click();
+  await page.getByRole("menuitem", { name: /sair/i }).click();
+}
+
 // ------------------------------------------------------------------ login pela interface
 export async function entrarPelaTela(page: Page, email: string, senha: string, segredoTotp?: string): Promise<void> {
   await page.goto("/login");
@@ -126,6 +139,7 @@ function severidadeConsole(texto: string): Severidade {
   return "media";
 }
 
+const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
 const TEXTO_RUIM = /(?<![\w.-])(undefined|NaN|null)(?![\w-])|\[object Object\]/;
 
 const NAO_CLICAR =
@@ -135,6 +149,8 @@ export class Observador {
   viewport: string;
   pagina: string;
   dialogo: "dispensar" | "aceitar" = "dispensar";
+  /** Ligue durante testes que de propósito mandam dados inválidos: "Failed to load resource ... 4xx" é esperado. */
+  tolerar4xx = false;
   private eventos: Evento[] = [];
   private requisicoes = 0;
   private dialogos = 0;
@@ -148,6 +164,14 @@ export class Observador {
   ) {
     this.viewport = info.project.name;
     this.pagina = pagina;
+    // A dica "Adicionar à tela inicial" (PWA) é um diálogo fixo que cobre cliques no mobile; o usuário a dispensa uma vez.
+    page.addInitScript(() => {
+      try {
+        localStorage.setItem("sinais_dica_instalar", "1");
+      } catch {
+        /* sem localStorage */
+      }
+    }).catch(() => undefined);
     page.on("console", (m) => {
       if (m.type() === "error") this.eventos.push({ tipo: "console", texto: m.text().slice(0, 300), url: m.location().url });
     });
@@ -184,6 +208,7 @@ export class Observador {
       if (e.tipo === "http5xx") this.achar(acao, "nenhuma resposta 5xx", e.texto, "alta");
       else if (e.tipo === "excecao") this.achar(acao, "sem exceção JS não tratada", e.texto, "alta");
       else if (e.tipo === "falha-de-rede") this.achar(acao, "nenhuma requisição falhando", e.texto, "media");
+      else if (this.tolerar4xx && /Failed to load resource.*status of 4\d\d/.test(e.texto)) continue;
       else this.achar(acao, "sem erros no console", `${e.texto} @ ${e.url}`, severidadeConsole(e.texto));
     }
   }
@@ -264,7 +289,8 @@ export class Observador {
       await fn();
       return true;
     } catch (e) {
-      const msg = (e instanceof Error ? e.message : String(e)).split("\n").filter((l) => l.trim()).slice(0, 2).join(" ").slice(0, 260);
+      const limpo = (e instanceof Error ? e.message : String(e)).replace(ANSI, "");
+      const msg = limpo.split("\n").map((l) => l.trim()).filter((l) => l && l !== "Call log:").slice(0, 7).join(" | ").slice(0, 700);
       this.achar(acao, esperado, msg, severidade);
       return false;
     }
@@ -301,21 +327,27 @@ export class Observador {
     }
   }
 
-  async auditarBotoes(rotulo: string, maximo = 40): Promise<void> {
+  async auditarBotoes(rotulo: string, maximo = 40, orcamentoMs = 60_000): Promise<void> {
+    const fim = Date.now() + orcamentoMs;
     const seletor = 'button:visible, [role="button"]:visible, [role="tab"]:visible, summary:visible';
     const total = Math.min(await this.page.locator(seletor).count(), maximo * 2);
     const origem = this.page.url();
     let clicados = 0;
     for (let i = 0; i < total && clicados < maximo; i++) {
+      if (Date.now() > fim) {
+        this.achar(`${rotulo}: auditoria de botões`, "auditar todos os botões no tempo previsto", `orçamento de ${orcamentoMs / 1000}s esgotado após ${clicados} cliques`, "baixa");
+        break;
+      }
       const alvo = this.page.locator(seletor).nth(i);
       const info = await alvo
         .evaluate((el) => ({
           nome: (el.getAttribute("aria-label") ?? el.textContent ?? el.getAttribute("title") ?? "").replace(/\s+/g, " ").trim().slice(0, 60),
           desabilitado: (el as HTMLButtonElement).disabled === true || el.getAttribute("aria-disabled") === "true",
           envia: el.getAttribute("type") === "submit",
+          jaSelecionada: el.getAttribute("role") === "tab" && el.getAttribute("aria-selected") === "true",
         }))
         .catch(() => null);
-      if (!info || info.desabilitado || info.envia || NAO_CLICAR.test(info.nome)) continue;
+      if (!info || info.desabilitado || info.envia || info.jaSelecionada || NAO_CLICAR.test(info.nome)) continue;
       clicados++;
       const antes = { req: this.requisicoes, dlg: this.dialogos, dl: this.downloads, url: this.page.url() };
       await this.page
